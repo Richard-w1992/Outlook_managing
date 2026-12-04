@@ -314,7 +314,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await p.click('button[aria-label="Thema wisselen"]');
   check(await p.evaluate(() => document.documentElement.dataset.theme) === 'light', 'thema handmatig op licht');
   await p.click('button[aria-label="Thema wisselen"]');
-  check(await p.locator('.ver', { hasText: 'v1.5.0' }).count() === 1, 'versienummer zichtbaar');
+  check(await p.locator('.ver', { hasText: 'v1.5.1' }).count() === 1, 'versienummer zichtbaar');
   await p.close();
 
   /* 13. Statussen beheren ------------------------------------------- */
@@ -390,6 +390,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
     check(await ap.locator('.popover').count() === 0, 'na de fade is de keuzelijst weg');
     await ap.click('button.dd[aria-label="Deadline"]'); await ap.waitForTimeout(250);
     check(await ap.locator('.popover .cal .day').count() >= 28, 'kalender in Outlook-stijl');
+    check(await ap.locator('.popover .cal .wn').count() >= 5, 'weeknummers in de kalender');
     await ap.screenshot({ path: SHOTS ? path.join(SHOTS, '09-kalender.png') : path.join(require('os').tmpdir(), 'k.png') });
     await ap.click(`.popover .day[data-date="${workdays(5)}"]`); await ap.waitForTimeout(350);
     check(await ddVal(ap, 'Deadline') === workdays(5), 'datum gekozen in kalender');
@@ -401,7 +402,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
 
   const unit = await (await open('read', null)).evaluate(() => {
     const t = window.MijnOpvolging._test;
-    return [t.normSubj('RE: AW: Fwd: Offerte') === 'offerte', t.normSubj('Antw: Doorst: X') === 'x', t.statusFromCats(['Afgerond (pin)', 'Actie nodig']) === 'actie', t.statusFromCats(['Afgerond']) === 'done'];
+    return [t.normSubj('RE: AW: Fwd: Offerte') === 'offerte', t.isoWeek(new Date(2026, 11, 9)) === 50, t.isoWeek(new Date(2027, 0, 1)) === 53, t.isoWeek(new Date(2026, 0, 1)) === 1, t.normSubj('Antw: Doorst: X') === 'x', t.statusFromCats(['Afgerond (pin)', 'Actie nodig']) === 'actie', t.statusFromCats(['Afgerond']) === 'done'];
   });
   check(unit.every(Boolean), 'onderwerp-normalisatie (RE:/Antw:/Fwd:)');
 

@@ -14,7 +14,7 @@
   const COLOR_KEY = 'mijnOpvolging.catColors';
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
-  const VERSION = '1.5.0';
+  const VERSION = '1.5.1';
   const CHUNK = 24000;
   const DATA_VERSION = 2;
   const MAX_AUTO_SNAPS = 7;
@@ -243,12 +243,14 @@
   }
 
   /* Datumkiezer (kalender) in Outlook-stijl */
+  /* ISO-weeknummer (zoals in de Nederlandse agenda) */
+  function isoWeek(d) { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const day = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - day); const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return Math.ceil(((t - y0) / 86400000 + 1) / 7); }
   const MAAND = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
   function datePicker(value, onPick, opts) {
     opts = opts || {};
     const btn = h('button', { class: 'dd date', type: 'button', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-label': opts.label || 'Deadline', 'data-value': value || '',
       onclick: () => { view = value ? parseDate(value) : new Date(); view.setDate(1); openPop(btn, cal(), { minWidth: 252 }); } },
-      icon('cal'), h('span', { class: 'ddv' + (value ? '' : ' ph') }, value ? fmtDate(value) : 'Kies een datum'), icon('down', 'sm chev'));
+      icon('cal'), h('span', { class: 'ddv' + (value ? '' : ' ph') }, value ? fmtDate(value) : 'Kies een datum'), value ? h('span', { class: 'wkb' }, 'wk ' + isoWeek(parseDate(value))) : null, icon('down', 'sm chev'));
     let view;
     function cal() {
       const wrap = h('div', { class: 'cal' });
@@ -257,14 +259,17 @@
         const y = view.getFullYear(), m = view.getMonth();
         const first = (new Date(y, m, 1).getDay() + 6) % 7; const days = new Date(y, m + 1, 0).getDate();
         const nav = d => { view = new Date(y, m + d, 1); draw(d); };
-        const grid = h('div', { class: 'grid' + (dir && !reducedMotion() ? (dir > 0 ? ' slide-l' : ' slide-r') : '') },
-          ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'].map(d => h('span', { class: 'wd' }, d)),
-          Array.from({ length: first }, () => h('span')),
-          Array.from({ length: days }, (_, i) => {
-            const ds = toDateStr(new Date(y, m, i + 1)); const wk = ((first + i) % 7) >= 5;
-            return h('button', { type: 'button', class: 'day' + (ds === value ? ' sel' : '') + (ds === today() ? ' tod' : '') + (wk ? ' wk' : ''), 'data-date': ds, 'data-focus': ds === value ? '1' : null,
-              'aria-label': fmtDate(ds), onclick: () => closePop(() => onPick(ds)) }, String(i + 1));
-          }));
+        const cells = [h('span', { class: 'wd wn' }, 'wk'), ...['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'].map(d => h('span', { class: 'wd' }, d))];
+        const total = Math.ceil((first + days) / 7) * 7;
+        for (let c = 0; c < total; c++) {
+          const i = c - first;
+          if (c % 7 === 0) cells.push(h('span', { class: 'wn', title: 'Weeknummer' }, String(isoWeek(new Date(y, m, Math.max(1, Math.min(days, i + 3)))))));
+          if (i < 0 || i >= days) { cells.push(h('span')); continue; }
+          const ds = toDateStr(new Date(y, m, i + 1)); const wk = (c % 7) >= 5;
+          cells.push(h('button', { type: 'button', class: 'day' + (ds === value ? ' sel' : '') + (ds === today() ? ' tod' : '') + (wk ? ' wk' : ''), 'data-date': ds, 'data-focus': ds === value ? '1' : null,
+            'aria-label': `${fmtDate(ds)}, week ${isoWeek(parseDate(ds))}`, onclick: () => closePop(() => onPick(ds)) }, String(i + 1)));
+        }
+        const grid = h('div', { class: 'grid' + (dir && !reducedMotion() ? (dir > 0 ? ' slide-l' : ' slide-r') : '') }, cells);
         wrap.append(
           h('div', { class: 'calh' }, h('b', null, `${MAAND[m]} ${y}`), h('span', { style: 'flex:1' }),
             h('button', { type: 'button', class: 'iconbtn sm', 'aria-label': 'Vorige maand', onclick: () => nav(-1) }, icon('up')),
@@ -1275,7 +1280,7 @@
     }, 5000);
   }
 
-  window.MijnOpvolging = { Store, Backup, state, render, _test: { normSubj, addWorkdays, deadlineInfo, bucket, migrate, statusFromCats } };
+  window.MijnOpvolging = { Store, Backup, state, render, _test: { isoWeek, normSubj, addWorkdays, deadlineInfo, bucket, migrate, statusFromCats } };
 
   if (window.Office && Office.onReady) Office.onReady(start);
   else document.addEventListener('DOMContentLoaded', start);
