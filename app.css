@@ -5,9 +5,9 @@
   --st:#e0e0e0; --st2:#d1d1d1; --st-strong:#616161;
   --accent:#3d6a96; --accent-h:#335c84; --accent-fg:#ffffff; --link:#3d6a96;
   --sel-bg:#ebf3fc; --sel-st:#0f6cbd; --sel-fg:#115ea3; --row-sel:#eef2f6;
-  --red:#a8483f; --red-bg:#fdf3f4; --red-st:#eeacb2;
-  --orange:#9a6a2f; --orange-bg:#fff4ec; --orange-st:#fdcfb4;
-  --green:#4f7a4f; --green-bg:#f1faf1; --green-st:#9fd89f; --done:#107c10; --done-h:#0e700e;
+  --red:#a8483f; --red-bg:#f8e8e6; --red-st:#eeacb2;
+  --orange:#9a6a2f; --orange-bg:#f8eedf; --orange-st:#fdcfb4;
+  --green:#4f7a4f; --green-bg:#e8f1e8; --green-st:#9fd89f; --done:#107c10; --done-h:#0e700e;
   --info-bg:#ebf3fc; --info-st:#b4d6fa; --info-fg:#0e4775;
   --note:#616161; --note-bg:#fafafa; --note-st:#e0e0e0;
   --shadow:0 8px 24px rgba(0,0,0,.14); --toast:#323130;
@@ -19,9 +19,9 @@
   --st:#3d3d3d; --st2:#5c5c5c; --st-strong:#adadad;
   --accent:#3a5f85; --accent-h:#44709b; --accent-fg:#ffffff; --link:#8cbbe8;
   --sel-bg:#082338; --sel-st:#6d9cc9; --sel-fg:#62abf5; --row-sel:#33393f;
-  --red:#d99a94; --red-bg:#3b1417; --red-st:#a4262c;
-  --orange:#d4b483; --orange-bg:#3a2010; --orange-st:#6f3008;
-  --green:#93b893; --green-bg:#0d260d; --green-st:#0c5e0c; --done:#107c10; --done-h:#138713;
+  --red:#d99a94; --red-bg:#3d2724; --red-st:#a4262c;
+  --orange:#d4b483; --orange-bg:#3a3020; --orange-st:#6f3008;
+  --green:#93b893; --green-bg:#243024; --green-st:#0c5e0c; --done:#107c10; --done-h:#138713;
   --info-bg:#0a2e4a; --info-st:#0f548c; --info-fg:#b4d6fa;
   --note:#adadad; --note-bg:#2e2e2e; --note-st:#3d3d3d;
   --shadow:0 8px 24px rgba(0,0,0,.5); --toast:#f0f0f0;
@@ -195,3 +195,8 @@ input[type=date].inp{width:auto}
 .bar.ok{background:var(--bg2);border-color:var(--st);color:var(--t1)}
 .bar.ok svg{color:var(--green)}
 .toast.err{background:#8e3a33}
+.days{display:inline-block;min-width:54px;text-align:center;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.days.g{background:var(--green-bg);color:var(--green)}
+.days.o{background:var(--orange-bg);color:var(--orange)}
+.days.r{background:var(--red-bg);color:var(--red)}
+.it .right .dlt{margin-top:3px;font-size:11px}
