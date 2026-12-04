@@ -13,6 +13,9 @@
   const TAB_KEY = 'mijnOpvolging.tab';
   const COLOR_KEY = 'mijnOpvolging.catColors';
   const PROP_KEY = 'moKey';
+  const THEME_KEY = 'mijnOpvolging.theme';
+  const VERSION = '1.1.1';
+  const CHUNK = 24000;
   const DATA_VERSION = 2;
   const MAX_AUTO_SNAPS = 7;
   const MAX_MANUAL_SNAPS = 3;
@@ -128,6 +131,9 @@
     sheet: '<rect x="3" y="3" width="14" height="14" rx="2"/><path d="M3 8h14M3 12.5h14M8 8v9"/>',
     shield: '<path d="M10 2.5l6 2.5v4.5c0 4-2.8 6.6-6 8-3.2-1.4-6-4-6-8V5z"/>',
     tag: '<path d="M3 3h7l7 7-7 7-7-7z"/><circle cx="6.5" cy="6.5" r="1"/>',
+    moon: '<path d="M16 12.5A6.5 6.5 0 017.5 4a6.5 6.5 0 108.5 8.5z"/>',
+    sun: '<circle cx="10" cy="10" r="3.2"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4"/>',
+    contrast: '<circle cx="10" cy="10" r="6.5"/><path d="M10 3.5v13a6.5 6.5 0 000-13z" fill="currentColor"/>',
   };
   function icon(name, cls) {
     const s = document.createElementNS(NS, 'svg');
@@ -165,7 +171,9 @@
   }
   function applyTheme(officeTheme) {
     let dark = null;
-    const forced = params.get('theme'); if (forced === 'dark' || forced === 'light') dark = forced === 'dark';
+    const pref = lsGet(THEME_KEY, 'auto');
+    const forced = pref !== 'auto' ? pref : params.get('theme');
+    if (forced === 'dark' || forced === 'light') dark = forced === 'dark';
     try {
       const t = officeTheme || (window.Office && Office.context && Office.context.officeTheme);
       if (dark === null && t && t.bodyBackgroundColor) dark = isDarkHex(t.bodyBackgroundColor);
@@ -210,6 +218,7 @@
     },
     write() {
       this.data.updated = new Date().toISOString();
+      if (MODE === 'dialog') return true;                 // het paneel bewaart; zie notifyChanged
       try { localStorage.setItem(STORE_KEY, JSON.stringify(this.data)); return true; }
       catch (e) { toast('Opslaan mislukt: de opslag is vol. Maak een back-up en verwijder oude afgeronde items.', true); return false; }
     },
@@ -240,10 +249,23 @@
     },
   };
 
+  /* Berichten tussen paneel en groot venster (dat heeft in de nieuwe Outlook eigen opslag). In stukken, i.v.m. maximale berichtgrootte. */
+  function sendChunked(send, msg) {
+    const text = JSON.stringify(msg); const id = uid(); const n = Math.max(1, Math.ceil(text.length / CHUNK));
+    try { for (let i = 0; i < n; i++) send(JSON.stringify({ type: 'chunk', id, i, n, part: text.slice(i * CHUNK, (i + 1) * CHUNK) })); return true; }
+    catch (e) { console.warn('bericht versturen', e); return false; }
+  }
+  const chunkBuf = {};
+  function receiveChunked(raw, onMsg) {
+    let m; try { m = JSON.parse(raw); } catch (e) { return; }
+    if (m.type !== 'chunk') { onMsg(m); return; }
+    const b = chunkBuf[m.id] = chunkBuf[m.id] || { parts: [], got: 0 };
+    if (b.parts[m.i] == null) { b.parts[m.i] = m.part; b.got++; }
+    if (b.got === m.n) { delete chunkBuf[m.id]; try { onMsg(JSON.parse(b.parts.join(''))); } catch (e) { console.warn(e); } }
+  }
+
   function notifyChanged() {
-    if (MODE === 'dialog' && window.Office && Office.context && Office.context.ui && Office.context.ui.messageParent) {
-      try { Office.context.ui.messageParent(JSON.stringify({ type: 'changed' })); } catch (e) { /* ouder niet beschikbaar */ }
-    }
+    if (MODE === 'dialog') sendChunked(m => Office.context.ui.messageParent(m), { type: 'data', data: Store.data });
   }
 
   /* ------------------------------------------------------------------ */
@@ -398,11 +420,18 @@
     Office.context.ui.displayDialogAsync(url, { height: 85, width: 80, displayInIframe: false }, r => {
       if (r.status !== Office.AsyncResultStatus.Succeeded) { toast('Kon het grote venster niet openen.', true); return; }
       const dlg = r.value;
-      dlg.addEventHandler(Office.EventType.DialogMessageReceived, a => {
-        let msg; try { msg = JSON.parse(a.message); } catch (e) { return; }
+      dlg.addEventHandler(Office.EventType.DialogMessageReceived, a => receiveChunked(a.message, msg => {
         if (msg.type === 'open') openMail(msg.itemId);
-        if (msg.type === 'changed') { Store.load(); render(); }
-      });
+        if (msg.type === 'hello') {
+          if (!dlg.messageChild) { toast('Deze Outlook-versie kan het grote venster niet vullen. Gebruik het overzicht in het paneel.', true); return; }
+          sendChunked(m => dlg.messageChild(m), { type: 'data', data: Store.data });
+        }
+        if (msg.type === 'data' && msg.data && msg.data.items) {
+          Store.load(); Store.dailySnapshot();
+          const keep = { lastBackup: Store.data.lastBackup, lastSnapshot: Store.data.lastSnapshot };
+          Store.data = Object.assign(msg.data, keep); Store.save(); render();
+        }
+      }));
       dlg.addEventHandler(Office.EventType.DialogEventReceived, () => { Store.load(); render(); });
     });
   }
@@ -805,7 +834,7 @@
       h('div', { class: 'ovtools' },
         backupDue() ? h('div', { class: 'bar warn', style: 'padding:6px 10px' }, icon('shield'), h('div', { style: 'flex:1' },
           Store.data.lastBackup ? `Je laatste back-up is van ${fmtTs(Store.data.lastBackup)}.` : 'Je hebt nog geen back-up gemaakt.'),
-          h('button', { class: 'b sm', type: 'button', onclick: () => { state.view = 'backup'; render(); } }, 'Back-up maken')) : null,
+          MODE !== 'dialog' ? h('button', { class: 'b sm', type: 'button', onclick: () => { state.view = 'backup'; render(); } }, 'Back-up maken') : h('span', { class: 'meta' }, 'Maak een back-up via het schild in het paneel.')) : null,
         state.wide ? h('div', { class: 'kpis' },
           kpi('late', open.filter(i => bucket(i) === 'telaat').length, 'te laat', 'telaat'),
           kpi('today', open.filter(i => bucket(i) === 'vandaag').length, 'vandaag', 'open'),
@@ -816,7 +845,7 @@
           onclick: () => { state.filter = k; render(); } }, hex ? swatch(hex) : null, l, h('span', { class: 'n' }, String(counts[k]))))),
         h('div', { class: 'row', style: 'flex-wrap:nowrap' }, h('label', { class: 'search' }, icon('search'), searchInput),
           !state.wide && MODE !== 'dialog' ? h('button', { class: 'iconbtn', title: 'Groot venster', 'aria-label': 'Open in groot venster', type: 'button', onclick: openDialog }, icon('expand')) : null,
-          h('button', { class: 'iconbtn', title: 'Back-up en herstel', 'aria-label': 'Back-up en herstel', type: 'button', onclick: () => { state.view = 'backup'; render(); } }, icon('shield')))),
+          MODE !== 'dialog' ? h('button', { class: 'iconbtn', title: 'Back-up en herstel', 'aria-label': 'Back-up en herstel', type: 'button', onclick: () => { state.view = 'backup'; render(); } }, icon('shield')) : null)),
       h('div', { class: 'scroll' },
         groups.length ? groups.map(([k, label, color, list]) => [
           h('div', { class: 'grp' }, h('span', { class: 'sw', style: `background:${color}` }), label, h('span', { class: 'n' }, `(${list.length})`)),
@@ -946,6 +975,13 @@
       nav = h('div', { class: 'topnav', role: 'tablist' }, tab('mail', 'Deze mail'), tab('overzicht', 'Overzicht'));
       body = state.tab === 'mail' ? mailView() : overviewView();
     }
+    const pref = lsGet(THEME_KEY, 'auto');
+    const TL = { auto: 'automatisch (volgt Outlook)', light: 'licht', dark: 'donker' };
+    nav.append(h('span', { style: 'flex:1' }),
+      MODE !== 'dialog' ? h('button', { class: 'iconbtn', type: 'button', title: `Thema: ${TL[pref]} — klik om te wisselen`, 'aria-label': 'Thema wisselen',
+        onclick: () => { const next = { auto: 'dark', dark: 'light', light: 'auto' }[pref]; lsSet(THEME_KEY, next); applyTheme(); toast('Thema: ' + TL[next]); render(); } },
+        icon(pref === 'auto' ? 'contrast' : pref === 'dark' ? 'moon' : 'sun')) : null,
+      h('span', { class: 'ver', title: 'Versie' }, 'v' + VERSION));
     app.append(nav, body);
     const ns = app.querySelector('.scroll'); if (ns && scrollTop) ns.scrollTop = scrollTop;
   }
@@ -969,7 +1005,28 @@
       if (m.addHandlerAsync && Office.EventType.ItemChanged && MODE === 'read') m.addHandlerAsync(Office.EventType.ItemChanged, refreshContext);
       loadCategoryColors().then(() => render()).catch(() => {});
       refreshContext();
-    } else render();
+    } else if (MODE === 'dialog') startDialog();
+    else render();
+  }
+  /* Groot venster: vraag de gegevens op bij het paneel. */
+  function startDialog() {
+    let got = false;
+    Store.data = Store.empty();
+    const app = document.getElementById('app');
+    app.innerHTML = ''; app.append(h('div', { class: 'empty' }, 'Gegevens ophalen uit het paneel…'));
+    const onMsg = msg => {
+      if (msg.type === 'data' && msg.data) { got = true; Store.data = migrate(msg.data); render(); }
+    };
+    try {
+      Office.context.ui.addHandlerAsync(Office.EventType.DialogParentMessageReceived, a => receiveChunked(a.message, onMsg), () => {
+        Office.context.ui.messageParent(JSON.stringify({ type: 'hello' }));
+      });
+    } catch (e) { console.warn(e); }
+    setTimeout(() => {
+      if (got) return;
+      app.innerHTML = '';
+      app.append(h('div', { class: 'empty' }, h('div', { class: 'big' }, '⚠️'), 'Het grote venster kon je gegevens niet ophalen.', h('br'), 'Sluit dit venster en gebruik het overzicht in het paneel.'));
+    }, 5000);
   }
 
   window.MijnOpvolging = { Store, Backup, state, render, _test: { normSubj, addWorkdays, deadlineInfo, bucket, migrate, statusFromCats } };
