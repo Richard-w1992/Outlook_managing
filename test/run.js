@@ -303,7 +303,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await p.click('button[aria-label="Thema wisselen"]');
   check(await p.evaluate(() => document.documentElement.dataset.theme) === 'light', 'thema handmatig op licht');
   await p.click('button[aria-label="Thema wisselen"]');
-  check(await p.locator('.ver', { hasText: 'v1.2.0' }).count() === 1, 'versienummer zichtbaar');
+  check(await p.locator('.ver', { hasText: 'v1.2.1' }).count() === 1, 'versienummer zichtbaar');
   await p.close();
 
   const unit = await (await open('read', null)).evaluate(() => {
