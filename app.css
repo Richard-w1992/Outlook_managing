@@ -265,12 +265,12 @@ input[type=date].inp{width:auto}
 .menulist button.danger{color:var(--red)}
 
 /* kalender */
-.cal{padding:6px 6px 2px;width:252px}
+.cal{padding:6px 6px 2px;width:282px}
 .calh{display:flex;align-items:center;gap:2px;padding:2px 2px 6px 6px}
 .calh b{font-size:13px;text-transform:capitalize}
 .iconbtn.sm{width:28px;height:28px}
 .iconbtn.sm svg{width:14px;height:14px}
-.cal .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.cal .grid{display:grid;grid-template-columns:26px repeat(7,1fr);gap:2px}
 .cal .grid.slide-l{animation:slideL .2s var(--ease-out)}
 .cal .grid.slide-r{animation:slideR .2s var(--ease-out)}
 @keyframes slideL{from{opacity:0;transform:translateX(10px)}to{opacity:1;transform:none}}
@@ -321,3 +321,6 @@ input[type=checkbox]:checked:after{content:"";width:8px;height:4px;border:2px so
 @media (prefers-reduced-motion: reduce){*,*:before,*:after,::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation-duration:.01ms!important;transition-duration:.01ms!important}}
 .check,.check .box{transition:background-color .15s var(--ease),border-color .15s var(--ease)}
 .curnote .ta,.ta{transition:box-shadow .15s var(--ease),border-color .15s var(--ease)}
+.cal .wn{font-size:10px;color:var(--t4);display:flex;align-items:center;justify-content:center;border-right:1px solid var(--st);margin-right:2px;font-variant-numeric:tabular-nums}
+.cal .wd.wn{border-right:1px solid var(--st)}
+.dd .wkb{font-size:11px;color:var(--t3);background:var(--bg3);border-radius:8px;padding:0 6px;font-variant-numeric:tabular-nums}
