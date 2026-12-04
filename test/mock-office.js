@@ -1,0 +1,78 @@
+/* Nagebootste Office.js voor het testen van de add-in buiten Outlook.
+ * Configuratie via window.__MOCK = { me, item, props } (zie test/run.js). */
+(function () {
+  const M = window.__MOCK || {};
+  const log = (window.__CALLS = []);
+  const ok = (cb, value) => setTimeout(() => cb && cb({ status: 'succeeded', value }), 0);
+  const store = () => JSON.parse(localStorage.getItem('__mockProps') || '{}');
+  const saveStore = s => localStorage.setItem('__mockProps', JSON.stringify(s));
+  const master = JSON.parse(localStorage.getItem('__mockMaster') || '[]');
+
+  function makeItem(def) {
+    if (!def) return null;
+    const cats = def.categories || [];
+    const propKey = def.itemId || 'draft';
+    const item = {
+      itemId: def.itemId, conversationId: def.conversationId || null, subject: def.subject,
+      from: def.from, sender: def.from, to: def.to || [], dateTimeCreated: def.date ? new Date(def.date) : new Date(),
+      categories: {
+        getAsync: cb => ok(cb, cats.map(n => ({ displayName: n, color: 'preset0' }))),
+        addAsync: (names, cb) => { names.forEach(n => cats.includes(n) || cats.push(n)); log.push(['cat+', names]); ok(cb); },
+        removeAsync: (names, cb) => { names.forEach(n => { const i = cats.indexOf(n); if (i >= 0) cats.splice(i, 1); }); log.push(['cat-', names]); ok(cb); },
+      },
+      loadCustomPropertiesAsync: cb => {
+        const all = store(); const mine = all[propKey] || {};
+        ok(cb, {
+          get: k => mine[k], set: (k, v) => { mine[k] = v; }, remove: k => { delete mine[k]; },
+          saveAsync: c => { all[propKey] = mine; saveStore(all); log.push(['props', propKey, Object.assign({}, mine)]); ok(c); },
+        });
+      },
+    };
+    item._cats = cats;
+    if (def.compose) {
+      if (!def.keepProps) { const all = store(); delete all.draft; saveStore(all); }  /* een nieuw concept heeft geen eigen eigenschappen */
+      item.itemId = undefined;
+      item.subject = { getAsync: cb => ok(cb, def.subject) };
+      item.to = { getAsync: cb => ok(cb, def.to || []) };
+      item.notificationMessages = {
+        replaceAsync: (k, v, cb) => { log.push(['notify', k, v.message]); window.__NOTICE = v.message; ok(cb); },
+        removeAsync: (k, cb) => { log.push(['notify-', k]); window.__NOTICE = null; ok(cb); },
+      };
+      item.saveAsync = cb => { log.push(['save']); ok(cb, 'draft-id'); };
+    }
+    return item;
+  }
+
+  const handlers = {};
+  window.Office = {
+    AsyncResultStatus: { Succeeded: 'succeeded', Failed: 'failed' },
+    EventType: { ItemChanged: 'olkItemSelectedChanged', DialogMessageReceived: 'dialogMessageReceived', DialogEventReceived: 'dialogEventReceived' },
+    MailboxEnums: {
+      CategoryColor: Object.fromEntries(Array.from({ length: 25 }, (_, i) => ['Preset' + i, 'preset' + i])),
+      ItemNotificationMessageType: { InformationalMessage: 'informationalMessage' },
+    },
+    onReady(cb) { setTimeout(() => cb({ host: 'Outlook', platform: 'OfficeOnline' }), 0); return Promise.resolve(); },
+    context: {
+      requirements: { isSetSupported: () => true },
+      ui: {
+        displayDialogAsync: (url, opts, cb) => { log.push(['dialog', url]); window.__DIALOG = url; ok(cb, { addEventHandler() {} }); },
+        messageParent: msg => { log.push(['messageParent', msg]); },
+      },
+      mailbox: {
+        userProfile: { emailAddress: M.me || 'r.witteveen@bedrijf.nl', displayName: 'Richard Witteveen' },
+        item: makeItem(M.item),
+        masterCategories: {
+          getAsync: cb => ok(cb, master),
+          addAsync: (list, cb) => { master.push(...list); localStorage.setItem('__mockMaster', JSON.stringify(master)); log.push(['master+', list.map(c => c.displayName)]); ok(cb); },
+        },
+        displayMessageForm: id => { log.push(['open', id]); window.__OPENED = id; },
+        addHandlerAsync: (type, fn, cb) => { handlers[type] = fn; ok(cb); },
+      },
+    },
+  };
+  /* Test-hulp: selecteer een andere mail in het "leesvenster". */
+  window.__selectItem = def => {
+    Office.context.mailbox.item = makeItem(def);
+    const fn = handlers['olkItemSelectedChanged']; if (fn) fn({ type: 'olkItemSelectedChanged' });
+  };
+})();
