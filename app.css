@@ -200,3 +200,17 @@ input[type=date].inp{width:auto}
 .days.o{background:var(--orange-bg);color:var(--orange)}
 .days.r{background:var(--red-bg);color:var(--red)}
 .it .right .dlt{margin-top:3px;font-size:11px}
+.strow{border:1px solid var(--st);border-radius:6px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.strow.hid{opacity:.55}
+.strow .sw{width:12px;height:12px;border-radius:3px;flex:none}
+.strow .inp{flex:1;min-width:0}
+.stset{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+.stset label{display:flex;flex-direction:column}
+.pal{display:flex;gap:4px;flex-wrap:wrap}
+.pc{width:18px;height:18px;border-radius:4px;border:2px solid transparent;cursor:pointer;padding:0}
+.pc.on{border-color:var(--t1)}
+.cb{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--t2);cursor:pointer}
+.iconbtn:disabled{opacity:.3;cursor:default}
+.strow.compact{padding:6px 6px 6px 12px}
+.stname{font-weight:600}
+.strow.compact .meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

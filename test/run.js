@@ -310,12 +310,67 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await p.click('button[aria-label="Thema wisselen"]');
   check(await p.evaluate(() => document.documentElement.dataset.theme) === 'light', 'thema handmatig op licht');
   await p.click('button[aria-label="Thema wisselen"]');
-  check(await p.locator('.ver', { hasText: 'v1.3.0' }).count() === 1, 'versienummer zichtbaar');
+  check(await p.locator('.ver', { hasText: 'v1.4.0' }).count() === 1, 'versienummer zichtbaar');
+  await p.close();
+
+  /* 13. Statussen beheren ------------------------------------------- */
+  console.log('13. Statussen beheren');
+  p = await open('read', { itemId: 'st-1', conversationId: 'conv-st1', subject: 'Offerte kozijnen', from: SANNE, to: [ME], date: iso(-5) });
+  await p.click('.topnav .tab:has-text("Deze mail")'); await p.waitForTimeout(100);
+  await p.selectOption('select[aria-label=Status]', 'actie');
+  await p.click('button.b.p:has-text("Opslaan")'); await p.waitForTimeout(250);
+  await p.click('.topnav .tab:has-text("Overzicht")'); await p.waitForTimeout(100);
+  await p.click('button[aria-label="Statussen beheren"]'); await p.waitForTimeout(100);
+  check(await p.locator('.strow').count() === 6, 'vijf statussen + Afgerond in het beheerscherm');
+  /* bestaande status hernoemen */
+  await p.locator('.strow').nth(1).locator('button[aria-label="Bewerken"]').click(); await p.waitForTimeout(100);
+  const actieRow = p.locator('.strow').nth(1);
+  await actieRow.locator('input.inp').fill('Actie nodig'); await actieRow.locator('input.inp').press('Tab'); await p.waitForTimeout(150);
+  let d13 = await data(p);
+  const actieSt = d13.statuses.find(x => x.key === 'actie');
+  check(actieSt.label === 'Actie nodig' && actieSt.cat === 'Actie nodig' && actieSt.oldCats.includes('Actie') && actieSt.color === 'Preset1', 'hernoemen: naam en categorie lopen mee, kleur blijft');
+  /* verwijderen kan niet als hij in gebruik is */
+  check(await actieRow.locator('button[aria-label="Verwijderen"]').isDisabled(), 'status in gebruik kan niet verwijderd worden');
+  /* verbergen */
+  await p.locator('.strow').nth(2).locator('button[aria-label="Bewerken"]').click(); await p.waitForTimeout(100);
+  await p.locator('.strow').nth(2).locator('button[aria-label="Verbergen"]').click(); await p.waitForTimeout(100);
+  check((await data(p)).statuses.find(x => x.key === 'wachtinfo').hidden === true, 'status verborgen');
+  /* nieuwe status */
+  await p.click('button:has-text("+ Status toevoegen")'); await p.waitForTimeout(100);
+  const newRow = p.locator('.strow').nth(5);
+  await newRow.locator('input.inp').fill('Bellen'); await newRow.locator('input.inp').press('Tab'); await p.waitForTimeout(100);
+  await newRow.locator('select[aria-label="Standaard deadline"]').selectOption('2'); await p.waitForTimeout(100);
+  d13 = await data(p);
+  const bel = d13.statuses.find(x => x.label === 'Bellen');
+  check(bel && bel.cat === 'Bellen' && bel.days === 2 && d13.statuses[d13.statuses.length - 1].key === 'done', 'nieuwe status "Bellen" met 2 werkdagen, vóór Afgerond');
+  await shot(p, '08-statussen.png');
+  /* overzicht toont nieuwe naam */
+  await p.click('.back'); await p.waitForTimeout(100);
+  check(await p.locator('.it:has-text("Offerte kozijnen") .c', { hasText: 'Actie nodig' }).count() === 1, 'overzicht toont de nieuwe naam bij bestaande mail');
+  /* mail met oude categorie openen: categorie gaat mee */
+  await p.evaluate(d => window.__selectItem(d), { itemId: 'st-1', conversationId: 'conv-st1', subject: 'Offerte kozijnen', from: SANNE, to: [ME], date: iso(-5), categories: ['Actie'] });
+  await p.waitForTimeout(300);
+  let c13 = await p.evaluate(() => window.__CALLS);
+  check(c13.some(c => c[0] === 'cat-' && c[1].includes('Actie')) && c13.some(c => c[0] === 'cat+' && c[1][0] === 'Actie nodig'), 'bij openen krijgt de mail de nieuwe categorie');
+  check((await items(p)).find(i => i.subject === 'Offerte kozijnen').type === 'actie', 'mail houdt zijn status na hernoemen');
+  /* nieuwe status gebruiken; verborgen status niet in de lijst */
+  await p.evaluate(d => window.__selectItem(d), { itemId: 'st-2', conversationId: 'conv-st2', subject: 'Terugbellen klant', from: SANNE, to: [ME], date: iso(-2) });
+  await p.waitForTimeout(200);
+  const opts = await p.locator('select[aria-label=Status] option').allInnerTexts();
+  check(opts.includes('Bellen') && !opts.includes('Wacht op info'), 'nieuwe status in keuzelijst, verborgen status niet');
+  await p.selectOption('select[aria-label=Status]', bel.key); await p.waitForTimeout(100);
+  check(await p.locator('input[type=date]').inputValue() === workdays(2), 'standaard deadline van nieuwe status (2 werkdagen)');
+  await p.click('button.b.p:has-text("Opslaan")'); await p.waitForTimeout(250);
+  c13 = await p.evaluate(() => window.__CALLS);
+  check(c13.some(c => c[0] === 'master+' && c[1].includes('Bellen')) && c13.some(c => c[0] === 'cat+' && c[1][0] === 'Bellen'), 'categorie "Bellen" aangemaakt en gezet');
+  const [dl13] = await Promise.all([p.waitForEvent('download'), (async () => { await p.click('.topnav .tab:has-text("Overzicht")'); await p.click('button[title="Back-up en herstel"]'); await p.click('button:has-text("Back-up downloaden")'); })()]);
+  const b13 = JSON.parse(fs.readFileSync(await dl13.path(), 'utf8'));
+  check(b13.data.statuses.some(x => x.label === 'Bellen'), 'statussen gaan mee in de back-up');
   await p.close();
 
   const unit = await (await open('read', null)).evaluate(() => {
     const t = window.MijnOpvolging._test;
-    return [t.normSubj('RE: AW: Fwd: Offerte') === 'offerte', t.normSubj('Antw: Doorst: X') === 'x', t.statusFromCats(['Afgerond (pin)', 'Actie']) === 'actie', t.statusFromCats(['Afgerond']) === 'done'];
+    return [t.normSubj('RE: AW: Fwd: Offerte') === 'offerte', t.normSubj('Antw: Doorst: X') === 'x', t.statusFromCats(['Afgerond (pin)', 'Actie nodig']) === 'actie', t.statusFromCats(['Afgerond']) === 'done'];
   });
   check(unit.every(Boolean), 'onderwerp-normalisatie (RE:/Antw:/Fwd:)');
 
