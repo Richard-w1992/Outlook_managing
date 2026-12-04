@@ -10,6 +10,7 @@ const SHOTS = process.argv[2] || null;
 const MOCK = fs.readFileSync(path.join(__dirname, 'mock-office.js'), 'utf8');
 const ME = { displayName: 'Richard Witteveen', emailAddress: 'r.witteveen@bedrijf.nl' };
 const JAN = { displayName: 'Jan de Vries', emailAddress: 'j.devries@leverancier.nl' };
+const MASTER = [['Opmerking', 'Preset0'], ['Actie', 'Preset1'], ['Wacht op info', 'Preset3'], ['Gedelegeerd', 'Preset7'], ['Antwoord verwacht', 'Preset8'], ['Afgerond', 'Preset4'], ['Afgerond (pin)', 'Preset19']].map(([displayName, color]) => ({ displayName, color }));
 const SANNE = { displayName: 'Sanne Bakker', emailAddress: 's.bakker@bedrijf.nl' };
 
 let failures = 0, passes = 0;
@@ -25,13 +26,13 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await ctx.route('**/office.js', r => r.fulfill({ contentType: 'application/javascript', body: MOCK }));
   const errors = [];
 
-  async function open(mode, item, extra = '', viewport) {
+  async function open(mode, item, extra = '', viewport, more) {
     const page = await ctx.newPage();
     if (viewport) await page.setViewportSize(viewport);
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     page.on('dialog', d => d.accept());
-    await page.addInitScript(cfg => { window.__MOCK = cfg; }, { me: ME.emailAddress, item });
+    await page.addInitScript(cfg => { window.__MOCK = cfg; }, Object.assign({ me: ME.emailAddress, item, master: MASTER, theme: process.env.THEME }, more || {}));
     await page.goto(`${BASE}app.html?mode=${mode}${extra}`);
     await page.waitForSelector('#app .topnav');
     await page.waitForTimeout(150);
@@ -44,123 +45,145 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   /* 1. Mail schrijven ------------------------------------------------ */
   console.log('1. Mail schrijven met "Antwoord verwacht"');
   let p = await open('compose', { compose: true, subject: 'Offerte project Zonnepark', to: [JAN] });
-  check(await p.locator('.check.on').count() === 1, 'vinkje staat standaard aan');
+  check(await p.locator('.check.on').count() === 1, 'vinkje "Opvolgen" staat standaard aan');
+  check(await p.locator('.chip.on', { hasText: 'Antwoord verwacht' }).count() === 1, 'standaardstatus is Antwoord verwacht');
   check(await p.locator('.chip.on', { hasText: '3 werkdagen' }).count() === 1, 'standaard deadline is 3 werkdagen');
+  check(await p.locator('.chip .sw').first().evaluate(e => getComputedStyle(e).backgroundColor) === 'rgb(231, 72, 86)', 'statuskleur uit jouw Outlook-categorie (Opmerking = rood)');
   await p.fill('textarea', 'Offerte nodig vóór MT-overleg van donderdag.');
   await shot(p, '01-schrijven.png');
   await p.click('button:has-text("Opslaan")'); await p.waitForTimeout(300);
   let its = await items(p);
-  check(its.length === 1 && its[0].type === 'wacht', 'item "wacht op antwoord" aangemaakt');
+  check(its.length === 1 && its[0].type === 'antwoord', 'item "Antwoord verwacht" aangemaakt');
   check(its[0].deadline === workdays(3), 'deadline = 3 werkdagen (' + its[0].deadline + ')');
-  check(its[0].log.some(e => e.kind === 'note' && e.text.startsWith('Offerte nodig')), 'opmerking in logboek');
+  check(its[0].note && its[0].note.text.startsWith('Offerte nodig'), 'opmerking staat in het opmerkingenveld');
   const calls = await p.evaluate(() => window.__CALLS);
   check(calls.some(c => c[0] === 'props' && c[2].moKey === its[0].id), 'concept gekoppeld via eigen eigenschap');
-  check(calls.some(c => c[0] === 'cat+' && c[1][0] === '⏳ Wacht op antwoord'), 'categorie gezet op concept');
-  check(calls.some(c => c[0] === 'master+'), 'categorieën aangemaakt in hoofdlijst');
+  check(calls.some(c => c[0] === 'cat+' && c[1][0] === 'Antwoord verwacht'), 'jouw categorie "Antwoord verwacht" gezet');
+  check(!calls.some(c => c[0] === 'master+' && c[1].includes('Antwoord verwacht')), 'bestaande categorie niet opnieuw aangemaakt');
   check(/deadline/.test(await p.evaluate(() => window.__NOTICE) || ''), 'melding boven de mail');
-  const waitId = its[0].id;
   await p.close();
 
-  /* Na verzenden: het verzonden item draagt dezelfde eigen eigenschap */
   p = await open('read', null);
   await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('__mockProps')); s['sent-1'] = s['draft']; localStorage.setItem('__mockProps', JSON.stringify(s)); });
   await p.close();
 
   /* 2. Verzonden mail openen ---------------------------------------- */
   console.log('2. Verzonden mail openen');
-  p = await open('read', { itemId: 'sent-1', conversationId: 'conv-1', subject: 'Offerte project Zonnepark', from: ME, to: [JAN], date: iso(1) });
+  p = await open('read', { itemId: 'sent-1', conversationId: 'conv-1', subject: 'Offerte project Zonnepark', from: ME, to: [JAN], date: iso(1), categories: ['Antwoord verwacht'] });
   its = await items(p);
   check(its[0].mainItemId === 'sent-1' && its[0].conversationId === 'conv-1', 'verzonden mail gekoppeld (id + gesprek)');
-  check(await p.locator('.pill.wacht').count() === 1, 'paneel toont "Wacht op antwoord"');
+  check(await p.locator('.pill', { hasText: 'Antwoord verwacht' }).count() === 1, 'paneel toont "Antwoord verwacht"');
+  check(await p.locator('.curnote textarea').inputValue() === 'Offerte nodig vóór MT-overleg van donderdag.', 'opmerkingenveld toont huidige opmerking');
 
-  /* 3. Antwoord komt binnen ----------------------------------------- */
-  console.log('3. Antwoord ontvangen');
-  await p.evaluate(d => window.__selectItem(d), { itemId: 'reply-1', conversationId: 'conv-1', subject: 'RE: Offerte project Zonnepark', from: JAN, to: [ME], date: iso(5) });
+  /* 3. Antwoord + opmerking bijwerken -------------------------------- */
+  console.log('3. Antwoord ontvangen en opmerking bijwerken');
+  await p.evaluate(d => window.__selectItem(d), { itemId: 'reply-1', conversationId: 'conv-1', subject: 'RE: Offerte project Zonnepark', from: JAN, to: [ME], date: iso(5), categories: ['Antwoord verwacht'] });
   await p.waitForTimeout(300);
   check(await p.locator('.bar.ok', { hasText: 'antwoord waarop je wachtte' }).count() === 1, 'melding "dit is het antwoord waarop je wachtte"');
-  its = await items(p);
-  check(its[0].log.some(e => e.kind === 'reply'), 'logboek: antwoord ontvangen');
-  await p.fill('.addnote textarea', 'Prijs is 8% hoger dan vorig jaar — navragen bij inkoop.');
-  await p.click('.addnote button'); await p.waitForTimeout(150);
-  await p.fill('.addnote textarea', 'Sanne akkoord, besteld bij Jan.');
+  check((await items(p))[0].log.some(e => e.kind === 'reply'), 'logboek: antwoord ontvangen');
+  check(await p.locator('.curnote button:has-text("Bijwerken")').isDisabled(), 'Bijwerken pas actief na wijziging');
+  await p.fill('.curnote textarea', 'Prijs is 8% hoger dan vorig jaar — navragen bij inkoop.');
+  await p.click('.curnote button:has-text("Bijwerken")'); await p.waitForTimeout(150);
+  await p.fill('.curnote textarea', 'Sanne akkoord, besteld bij Jan.');
   await p.keyboard.press('Control+Enter'); await p.waitForTimeout(150);
   its = await items(p);
-  check(its[0].log.filter(e => e.kind === 'note').length === 3, 'drie opmerkingen in logboek');
+  check(its[0].note.text === 'Sanne akkoord, besteld bij Jan.', 'opmerkingenveld bevat de nieuwste opmerking');
+  check(its[0].log.filter(e => e.kind === 'note').length === 2 && its[0].log.some(e => e.kind === 'note' && e.text.startsWith('Offerte nodig')), 'vorige opmerkingen staan in het logboek');
   await shot(p, '02-antwoord-ontvangen.png');
-  /* bewerken van een opmerking */
   await p.locator('.ev.note .acts button[title="Bewerken"]').first().click();
-  await p.locator('.ev textarea').fill('Sanne akkoord, besteld bij Jan (ordernr. 4471).');
+  await p.locator('.ev textarea').fill('Prijs is 8% hoger (bevestigd).');
   await p.click('.ev button:has-text("Opslaan")'); await p.waitForTimeout(100);
-  its = await items(p);
-  check(its[0].log.find(e => e.kind === 'note').text.includes('4471') && its[0].log.find(e => e.kind === 'note').edited, 'opmerking bewerkt');
-  /* dezelfde reply nogmaals openen geeft geen dubbel logboek */
-  await p.evaluate(d => window.__selectItem(d), { itemId: 'reply-1', conversationId: 'conv-1', subject: 'RE: Offerte project Zonnepark', from: JAN, to: [ME], date: iso(5) });
+  check((await items(p))[0].log.some(e => e.kind === 'note' && e.edited && e.text.includes('bevestigd')), 'eerdere opmerking bewerkt');
+  await p.evaluate(d => window.__selectItem(d), { itemId: 'reply-1', conversationId: 'conv-1', subject: 'RE: Offerte project Zonnepark', from: JAN, to: [ME], date: iso(5), categories: ['Antwoord verwacht'] });
   await p.waitForTimeout(200);
-  its = await items(p);
-  check(its[0].log.filter(e => e.kind === 'reply').length === 1, 'antwoord niet dubbel gelogd');
+  check((await items(p))[0].log.filter(e => e.kind === 'reply').length === 1, 'antwoord niet dubbel gelogd');
 
-  /* 4. Gewone inboxmail: opmerking, daarna deadline ------------------ */
-  console.log('4. Opmerking bij een mail in Postvak IN');
+  /* 4. Inboxmail: direct status kiezen ------------------------------ */
+  console.log('4. Nieuwe mail in Postvak IN markeren');
   await p.evaluate(d => window.__selectItem(d), { itemId: 'in-2', conversationId: 'conv-2', subject: 'Planning Q1', from: SANNE, to: [ME], date: iso(-60) });
   await p.waitForTimeout(200);
-  check(await p.locator('text=Nog niet in je overzicht').count() === 1, 'niet-gemarkeerde mail toont uitleg');
+  check(await p.locator('text=Nog niet in je overzicht').count() === 1, 'niet-gemarkeerde mail toont formulier');
+  check(await p.locator('.chip.on', { hasText: 'Opmerking' }).count() === 1 && await p.locator('.chip.on', { hasText: 'Geen' }).count() === 1, 'standaard: Opmerking zonder deadline');
+  await p.fill('textarea', 'Feedback geven op versie 1.');
   await shot(p, '03-nieuwe-mail.png');
-  await p.fill('.addnote textarea', 'Feedback geven op versie 1.');
-  await p.click('.addnote button'); await p.waitForTimeout(200);
-  its = await items(p);
-  let pl = its.find(i => i.subject === 'Planning Q1');
-  check(pl && pl.type === 'notitie' && pl.direction === 'ontvangen', 'mail staat als "Opmerking" in overzicht');
-  const c2 = await p.evaluate(() => window.__CALLS);
-  check(c2.some(c => c[0] === 'cat+' && c[1][0] === '📝 Opmerking'), 'categorie "Opmerking" gezet');
-  await p.click('.chip:has-text("Morgen")'); await p.waitForTimeout(200);
+  await p.click('button.b.p:has-text("Opslaan")'); await p.waitForTimeout(200);
+  let pl = (await items(p)).find(i => i.subject === 'Planning Q1');
+  check(pl && pl.type === 'opmerking' && pl.note.text === 'Feedback geven op versie 1.' && !pl.deadline, 'mail staat als "Opmerking" in overzicht');
+  check((await p.evaluate(() => window.__CALLS)).some(c => c[0] === 'cat+' && c[1][0] === 'Opmerking'), 'categorie "Opmerking" gezet');
+  await p.click('.chip:has-text("Actie")'); await p.waitForTimeout(200);
   pl = (await items(p)).find(i => i.subject === 'Planning Q1');
-  check(pl.type === 'zelf' && pl.deadline === dstr(1), 'deadline maakt er automatisch "Zelf doen" van');
+  check(pl.type === 'actie' && pl.deadline === workdays(3), 'status Actie krijgt standaard deadline');
+  check((await p.evaluate(() => window.__CALLS)).some(c => c[0] === 'cat-' && c[1].includes('Opmerking')), 'oude categorie verwijderd bij statuswissel');
+
+  /* 4b. Gedelegeerd met "aan wie" ----------------------------------- */
+  await p.evaluate(d => window.__selectItem(d), { itemId: 'in-3', conversationId: 'conv-3', subject: 'Storing printer 2e verdieping', from: SANNE, to: [ME], date: iso(-30) });
+  await p.waitForTimeout(200);
+  await p.click('.chip:has-text("Gedelegeerd")');
+  await p.fill('input[placeholder="Naam van de collega"]', 'Kees (IT)');
+  await p.click('button.b.p:has-text("Opslaan")'); await p.waitForTimeout(200);
+  const del = (await items(p)).find(i => i.subject.startsWith('Storing printer'));
+  check(del && del.type === 'gedelegeerd' && del.delegatedTo === 'Kees (IT)' && del.deadline === workdays(3), 'Gedelegeerd aan Kees met deadline');
+
+  /* 4c. Snelle stap in Outlook: categorie gewijzigd buiten de add-in */
+  await p.evaluate(d => window.__selectItem(d), { itemId: 'in-3', conversationId: 'conv-3', subject: 'Storing printer 2e verdieping', from: SANNE, to: [ME], date: iso(-30), categories: ['Afgerond'] });
+  await p.waitForTimeout(250);
+  check((await items(p)).find(i => i.id === del.id).status === 'afgerond', 'categorie "Afgerond" via snelle stap wordt overgenomen');
+  await p.evaluate(d => window.__selectItem(d), { itemId: 'in-4', subject: 'Budget 2027', from: SANNE, to: [ME], date: iso(-20), categories: ['Wacht op info'] });
+  await p.waitForTimeout(200);
+  check(await p.locator('.chip.on', { hasText: 'Wacht op info' }).count() === 1 && await p.locator('text=heeft al de categorie').count() === 1, 'bestaande categorie wordt voorgeselecteerd');
 
   /* 5. Verzonden mail achteraf markeren ------------------------------ */
   console.log('5. Verzonden mail achteraf markeren');
   await p.evaluate(d => window.__selectItem(d), { itemId: 'sent-9', conversationId: 'conv-9', subject: 'Aanvraag toegang SharePoint', from: ME, to: [{ displayName: 'Servicedesk', emailAddress: 'servicedesk@bedrijf.nl' }], date: iso(-1440) });
   await p.waitForTimeout(200);
-  check(await p.locator('text=Wacht op antwoord, met deadline').count() === 1, 'verzonden mail biedt "Wacht op antwoord"');
-  await p.click('.chip:has-text("1 week")'); await p.waitForTimeout(200);
+  await p.click('.chip:has-text("Antwoord verwacht")');
+  await p.click('.chip:has-text("1 week")');
+  await p.click('button.b.p:has-text("Opslaan")'); await p.waitForTimeout(200);
   const sp = (await items(p)).find(i => i.subject === 'Aanvraag toegang SharePoint');
-  check(sp && sp.type === 'wacht' && sp.deadline === dstr(7), 'verzonden mail achteraf op "wacht op antwoord" met deadline');
+  check(sp && sp.type === 'antwoord' && sp.deadline === dstr(7) && sp.direction === 'verstuurd', 'verzonden mail achteraf op "Antwoord verwacht" met deadline');
 
-  /* 6. Overzicht (smal, in het paneel) ------------------------------- */
+  /* 6. Overzicht (smal) ---------------------------------------------- */
   console.log('6. Overzicht in het paneel');
   await p.evaluate(({ dstr0, dstrm3, dstrm1, dstr7 }) => {
     const d = JSON.parse(localStorage.getItem('mijnOpvolging.v1'));
-    const mk = (id, type, subject, dir, who, deadline, notes, extra) => {
+    const mk = (id, type, subject, dir, who, deadline, note, extra) => {
       const now = Date.now();
       d.items[id] = Object.assign({ id, type, status: 'open', subject, direction: dir, contacts: [who], mailDate: new Date(now - 86400000 * 5).toISOString(), deadline,
-        conversationId: 'c-' + id, itemIds: ['m-' + id], mainItemId: 'm-' + id, log: notes.map((t, i) => ({ id: id + i, ts: new Date(now - 3600000 * (i + 1)).toISOString(), kind: 'note', text: t })),
+        conversationId: 'c-' + id, itemIds: ['m-' + id], mainItemId: 'm-' + id, note: note ? { id: id + 'n', ts: new Date(now - 3600000).toISOString(), text: note } : null, delegatedTo: '', log: [],
         created: new Date(now - 86400000 * 5).toISOString(), updated: new Date(now - 3600000).toISOString() }, extra || {});
     };
-    mk('x1', 'wacht', 'Contract leverancier', 'verstuurd', { name: 'Piet Jansen', email: 'p.jansen@x.nl' }, dstrm3, ['Bellen als er niks komt']);
-    mk('x2', 'wacht', 'Factuur 2026-118', 'verstuurd', { name: 'Administratie', email: 'adm@x.nl' }, dstrm1, ['Betaling nog niet binnen']);
-    mk('x3', 'notitie', 'Parkeren vanaf januari', 'ontvangen', { name: 'Facilitair', email: 'fac@x.nl' }, null, ['Pas aanvragen vóór 20 dec']);
-    mk('x4', 'notitie', 'Kerstborrel 18 december', 'ontvangen', { name: 'HR', email: 'hr@x.nl' }, null, ['Aangemeld met partner']);
-    mk('x5', 'zelf', 'Kerstpakketten bestellen', 'ontvangen', { name: 'Inkoop', email: 'ink@x.nl' }, dstr7, ['Aantal: 42']);
-    mk('x6', 'wacht', 'Jaarplanning 2027', 'verstuurd', { name: 'Directie', email: 'dir@x.nl' }, dstr0, []);
-    mk('x7', 'zelf', 'Beoordeling stagiair', 'ontvangen', { name: 'Linda Smit', email: 'l.smit@x.nl' }, null, ['Formulier ingevuld en verstuurd'], { status: 'afgerond', doneAt: new Date().toISOString() });
+    mk('x1', 'antwoord', 'Contract leverancier', 'verstuurd', { name: 'Piet Jansen', email: 'p.jansen@x.nl' }, dstrm3, 'Bellen als er niks komt');
+    mk('x2', 'wachtinfo', 'Factuur 2026-118', 'ontvangen', { name: 'Administratie', email: 'adm@x.nl' }, dstrm1, 'Wacht op ordernummer');
+    mk('x3', 'opmerking', 'Parkeren vanaf januari', 'ontvangen', { name: 'Facilitair', email: 'fac@x.nl' }, null, 'Pas aanvragen vóór 20 dec');
+    mk('x4', 'opmerking', 'Kerstborrel 18 december', 'ontvangen', { name: 'HR', email: 'hr@x.nl' }, null, 'Aangemeld met partner');
+    mk('x5', 'actie', 'Kerstpakketten bestellen', 'ontvangen', { name: 'Inkoop', email: 'ink@x.nl' }, dstr7, 'Aantal: 42');
+    mk('x6', 'gedelegeerd', 'Jaarplanning 2027', 'ontvangen', { name: 'Directie', email: 'dir@x.nl' }, dstr0, null, { delegatedTo: 'Sanne' });
+    mk('x7', 'actie', 'Beoordeling stagiair', 'ontvangen', { name: 'Linda Smit', email: 'l.smit@x.nl' }, null, 'Formulier ingevuld en verstuurd', { status: 'afgerond', doneAt: new Date().toISOString() });
     localStorage.setItem('mijnOpvolging.v1', JSON.stringify(d));
   }, { dstr0: dstr(0), dstrm3: dstr(-3), dstrm1: dstr(-1), dstr7: dstr(6) });
+  await p.click('.topnav .tab:has-text("Overzicht")'); await p.waitForTimeout(100);
   await p.close();
-  p = await open('read', { itemId: 'reply-1', conversationId: 'conv-1', subject: 'RE: Offerte project Zonnepark', from: JAN, to: [ME], date: iso(5) }, '&tab=overzicht');
-  check(await p.locator('.topnav .tab.on', { hasText: 'Overzicht' }).count() === 1, 'knop "Overzicht" opent tabblad Overzicht');
+  p = await open('read', { itemId: 'reply-1', conversationId: 'conv-1', subject: 'RE: Offerte project Zonnepark', from: JAN, to: [ME], date: iso(5), categories: ['Antwoord verwacht'] });
+  check(await p.locator('.topnav .tab.on', { hasText: 'Overzicht' }).count() === 1, 'laatst gekozen tabblad wordt onthouden');
   const groups = await p.locator('.grp').allInnerTexts();
-  check(groups[0].startsWith('TE LAAT') || /te laat/i.test(groups[0]), 'eerste groep is "Te laat"');
+  check(/te laat/i.test(groups[0]), 'eerste groep is "Te laat"');
   check(await p.locator('.it').count() === 9, 'alle 9 open mails in de lijst');
+  check(await p.locator('.it .ln', { hasText: 'Bellen als er niks komt' }).count() === 1, 'huidige opmerking zichtbaar in de lijst');
   await shot(p, '04-overzicht-paneel.png');
   await p.click('.filter:has-text("Te laat")');
   check(await p.locator('.it').count() === 2, 'filter Te laat: 2 mails');
-  await p.click('.filter:has-text("Opmerkingen")');
-  check(await p.locator('.it').count() === 2, 'filter Opmerkingen: 2 mails');
+  await p.click('.filter:has-text("Opmerking")');
+  check(await p.locator('.it').count() === 2, 'filter Opmerking: 2 mails');
+  await p.click('.filter:has-text("Gedelegeerd")');
+  check(await p.locator('.it').count() === 1, 'filter Gedelegeerd: 1 mail');
   await p.click('.filter:has-text("Afgerond")');
-  check(await p.locator('.it').count() === 1, 'filter Afgerond: 1 mail');
+  check(await p.locator('.it').count() === 2, 'filter Afgerond: 2 mails');
   await p.click('.filter:has-text("Alles open")');
-  await p.fill('.search input', 'inkoop');
-  check(await p.locator('.it').count() === 2, 'zoeken vindt ook tekst in opmerkingen');
+  await p.fill('.search input', 'kees');
+  await p.click('.filter:has-text("Afgerond")');
+  check(await p.locator('.it').count() === 1, 'zoeken vindt ook "gedelegeerd aan"');
   await p.fill('.search input', '');
+  await p.click('.filter:has-text("Alles open")');
   await p.click('.it:has-text("Contract leverancier")');
   check(await p.locator('h2', { hasText: 'Contract leverancier' }).count() === 1, 'detail geopend');
   await p.click('button:has-text("Open mail")');
@@ -186,49 +209,45 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
 
   /* 8. Back-up en herstel -------------------------------------------- */
   console.log('8. Back-up en herstel');
+  const total = (await items(p)).length;
   await p.click('button[title="Back-up en herstel"]');
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('button:has-text("Back-up downloaden")')]);
   const bpath = path.join(require('os').tmpdir(), dl.suggestedFilename());
   await dl.saveAs(bpath);
   const backup = JSON.parse(fs.readFileSync(bpath, 'utf8'));
-  check(dl.suggestedFilename().startsWith('mijn-opvolging-backup-') && Object.keys(backup.data.items).length === 10, 'back-upbestand met alle 10 mails');
+  check(dl.suggestedFilename().startsWith('mijn-opvolging-backup-') && Object.keys(backup.data.items).length === total && backup.format === 2, `back-upbestand met alle ${total} mails`);
   check(!!(await data(p)).lastBackup, 'datum laatste back-up opgeslagen');
   await p.click('button:has-text("Kopiëren")'); await p.waitForTimeout(200);
-  const clip = await p.evaluate(() => navigator.clipboard.readText());
-  check(clip.includes('"app": "mijn-opvolging"'), 'back-up gekopieerd naar klembord');
+  check((await p.evaluate(() => navigator.clipboard.readText())).includes('"app": "mijn-opvolging"'), 'back-up gekopieerd naar klembord');
   const [csv] = await Promise.all([p.waitForEvent('download'), p.click('button:has-text("Exporteren (.csv)")')]);
   const cpath = path.join(require('os').tmpdir(), csv.suggestedFilename()); await csv.saveAs(cpath);
   const csvText = fs.readFileSync(cpath, 'utf8');
-  check(csvText.startsWith('﻿Onderwerp;Soort') && csvText.includes('Prijs is 8% hoger'), 'Excel-export bevat opmerkingen');
+  check(csvText.startsWith('﻿Onderwerp;Status') && csvText.includes('Sanne akkoord') && csvText.includes('Kees (IT)'), 'Excel-export bevat opmerking en gedelegeerd aan');
   await shot(p, '06-backup.png');
-  // ramp: alles weg
   await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('mijnOpvolging.v1')); d.items = {}; localStorage.setItem('mijnOpvolging.v1', JSON.stringify(d)); });
   await p.reload(); await p.waitForSelector('.it, .empty');
   check(await p.locator('.it').count() === 0, 'gegevens kwijt (gesimuleerd)');
   await p.click('button[title="Back-up en herstel"]');
   await p.setInputFiles('input[type=file]', bpath); await p.waitForTimeout(200);
-  check(await p.locator('.preview', { hasText: '10 mails' }).count() === 1, 'voorbeeld toont inhoud van de back-up');
+  check(await p.locator('.preview', { hasText: `${total} mails` }).count() === 1, 'voorbeeld toont inhoud van de back-up');
   await shot(p, '07-herstellen.png');
   await p.click('button:has-text("Vervangen")'); await p.waitForTimeout(200);
-  check((await items(p)).length === 10, 'herstel (vervangen) zet alle 10 mails terug');
+  check((await items(p)).length === total, 'herstel (vervangen) zet alles terug');
   const snaps = await p.evaluate(() => JSON.parse(localStorage.getItem('mijnOpvolging.snapshots') || '[]'));
   check(snaps.some(s => s.reason === 'Voor herstel'), 'momentopname gemaakt vóór herstel');
-  // samenvoegen: één opmerking erbij in de back-up, één item verwijderd lokaal
   await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('mijnOpvolging.v1')); delete d.items['x5']; localStorage.setItem('mijnOpvolging.v1', JSON.stringify(d)); });
   await p.reload(); await p.waitForSelector('.it');
   await p.click('button[title="Back-up en herstel"]');
   await p.fill('textarea.ta', JSON.stringify(backup)); await p.click('button:has-text("Controleren")');
   await p.click('button:has-text("Samenvoegen")'); await p.waitForTimeout(200);
-  check((await items(p)).length === 10, 'samenvoegen vult ontbrekende mail aan');
-  // momentopname terugzetten
+  check((await items(p)).length === total, 'samenvoegen vult ontbrekende mail aan');
   await p.click('button[title="Back-up en herstel"]');
   check(await p.locator('.snap').count() >= 1, 'momentopnamen zichtbaar');
-  // ongeldige back-up
   await p.fill('textarea.ta', '{"hallo":1}'); await p.click('button:has-text("Controleren")');
   check(await p.locator('.toast.err').count() === 1, 'ongeldige back-up wordt geweigerd');
   await p.close();
 
-  /* 9. Vinkje uitzetten bij schrijven --------------------------------- */
+  /* 9. Vinkje uitzetten ---------------------------------------------- */
   console.log('9. Vinkje uitzetten');
   p = await open('compose', { compose: true, subject: 'Test zonder antwoord', to: [JAN], conversationId: 'conv-t' });
   await p.click('button:has-text("Opslaan")'); await p.waitForTimeout(200);
@@ -237,17 +256,38 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   check(!(await items(p)).some(i => i.subject === 'Test zonder antwoord'), 'vinkje uit verwijdert de markering');
   await p.close();
 
-  /* 10. Antwoord in een gesprek zonder gesprek-id (onderwerp) --------- */
+  /* 10. Antwoord herkennen op onderwerp ------------------------------- */
   console.log('10. Antwoord herkennen op onderwerp');
   p = await open('compose', { compose: true, subject: 'Vraag over levertijd', to: [JAN] });
   await p.click('button:has-text("Opslaan")'); await p.waitForTimeout(200); await p.close();
   p = await open('read', { itemId: 'r-77', conversationId: 'conv-77', subject: 'Antw: Vraag over levertijd', from: JAN, to: [ME], date: iso(10) });
+  await p.click('.topnav .tab:has-text("Deze mail")'); await p.waitForTimeout(100);
   check(await p.locator('.bar.ok').count() === 1, 'antwoord herkend op onderwerp + afzender');
+  await p.close();
+
+  /* 11. Migratie van oude gegevens ------------------------------------ */
+  console.log('11. Bestaande gegevens omzetten');
+  p = await open('read', null);
+  await p.evaluate(() => {
+    localStorage.setItem('mijnOpvolging.v1', JSON.stringify({ items: { old1: { id: 'old1', type: 'wacht', status: 'open', subject: 'Oud', direction: 'verstuurd', contacts: [], mailDate: new Date().toISOString(), deadline: null, itemIds: [], log: [
+      { id: 'a', ts: '2026-11-02T10:00:00Z', kind: 'note', text: 'nieuwste' }, { id: 'b', ts: '2026-11-01T10:00:00Z', kind: 'note', text: 'oudste' }], created: '2026-11-01T09:00:00Z' } } }));
+  });
+  await p.reload(); await p.waitForSelector('#app .topnav'); await p.waitForTimeout(100);
+  const mig = (await items(p))[0];
+  check(mig.type === 'antwoord' && mig.note.text === 'nieuwste' && mig.log.length === 1, 'oude "wacht" wordt "Antwoord verwacht", nieuwste opmerking naar het veld');
+  check((await p.evaluate(() => JSON.parse(localStorage.getItem('mijnOpvolging.snapshots') || '[]'))).some(s => s.reason.startsWith('Voor update')), 'momentopname vóór de omzetting');
+  await p.close();
+
+  /* 12. Donker thema -------------------------------------------------- */
+  console.log('12. Donker thema');
+  p = await open('read', null, '', null, { theme: 'dark' });
+  check(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'paneel volgt het donkere thema van Outlook');
+  check(await p.evaluate(() => getComputedStyle(document.body).backgroundColor) !== 'rgb(255, 255, 255)', 'donkere achtergrond');
   await p.close();
 
   const unit = await (await open('read', null)).evaluate(() => {
     const t = window.MijnOpvolging._test;
-    return [t.normSubj('RE: AW: Fwd: Offerte') === 'offerte', t.normSubj('Antw: Doorst: X') === 'x'];
+    return [t.normSubj('RE: AW: Fwd: Offerte') === 'offerte', t.normSubj('Antw: Doorst: X') === 'x', t.statusFromCats(['Afgerond (pin)', 'Actie']) === 'actie', t.statusFromCats(['Afgerond']) === 'done'];
   });
   check(unit.every(Boolean), 'onderwerp-normalisatie (RE:/Antw:/Fwd:)');
 

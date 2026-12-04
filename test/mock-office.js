@@ -6,7 +6,7 @@
   const ok = (cb, value) => setTimeout(() => cb && cb({ status: 'succeeded', value }), 0);
   const store = () => JSON.parse(localStorage.getItem('__mockProps') || '{}');
   const saveStore = s => localStorage.setItem('__mockProps', JSON.stringify(s));
-  const master = JSON.parse(localStorage.getItem('__mockMaster') || '[]');
+  const master = JSON.parse(localStorage.getItem('__mockMaster') || 'null') || (M.master || []);
 
   function makeItem(def) {
     if (!def) return null;
@@ -46,13 +46,14 @@
   const handlers = {};
   window.Office = {
     AsyncResultStatus: { Succeeded: 'succeeded', Failed: 'failed' },
-    EventType: { ItemChanged: 'olkItemSelectedChanged', DialogMessageReceived: 'dialogMessageReceived', DialogEventReceived: 'dialogEventReceived' },
+    EventType: { ItemChanged: 'olkItemSelectedChanged', OfficeThemeChanged: 'officeThemeChanged', DialogMessageReceived: 'dialogMessageReceived', DialogEventReceived: 'dialogEventReceived' },
     MailboxEnums: {
       CategoryColor: Object.fromEntries(Array.from({ length: 25 }, (_, i) => ['Preset' + i, 'preset' + i])),
       ItemNotificationMessageType: { InformationalMessage: 'informationalMessage' },
     },
     onReady(cb) { setTimeout(() => cb({ host: 'Outlook', platform: 'OfficeOnline' }), 0); return Promise.resolve(); },
     context: {
+      officeTheme: M.theme === 'dark' ? { bodyBackgroundColor: '#292929' } : { bodyBackgroundColor: '#ffffff' },
       requirements: { isSetSupported: () => true },
       ui: {
         displayDialogAsync: (url, opts, cb) => { log.push(['dialog', url]); window.__DIALOG = url; ok(cb, { addEventHandler() {} }); },
