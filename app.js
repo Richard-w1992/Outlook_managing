@@ -1,5 +1,5 @@
 /* Mijn opvolging – Outlook-add-in
- * Opmerkingen, deadlines en "antwoord verwacht" per mail, met één overzicht.
+ * Statussen (jouw Outlook-categorieën), een vaste opmerking per mail, deadlines, logboek en één overzicht.
  * Alle gegevens blijven op deze pc (localStorage van de add-in); niets gaat naar een server.
  */
 'use strict';
@@ -10,41 +10,48 @@
   /* ------------------------------------------------------------------ */
   const STORE_KEY = 'mijnOpvolging.v1';
   const SNAP_KEY = 'mijnOpvolging.snapshots';
+  const TAB_KEY = 'mijnOpvolging.tab';
+  const COLOR_KEY = 'mijnOpvolging.catColors';
   const PROP_KEY = 'moKey';
+  const DATA_VERSION = 2;
   const MAX_AUTO_SNAPS = 7;
   const MAX_MANUAL_SNAPS = 3;
   const BACKUP_REMIND_DAYS = 7;
 
-  const TYPES = {
-    wacht:   { label: 'Wacht op antwoord', icon: '⏳', cat: '⏳ Wacht op antwoord', color: 'Preset3' },
-    zelf:    { label: 'Zelf doen',         icon: '📥', cat: '📥 Zelf doen',         color: 'Preset7' },
-    notitie: { label: 'Opmerking',         icon: '📝', cat: '📝 Opmerking',         color: 'Preset8' },
+  /* Statussen = jouw Outlook-categorieën. Kleur alleen gebruikt als de categorie nog niet bestaat. */
+  const STATUS = {
+    opmerking:   { label: 'Opmerking',         cat: 'Opmerking',         color: 'Preset8', deadline: false },
+    actie:       { label: 'Actie',             cat: 'Actie',             color: 'Preset0', deadline: true },
+    wachtinfo:   { label: 'Wacht op info',     cat: 'Wacht op info',     color: 'Preset3', deadline: true, waits: true },
+    gedelegeerd: { label: 'Gedelegeerd',       cat: 'Gedelegeerd',       color: 'Preset7', deadline: true, waits: true },
+    antwoord:    { label: 'Antwoord verwacht', cat: 'Antwoord verwacht', color: 'Preset1', deadline: true, waits: true },
   };
+  const DONE = { label: 'Afgerond', cat: 'Afgerond', color: 'Preset4' };
+  const LEGACY_CATS = { '⏳ Wacht op antwoord': 'antwoord', '📥 Zelf doen': 'actie', '📝 Opmerking': 'opmerking' };
+  const TYPE_MIGRATE = { wacht: 'antwoord', zelf: 'actie', notitie: 'opmerking' };
+  /* Outlook-categoriekleuren Preset0 … Preset24 */
+  const PRESET_HEX = ['#e74856', '#f7630c', '#b4693d', '#f2c811', '#13a10e', '#00b7c3', '#8a8a3a', '#2f80ed', '#8764b8', '#c30052',
+    '#69797e', '#4a5459', '#a0a0a0', '#6e6e6e', '#3b3a39', '#a4262c', '#ca5010', '#7a4f2a', '#c19c00', '#107c10',
+    '#006666', '#5c5c1f', '#004e8c', '#5c2e91', '#8e0038'];
+
   const BUCKETS = [
     ['telaat', 'Te laat', 'var(--red)'],
     ['vandaag', 'Vandaag', 'var(--orange)'],
     ['week', 'Komende 7 dagen', 'var(--green)'],
     ['later', 'Later', 'var(--green)'],
-    ['geen', 'Zonder deadline', '#c4c4c4'],
-    ['afgerond', 'Afgerond', '#c4c4c4'],
-  ];
-  const FILTERS = [
-    ['open', 'Alles open'],
-    ['telaat', 'Te laat'],
-    ['wacht', '⏳ Wacht op antwoord'],
-    ['zelf', '📥 Zelf doen'],
-    ['notitie', '📝 Opmerkingen'],
-    ['afgerond', '✓ Afgerond'],
+    ['geen', 'Zonder deadline', 'var(--t4)'],
+    ['afgerond', 'Afgerond', 'var(--t4)'],
   ];
   const QUICK = [['Morgen', () => addDays(1)], ['3 werkdagen', () => addWorkdays(3)], ['1 week', () => addDays(7)], ['2 weken', () => addDays(14)]];
 
   const params = new URLSearchParams(location.search);
   const MODE = params.get('mode') || 'read';           // compose | read | dialog
+  const savedTab = (() => { try { return localStorage.getItem(TAB_KEY); } catch (e) { return null; } })();
   const state = {
-    tab: params.get('tab') === 'overzicht' || MODE === 'dialog' ? 'overzicht' : 'mail',
-    ctx: null, filter: 'open', search: '', selectedId: null, onlyNotes: false,
+    tab: MODE === 'dialog' ? 'overzicht' : (params.get('tab') || savedTab || 'mail'),
+    ctx: null, ctxCats: [], filter: 'open', search: '', selectedId: null, onlyNotes: false,
     view: 'list', editingNote: null, menuOpen: false, restore: null, wide: MODE === 'dialog',
-    compose: null,
+    compose: null, form: null,
   };
 
   /* ------------------------------------------------------------------ */
@@ -84,7 +91,20 @@
   const normSubj = s => (s || '').replace(/^\s*(?:(?:re|aw|antw|fw|fwd|doorst|tr|wg)\s*:\s*)+/i, '').trim().toLowerCase();
   const clone = o => JSON.parse(JSON.stringify(o));
   const contactText = it => (it.contacts || []).map(c => c.name || c.email).join(', ') || '—';
-  const lastNote = it => (it.log || []).find(e => e.kind === 'note');
+  const noteText = it => (it.note && it.note.text) || '';
+  const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* vol */ } };
+
+  /* Kleur van een categorie volgens jouw Outlook-instellingen (onthouden), anders de standaardkleur. */
+  function catHex(cat, fallbackPreset) {
+    const map = lsGet(COLOR_KEY, {});
+    const preset = String(map[cat] || fallbackPreset || 'Preset12');
+    const n = parseInt(preset.replace(/\D/g, ''), 10);
+    return PRESET_HEX[isNaN(n) ? 12 : n] || PRESET_HEX[12];
+  }
+  const statusHex = key => (key === 'done' ? catHex(DONE.cat, DONE.color) : catHex(STATUS[key].cat, STATUS[key].color));
+  const itemKey = it => (it.status === 'afgerond' ? 'done' : it.type);
+  const itemLabel = it => (it.status === 'afgerond' ? DONE.label : STATUS[it.type].label);
 
   const NS = 'http://www.w3.org/2000/svg';
   const ICONS = {
@@ -103,10 +123,11 @@
     inbox: '<path d="M3 11.5V15a1.5 1.5 0 001.5 1.5h11A1.5 1.5 0 0017 15v-3.5M3 11.5L5 4.5h10l2 7M3 11.5h4.5a2.5 2.5 0 005 0H17"/>',
     note: '<path d="M4.5 3h8l3 3v11h-11z"/><path d="M7 8h6M7 11h6M7 14h3.5"/>',
     swap: '<path d="M4 7h11l-3-3M16 13H5l3 3"/>',
-    x: '<path d="M5 5l10 10M15 5L5 15"/>',
+    user: '<circle cx="10" cy="7" r="3"/><path d="M4 17c.6-3.2 3-5 6-5s5.4 1.8 6 5"/>',
     copy: '<rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M13 7V4.5A1.5 1.5 0 0011.5 3h-7A1.5 1.5 0 003 4.5v7A1.5 1.5 0 004.5 13H7"/>',
     sheet: '<rect x="3" y="3" width="14" height="14" rx="2"/><path d="M3 8h14M3 12.5h14M8 8v9"/>',
     shield: '<path d="M10 2.5l6 2.5v4.5c0 4-2.8 6.6-6 8-3.2-1.4-6-4-6-8V5z"/>',
+    tag: '<path d="M3 3h7l7 7-7 7-7-7z"/><circle cx="6.5" cy="6.5" r="1"/>',
   };
   function icon(name, cls) {
     const s = document.createElementNS(NS, 'svg');
@@ -119,13 +140,14 @@
       if (v == null || v === false) continue;
       if (k === 'class') el.className = v;
       else if (k === 'value') el.value = v;
-      else if (k === 'checked') el.checked = !!v;
+      else if (k === 'disabled') el.disabled = !!v;
       else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
       else el.setAttribute(k, v === true ? '' : v);
     }
     for (const k of kids.flat(Infinity)) { if (k == null || k === false) continue; el.append(k.nodeType ? k : document.createTextNode(String(k))); }
     return el;
   }
+  const swatch = hex => h('span', { class: 'sw', style: `background:${hex}` });
   let toastTimer;
   function toast(msg, err) {
     document.querySelectorAll('.toast').forEach(t => t.remove());
@@ -134,15 +156,56 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Thema: volg Outlook (licht/donker)                                  */
+  /* ------------------------------------------------------------------ */
+  function isDarkHex(hex) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim()); if (!m) return null;
+    const n = parseInt(m[1], 16); const r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    return (0.299 * r + 0.587 * g + 0.114 * b) / 255 < 0.5;
+  }
+  function applyTheme(officeTheme) {
+    let dark = null;
+    const forced = params.get('theme'); if (forced === 'dark' || forced === 'light') dark = forced === 'dark';
+    try {
+      const t = officeTheme || (window.Office && Office.context && Office.context.officeTheme);
+      if (dark === null && t && t.bodyBackgroundColor) dark = isDarkHex(t.bodyBackgroundColor);
+    } catch (e) { /* niet beschikbaar */ }
+    if (dark === null && window.matchMedia) dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Opslag                                                              */
   /* ------------------------------------------------------------------ */
+  function migrate(data) {
+    if (!data || !data.items) return data;
+    if ((data.version || 1) >= DATA_VERSION) return data;
+    for (const it of Object.values(data.items)) {
+      it.type = TYPE_MIGRATE[it.type] || it.type;
+      if (!STATUS[it.type]) it.type = 'opmerking';
+      it.log = it.log || [];
+      if (!('note' in it)) {
+        const i = it.log.findIndex(e => e.kind === 'note');
+        it.note = i >= 0 ? it.log.splice(i, 1)[0] : null;
+      }
+      if (it.delegatedTo == null) it.delegatedTo = '';
+    }
+    data.version = DATA_VERSION;
+    return data;
+  }
   const Store = {
     data: null,
-    empty() { return { version: 1, items: {}, lastBackup: null, lastSnapshot: null, updated: null }; },
+    empty() { return { version: DATA_VERSION, items: {}, lastBackup: null, lastSnapshot: null, updated: null }; },
     load() {
       try { const raw = localStorage.getItem(STORE_KEY); this.data = raw ? JSON.parse(raw) : this.empty(); }
       catch (e) { console.error(e); this.data = this.empty(); }
       if (!this.data.items) this.data.items = {};
+      const before = this.data.version || 1;
+      migrate(this.data);
+      if (before < DATA_VERSION && Object.keys(this.data.items).length) {
+        this.snapshot('manual', 'Voor update naar nieuwe statussen', clone(Object.assign({}, this.data, { version: before })));
+        this.write();
+      }
       return this.data;
     },
     write() {
@@ -156,15 +219,14 @@
     put(it) { it.updated = new Date().toISOString(); this.data.items[it.id] = it; return this.save(); },
     remove(id) { delete this.data.items[id]; return this.save(); },
     sizeKB() { return Math.round(((localStorage.getItem(STORE_KEY) || '').length + (localStorage.getItem(SNAP_KEY) || '').length) * 2 / 1024); },
-
-    snapshots() { try { return JSON.parse(localStorage.getItem(SNAP_KEY) || '[]'); } catch (e) { return []; } },
+    snapshots() { return lsGet(SNAP_KEY, []); },
     writeSnapshots(arr) {
       while (arr.length) { try { localStorage.setItem(SNAP_KEY, JSON.stringify(arr)); return true; } catch (e) { arr.shift(); } }
       localStorage.removeItem(SNAP_KEY); return false;
     },
-    snapshot(kind, reason) {
+    snapshot(kind, reason, data) {
       let arr = this.snapshots();
-      arr.push({ id: uid(), ts: new Date().toISOString(), kind, reason, data: clone(this.data) });
+      arr.push({ id: uid(), ts: new Date().toISOString(), kind, reason, data: data || clone(this.data) });
       const auto = arr.filter(s => s.kind === 'auto').slice(-MAX_AUTO_SNAPS);
       const man = arr.filter(s => s.kind !== 'auto').slice(-MAX_MANUAL_SNAPS);
       arr = [...auto, ...man].sort((a, b) => a.ts.localeCompare(b.ts));
@@ -188,27 +250,35 @@
   /* Back-up, herstel en export                                          */
   /* ------------------------------------------------------------------ */
   const Backup = {
-    build() { return JSON.stringify({ app: 'mijn-opvolging', format: 1, exported: new Date().toISOString(), data: Store.data }, null, 1); },
+    build() { return JSON.stringify({ app: 'mijn-opvolging', format: DATA_VERSION, exported: new Date().toISOString(), data: Store.data }, null, 1); },
     fileName() { return `mijn-opvolging-backup-${today()}.json`; },
     markDone() { Store.data.lastBackup = new Date().toISOString(); Store.write(); },
     parse(text) {
       let o; try { o = JSON.parse(text); } catch (e) { throw new Error('Dit is geen geldig back-upbestand (geen JSON).'); }
       if (!o || o.app !== 'mijn-opvolging' || !o.data || typeof o.data.items !== 'object') throw new Error('Dit bestand is geen back-up van Mijn opvolging.');
+      o.data = migrate(clone(o.data));
       return o;
     },
     summary(data) {
       const items = Object.values(data.items || {});
-      return { items: items.length, open: items.filter(i => i.status !== 'afgerond').length, notes: items.reduce((n, i) => n + (i.log || []).filter(e => e.kind === 'note').length, 0) };
+      const notes = items.reduce((n, i) => n + (i.log || []).filter(e => e.kind === 'note').length + ((i.note && i.note.text) ? 1 : 0), 0);
+      return { items: items.length, open: items.filter(i => i.status !== 'afgerond').length, notes };
     },
-    replace(data) { Store.snapshot('manual', 'Voor herstel'); const keep = Store.data.lastBackup; Store.data = clone(data); Store.data.lastBackup = keep; Store.data.lastSnapshot = today(); return Store.save(); },
+    replace(data) {
+      Store.snapshot('manual', 'Voor herstel'); const keep = Store.data.lastBackup;
+      Store.data = migrate(clone(data)); Store.data.lastBackup = keep; Store.data.lastSnapshot = today(); return Store.save();
+    },
     merge(data) {
       Store.snapshot('manual', 'Voor samenvoegen');
+      data = migrate(clone(data));
       for (const it of Object.values(data.items || {})) {
         const cur = Store.data.items[it.id];
-        if (!cur) { Store.data.items[it.id] = clone(it); continue; }
-        const newer = (it.updated || '') > (cur.updated || '') ? clone(it) : cur;
+        if (!cur) { Store.data.items[it.id] = it; continue; }
+        const newer = (it.updated || '') > (cur.updated || '') ? it : cur;
+        const other = newer === it ? cur : it;
         const ids = new Set(); const log = [];
         for (const e of [...(cur.log || []), ...(it.log || [])]) { if (!ids.has(e.id)) { ids.add(e.id); log.push(e); } }
+        if (other.note && other.note.text && (!newer.note || newer.note.id !== other.note.id) && !ids.has(other.note.id)) log.push(Object.assign({ kind: 'note' }, other.note));
         log.sort((a, b) => b.ts.localeCompare(a.ts));
         newer.log = log; newer.itemIds = [...new Set([...(cur.itemIds || []), ...(it.itemIds || [])])];
         Store.data.items[it.id] = newer;
@@ -217,10 +287,10 @@
     },
     csv() {
       const q = v => { const s = String(v == null ? '' : v); return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-      const rows = [['Onderwerp', 'Soort', 'Status', 'Deadline', 'Met', 'Richting', 'Datum/tijd', 'Logboek-type', 'Tekst']];
-      const KIND = { note: 'Opmerking', sent: 'Verstuurd', reply: 'Antwoord ontvangen', deadline: 'Deadline', done: 'Afgerond', reopen: 'Heropend', type: 'Soort gewijzigd', created: 'Gemarkeerd' };
+      const rows = [['Onderwerp', 'Status', 'Deadline', 'Met', 'Gedelegeerd aan', 'Richting', 'Huidige opmerking', 'Datum/tijd', 'Logboek-type', 'Tekst']];
+      const KIND = { note: 'Eerdere opmerking', sent: 'Verstuurd', reply: 'Antwoord ontvangen', mail: 'Nieuwe mail', deadline: 'Deadline', done: 'Afgerond', reopen: 'Heropend', type: 'Status gewijzigd', created: 'Gemarkeerd', delegate: 'Gedelegeerd' };
       for (const it of sortItems(Store.items())) {
-        const base = [it.subject, TYPES[it.type].label, it.status === 'afgerond' ? 'Afgerond' : 'Open', it.deadline || '', contactText(it), it.direction];
+        const base = [it.subject, itemLabel(it), it.deadline || '', contactText(it), it.delegatedTo || '', it.direction, noteText(it)];
         const log = it.log && it.log.length ? it.log : [{ ts: it.created, kind: 'created', text: '' }];
         for (const e of log) { const d = new Date(e.ts); rows.push([...base, `${toDateStr(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`, KIND[e.kind] || e.kind, e.text]); }
       }
@@ -248,25 +318,54 @@
   const mb = () => (window.Office && Office.context && Office.context.mailbox) || null;
   const pa = fn => new Promise((res, rej) => fn(r => (r.status === Office.AsyncResultStatus.Succeeded ? res(r.value) : rej(r.error))));
   const hasSet = v => { try { return Office.context.requirements.isSetSupported('Mailbox', v); } catch (e) { return false; } };
+  const OUR_CATS = () => [...Object.values(STATUS).map(s => s.cat), DONE.cat, ...Object.keys(LEGACY_CATS)];
 
-  async function ensureMasterCategories() {
-    const m = mb(); if (!m || !hasSet('1.8') || !m.masterCategories) return;
-    const list = await pa(cb => m.masterCategories.getAsync(cb)).catch(() => null) || [];
-    const names = new Set(list.map(c => c.displayName));
-    const missing = Object.values(TYPES).filter(t => !names.has(t.cat)).map(t => ({ displayName: t.cat, color: Office.MailboxEnums.CategoryColor[t.color] }));
-    if (missing.length) await pa(cb => m.masterCategories.addAsync(missing, cb)).catch(e => console.warn('categorie toevoegen', e));
+  async function loadCategoryColors() {
+    const m = mb(); if (!m || !hasSet('1.8') || !m.masterCategories) return null;
+    const list = await pa(cb => m.masterCategories.getAsync(cb)).catch(() => null);
+    if (!list) return null;
+    const map = {}; for (const c of list) map[c.displayName] = String(c.color || '');
+    lsSet(COLOR_KEY, map);
+    return list;
   }
-  /* Zet de categorie op de geopende mail: type = 'wacht' | 'zelf' | 'notitie' | null (alles weg). */
-  async function syncCategory(type) {
-    const m = mb(); const item = m && m.item; if (!item || !item.categories || !hasSet('1.8')) return;
+  async function ensureCategory(name, preset) {
+    const m = mb(); if (!m || !m.masterCategories) return;
+    const list = await loadCategoryColors() || [];
+    if (list.some(c => c.displayName === name)) return;          // bestaat al: jouw kleur blijft
+    await pa(cb => m.masterCategories.addAsync([{ displayName: name, color: Office.MailboxEnums.CategoryColor[preset] }], cb)).catch(e => console.warn('categorie toevoegen', e));
+    await loadCategoryColors();
+  }
+  async function currentCats() {
+    const m = mb(); const item = m && m.item; if (!item || !item.categories || !hasSet('1.8')) return [];
+    try { return ((await pa(cb => item.categories.getAsync(cb))) || []).map(c => c.displayName); } catch (e) { return []; }
+  }
+  /* Welke status hoort bij de categorieën op de mail? 'done' | statuskey | null */
+  function statusFromCats(cats) {
+    if (cats.includes(DONE.cat)) return 'done';
+    for (const [k, s] of Object.entries(STATUS)) if (cats.includes(s.cat)) return k;
+    for (const [n, k] of Object.entries(LEGACY_CATS)) if (cats.includes(n)) return k;
+    return null;
+  }
+  /* Zet de categorie op de geopende mail: want = statuskey | 'done' | null (alles van ons weg). */
+  async function syncCategory(want) {
+    const m = mb(); const item = m && m.item; if (!item || !item.categories || !hasSet('1.8')) return false;
     try {
-      const ours = Object.values(TYPES).map(t => t.cat);
-      const cur = ((await pa(cb => item.categories.getAsync(cb))) || []).map(c => c.displayName);
-      const want = type ? TYPES[type].cat : null;
-      const remove = cur.filter(n => ours.includes(n) && n !== want);
+      const wantCat = want === 'done' ? DONE.cat : want ? STATUS[want].cat : null;
+      const cur = await currentCats();
+      const remove = cur.filter(n => OUR_CATS().includes(n) && n !== wantCat);
       if (remove.length) await pa(cb => item.categories.removeAsync(remove, cb));
-      if (want && !cur.includes(want)) { await ensureMasterCategories(); await pa(cb => item.categories.addAsync([want], cb)); }
-    } catch (e) { console.warn('categorie', e); }
+      if (wantCat && !cur.includes(wantCat)) {
+        await ensureCategory(wantCat, want === 'done' ? DONE.color : STATUS[want].color);
+        await pa(cb => item.categories.addAsync([wantCat], cb));
+      }
+      state.ctxCats = cur.filter(n => !remove.includes(n)).concat(wantCat && !cur.includes(wantCat) ? [wantCat] : []);
+      return true;
+    } catch (e) { console.warn('categorie', e); return false; }
+  }
+  async function applyCat(it) {
+    const want = it ? itemKey(it) : null;
+    const ok = await syncCategory(want);
+    if (ok && it && it.catSynced !== want && Store.get(it.id)) { it.catSynced = want; Store.write(); }
   }
   async function readCustomKey(item) {
     try { const props = await pa(cb => item.loadCustomPropertiesAsync(cb)); return { props, key: props.get(PROP_KEY) || null }; }
@@ -295,7 +394,7 @@
     catch (e) { toast('Kon de mail niet openen. Is hij verplaatst of verwijderd?', true); }
   }
   function openDialog() {
-    const url = location.origin + location.pathname + '?mode=dialog';
+    const url = location.origin + location.pathname + '?mode=dialog&theme=' + (document.documentElement.dataset.theme || 'light');
     Office.context.ui.displayDialogAsync(url, { height: 85, width: 80, displayInIframe: false }, r => {
       if (r.status !== Office.AsyncResultStatus.Succeeded) { toast('Kon het grote venster niet openen.', true); return; }
       const dlg = r.value;
@@ -318,11 +417,12 @@
     return {
       id: uid(), type, status: 'open', subject: ctx.subject || '(geen onderwerp)', direction: sent ? 'verstuurd' : 'ontvangen',
       contacts, mailDate: ctx.date || new Date().toISOString(), deadline: null, conversationId: ctx.conversationId || null,
-      itemIds: ctx.itemId ? [ctx.itemId] : [], mainItemId: ctx.itemId || null, replyItemId: null,
+      itemIds: ctx.itemId ? [ctx.itemId] : [], mainItemId: ctx.itemId || null, replyItemId: null, note: null, delegatedTo: '',
       log: [], created: new Date().toISOString(), updated: null, doneAt: null,
     };
   }
   function addLog(it, kind, text, extra) { it.log = it.log || []; it.log.unshift(Object.assign({ id: uid(), ts: new Date().toISOString(), kind, text }, extra || {})); }
+  const sortLog = it => it.log.sort((a, b) => b.ts.localeCompare(a.ts));
 
   function findForMail(ctx) {
     if (!ctx) return null;
@@ -334,7 +434,7 @@
     if (!s) return null;
     if (!ctx.compose && !ctx.isSent && ctx.from) {
       const f = (ctx.from.emailAddress || '').toLowerCase();
-      const m = items.find(i => i.type === 'wacht' && i.status === 'open' && !i.conversationId && normSubj(i.subject) === s && (i.contacts || []).some(c => c.email === f));
+      const m = items.find(i => STATUS[i.type] && STATUS[i.type].waits && i.status === 'open' && !i.conversationId && normSubj(i.subject) === s && (i.contacts || []).some(c => c.email === f));
       if (m) return m;
     }
     if (!ctx.compose && ctx.isSent) {
@@ -344,61 +444,79 @@
     return null;
   }
 
-  /* Werk een gevonden item bij met wat we nu over de mail weten. Geeft het item terug (of null). */
-  function processMail() {
-    const ctx = state.ctx; if (!ctx || ctx.compose) return null;
+  /* Werk een gevonden item bij met wat we nu over de mail weten. */
+  async function processMail() {
+    const ctx = state.ctx; if (!ctx || ctx.compose) { state.ctxCats = ctx && ctx.compose ? await currentCats() : []; return null; }
+    state.ctxCats = await currentCats();
     const it = findForMail(ctx); if (!it) return null;
     let changed = false;
     if (ctx.conversationId && !it.conversationId) { it.conversationId = ctx.conversationId; changed = true; }
     if (ctx.itemId && !(it.itemIds || []).includes(ctx.itemId)) { it.itemIds = [...(it.itemIds || []), ctx.itemId]; changed = true; }
-    if (ctx.itemId && ctx.isSent && it.direction === 'verstuurd' && !it.mainItemId) { it.mainItemId = ctx.itemId; changed = true; }
-    if (ctx.itemId && !it.mainItemId && !ctx.isSent && it.direction === 'ontvangen') { it.mainItemId = ctx.itemId; changed = true; }
-    const isReply = it.type === 'wacht' && !ctx.isSent && ctx.itemId && ctx.date > it.created &&
-      !(it.log || []).some(e => e.kind === 'reply' && e.ref === ctx.itemId);
-    if (isReply) {
+    if (ctx.itemId && !it.mainItemId && ((ctx.isSent && it.direction === 'verstuurd') || (!ctx.isSent && it.direction === 'ontvangen'))) { it.mainItemId = ctx.itemId; changed = true; }
+    /* Nieuwe mail van iemand anders in dit gesprek */
+    const fresh = !ctx.isSent && ctx.itemId && ctx.date > it.created && !(it.log || []).some(e => (e.kind === 'reply' || e.kind === 'mail') && e.ref === ctx.itemId);
+    if (fresh) {
       const who = (ctx.from && (ctx.from.displayName || ctx.from.emailAddress)) || 'onbekend';
-      addLog(it, 'reply', `Antwoord ontvangen van ${who}`, { ref: ctx.itemId, ts: ctx.date });
-      it.log.sort((a, b) => b.ts.localeCompare(a.ts));
-      it.replyItemId = ctx.itemId; it.replyReceived = true; changed = true;
+      const waits = STATUS[it.type] && STATUS[it.type].waits && it.status === 'open';
+      addLog(it, waits ? 'reply' : 'mail', waits ? `Antwoord ontvangen van ${who}` : `Nieuwe mail van ${who} in dit gesprek`, { ref: ctx.itemId, ts: ctx.date });
+      sortLog(it);
+      if (waits) { it.replyItemId = ctx.itemId; it.replyReceived = true; }
+      changed = true;
+    }
+    /* Categorie gewijzigd buiten de add-in om (bijvoorbeeld met een snelle stap)? Dan nemen we die over. */
+    const catStatus = statusFromCats(state.ctxCats);
+    if (catStatus && it.catSynced !== undefined && catStatus !== it.catSynced && catStatus !== itemKey(it)) {
+      if (catStatus === 'done') { it.status = 'afgerond'; it.doneAt = new Date().toISOString(); addLog(it, 'done', 'Afgerond (via categorie in Outlook)'); }
+      else {
+        if (it.status === 'afgerond') { it.status = 'open'; it.doneAt = null; addLog(it, 'reopen', 'Heropend (via categorie in Outlook)'); }
+        if (it.type !== catStatus) { addLog(it, 'type', `Status gewijzigd via categorie: ${STATUS[it.type].label} → ${STATUS[catStatus].label}`); it.type = catStatus; }
+      }
+      changed = true;
     }
     if (changed) Store.put(it);
-    syncCategory(it.status === 'afgerond' ? null : it.type);
+    await applyCat(it);
     return it;
   }
 
   /* ------------------------------------------------------------------ */
   /* Acties                                                              */
   /* ------------------------------------------------------------------ */
+  const isCurrent = it => MODE !== 'dialog' && state.ctx && !state.ctx.compose && findForMail(state.ctx) === it;
   const Act = {
     setDeadline(it, d) {
       if ((it.deadline || null) === (d || null)) return;
       const from = it.deadline ? fmtDate(it.deadline) : null;
       it.deadline = d || null;
       addLog(it, 'deadline', d ? (from ? `Deadline gewijzigd: ${from} → ${fmtDate(d)}` : `Deadline ingesteld: ${fmtDate(d)}`) : `Deadline verwijderd (was ${from})`);
-      /* Een opmerking met een deadline wordt automatisch "Zelf doen" of "Wacht op antwoord". */
-      if (d && it.type === 'notitie') {
-        const t = it.direction === 'verstuurd' ? 'wacht' : 'zelf';
-        addLog(it, 'type', `Soort gewijzigd: ${TYPES.notitie.label} → ${TYPES[t].label}`); it.type = t;
-        if (isCurrent(it)) syncCategory(t);
-      }
       Store.put(it); render();
     },
     setType(it, type) {
       if (it.type === type) return;
-      addLog(it, 'type', `Soort gewijzigd: ${TYPES[it.type].label} → ${TYPES[type].label}`);
-      it.type = type; Store.put(it); if (isCurrent(it)) syncCategory(type); render();
+      addLog(it, 'type', `Status gewijzigd: ${STATUS[it.type].label} → ${STATUS[type].label}`);
+      it.type = type;
+      if (STATUS[type].deadline && !it.deadline) { it.deadline = addWorkdays(3); addLog(it, 'deadline', `Deadline ingesteld: ${fmtDate(it.deadline)}`); }
+      Store.put(it); if (isCurrent(it)) applyCat(it); render();
+    },
+    setDelegated(it, name) {
+      name = (name || '').trim(); if ((it.delegatedTo || '') === name) return;
+      it.delegatedTo = name; addLog(it, 'delegate', name ? `Gedelegeerd aan ${name}` : 'Gedelegeerd aan: leeggemaakt');
+      Store.put(it); render();
     },
     done(it) {
       it.status = 'afgerond'; it.doneAt = new Date().toISOString(); addLog(it, 'done', 'Afgerond');
-      Store.put(it); if (isCurrent(it)) syncCategory(null); toast('Afgerond ✓'); render();
+      Store.put(it); if (isCurrent(it)) applyCat(it); toast('Afgerond ✓'); render();
     },
     reopen(it) {
       it.status = 'open'; it.doneAt = null; addLog(it, 'reopen', 'Heropend');
-      Store.put(it); if (isCurrent(it)) syncCategory(it.type); render();
+      Store.put(it); if (isCurrent(it)) applyCat(it); render();
     },
-    addNote(it, text) {
-      text = (text || '').trim(); if (!text) return false;
-      addLog(it, 'note', text); Store.put(it); return true;
+    /* Vaste opmerking bijwerken: de vorige gaat met datum naar het logboek. */
+    updateNote(it, text) {
+      text = (text || '').trim();
+      if (text === noteText(it)) return false;
+      if (it.note && it.note.text) { it.log.push(Object.assign({}, it.note, { kind: 'note' })); sortLog(it); }
+      it.note = text ? { id: uid(), ts: new Date().toISOString(), text } : null;
+      Store.put(it); return true;
     },
     editNote(it, id, text) {
       const e = it.log.find(x => x.id === id); if (!e) return;
@@ -406,47 +524,56 @@
       e.text = text; e.edited = new Date().toISOString(); Store.put(it);
     },
     deleteNote(it, id) {
-      if (!confirm('Deze opmerking verwijderen?')) return;
+      if (!confirm('Deze eerdere opmerking uit het logboek verwijderen?')) return;
       it.log = it.log.filter(x => x.id !== id); Store.put(it); render();
     },
     removeItem(it) {
-      if (!confirm(`"${it.subject}" helemaal uit je overzicht verwijderen, inclusief het logboek?\n\nTip: kies liever "Afgerond" als je het logboek wilt bewaren.`)) return;
+      if (!confirm(`"${it.subject}" helemaal uit je overzicht verwijderen, inclusief opmerking en logboek?\n\nTip: kies liever "Afgerond" als je het logboek wilt bewaren.`)) return;
       Store.remove(it.id); if (isCurrent(it)) syncCategory(null);
       state.selectedId = null; state.view = 'list'; render();
     },
   };
-  const isCurrent = it => MODE !== 'dialog' && state.ctx && !state.ctx.compose && findForMail(state.ctx) === it;
 
   /* ------------------------------------------------------------------ */
   /* Weergave: onderdelen                                                */
   /* ------------------------------------------------------------------ */
-  function typePill(it) {
-    if (it.status === 'afgerond') return h('span', { class: 'pill done' }, '✓ Afgerond');
-    const t = TYPES[it.type]; return h('span', { class: 'pill ' + it.type }, t.icon + ' ' + t.label);
-  }
+  const statusPill = it => h('span', { class: 'pill' }, swatch(statusHex(itemKey(it))), itemLabel(it));
   function deadlinePill(d) { const i = deadlineInfo(d); return h('span', { class: 'dl ' + i.cls }, i.text); }
 
+  function statusChips(value, onPick) {
+    return h('div', { class: 'chips', role: 'radiogroup', 'aria-label': 'Status' }, Object.entries(STATUS).map(([k, s]) =>
+      h('button', { class: 'chip' + (value === k ? ' on' : ''), type: 'button', role: 'radio', 'aria-checked': String(value === k), onclick: () => onPick(k) },
+        swatch(statusHex(k)), s.label)));
+  }
   function deadlinePicker(value, onPick, opts) {
     opts = opts || {};
     const input = h('input', { type: 'date', class: 'inp', value: value || '', 'aria-label': 'Deadline', onchange: e => onPick(e.target.value || null) });
     return h('div', { class: 'field' },
       h('div', { class: 'chips' },
-        QUICK.map(([l, f]) => { const d = f(); return h('button', { class: 'chip' + (value === d ? ' on' : ''), type: 'button', onclick: () => onPick(d) }, l); }),
-        opts.allowNone ? h('button', { class: 'chip' + (!value ? ' on' : ''), type: 'button', onclick: () => onPick(null) }, 'Geen') : null),
+        opts.allowNone ? h('button', { class: 'chip' + (!value ? ' on' : ''), type: 'button', onclick: () => onPick(null) }, 'Geen') : null,
+        QUICK.map(([l, f]) => { const d = f(); return h('button', { class: 'chip' + (value === d ? ' on' : ''), type: 'button', onclick: () => onPick(d) }, l); })),
       h('div', { class: 'row' }, input, value ? deadlinePill(value) : null));
   }
-
-  function noteInput(onAdd, placeholder) {
-    const ta = h('textarea', { class: 'ta', rows: 1, placeholder: placeholder || 'Nieuwe opmerking…', 'aria-label': 'Nieuwe opmerking',
-      oninput: e => { e.target.style.height = 'auto'; e.target.style.height = Math.min(e.target.scrollHeight + 2, 200) + 'px'; },
-      onkeydown: e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); go(); } } });
-    function go() { if (onAdd(ta.value)) { ta.value = ''; render(); } else ta.focus(); }
-    return h('div', { class: 'stack', style: 'gap:4px' },
-      h('div', { class: 'addnote' }, ta, h('button', { class: 'b p', type: 'button', onclick: go }, 'Toevoegen')),
-      h('div', { class: 'hint' }, 'Ctrl+Enter om snel toe te voegen. Alleen jij ziet je opmerkingen.'));
+  function delegatedField(value, onChange, placeholder) {
+    return h('div', { class: 'field' }, h('span', { class: 'lbl' }, 'Gedelegeerd aan'),
+      h('input', { class: 'inp', value: value || '', placeholder: placeholder || 'Naam van de collega', onchange: e => onChange(e.target.value) }));
   }
 
-  const EV_ICON = { note: 'note', sent: 'send', reply: 'inbox', deadline: 'cal', done: 'check', reopen: 'undo', type: 'swap', created: 'note' };
+  /* Vaste opmerking met knop Bijwerken */
+  function currentNoteBox(it) {
+    const orig = noteText(it);
+    const btn = h('button', { class: 'b p sm', type: 'button', disabled: true, onclick: () => go() }, orig ? 'Bijwerken' : 'Opslaan');
+    const ta = h('textarea', { class: 'ta', placeholder: 'Schrijf hier je opmerking…', 'aria-label': 'Opmerking', value: orig,
+      oninput: e => { btn.disabled = e.target.value.trim() === orig; },
+      onkeydown: e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); go(); } } });
+    function go() { if (Act.updateNote(it, ta.value)) { toast(orig ? 'Bijgewerkt — vorige opmerking staat in het logboek' : 'Opgeslagen'); render(); } }
+    return h('div', { class: 'curnote' },
+      h('div', { class: 'top' }, icon('note'), h('b', null, 'Opmerking'), it.note ? h('span', { class: 'meta' }, 'bijgewerkt ' + fmtTs(it.note.ts)) : null),
+      ta,
+      h('div', { class: 'row' }, btn, h('span', { class: 'hint' }, orig ? 'Bij bijwerken gaat de vorige opmerking naar het logboek.' : 'Ctrl+Enter om snel op te slaan.')));
+  }
+
+  const EV_ICON = { note: 'note', sent: 'send', reply: 'inbox', mail: 'inbox', deadline: 'cal', done: 'check', reopen: 'undo', type: 'tag', created: 'tag', delegate: 'user' };
   function logView(it) {
     const entries = (it.log || []).filter(e => !state.onlyNotes || e.kind === 'note');
     const noteCount = (it.log || []).filter(e => e.kind === 'note').length;
@@ -455,9 +582,8 @@
         h('span', { style: 'flex:1' }),
         h('button', { class: 'b sub', type: 'button', onclick: () => { state.onlyNotes = !state.onlyNotes; render(); } },
           state.onlyNotes ? 'Alles tonen' : `Alleen opmerkingen (${noteCount})`)),
-      noteInput(text => Act.addNote(it, text)),
       entries.length ? h('div', { class: 'tl' }, entries.map(e => logEntry(it, e))) :
-        h('div', { class: 'hint' }, state.onlyNotes ? 'Nog geen opmerkingen.' : 'Het logboek is nog leeg.'));
+        h('div', { class: 'hint' }, state.onlyNotes ? 'Nog geen eerdere opmerkingen.' : 'Het logboek is nog leeg.'));
   }
   function logEntry(it, e) {
     const isNote = e.kind === 'note';
@@ -473,7 +599,7 @@
     }
     return h('div', { class: cls },
       h('span', { class: 'dot' }, icon(EV_ICON[e.kind] || 'note', 'sm')),
-      h('div', { class: 'when' }, fmtTs(e.ts), e.edited ? h('span', { class: 'edited' }, ' · bewerkt') : null,
+      h('div', { class: 'when' }, fmtTs(e.ts), isNote ? ' · opmerking' : null, e.edited ? h('span', { class: 'edited' }, ' · bewerkt') : null,
         isNote ? h('span', { class: 'acts' },
           h('button', { class: 'iconbtn', title: 'Bewerken', 'aria-label': 'Bewerken', type: 'button', onclick: () => { state.editingNote = e.id; render(); } }, icon('pen', 'sm')),
           h('button', { class: 'iconbtn', title: 'Verwijderen', 'aria-label': 'Verwijderen', type: 'button', onclick: () => Act.deleteNote(it, e.id) }, icon('trash', 'sm'))) : null),
@@ -488,9 +614,10 @@
     return h('div', { class: 'stack' },
       opts.banner || null,
       h('div', { class: 'dhead' },
-        h('div', { class: 'row', style: 'justify-content:space-between' }, typePill(it), it.deadline && !done ? deadlinePill(it.deadline) : null),
+        h('div', { class: 'row', style: 'justify-content:space-between' }, statusPill(it), it.deadline && !done ? deadlinePill(it.deadline) : null),
         opts.showSubject !== false ? h('h2', null, it.subject) : null,
-        h('div', { class: 'meta' }, `${it.direction === 'verstuurd' ? 'Aan' : 'Van'}: ${contactText(it)} · ${dateLbl} ${fmtTs(it.mailDate)}`)),
+        h('div', { class: 'meta' }, `${it.direction === 'verstuurd' ? 'Aan' : 'Van'}: ${contactText(it)} · ${dateLbl} ${fmtTs(it.mailDate)}`,
+          it.delegatedTo ? ` · gedelegeerd aan ${it.delegatedTo}` : '')),
       h('div', { class: 'row' },
         done ? h('button', { class: 'b', type: 'button', onclick: () => Act.reopen(it) }, icon('undo'), 'Heropenen')
              : h('button', { class: 'b g', type: 'button', onclick: () => Act.done(it) }, icon('check'), 'Afgerond'),
@@ -500,9 +627,9 @@
           h('button', { class: 'iconbtn', title: 'Meer', 'aria-label': 'Meer acties', type: 'button', onclick: () => { state.menuOpen = !state.menuOpen; render(); } }, icon('more')),
           state.menuOpen ? h('div', { class: 'pop' },
             h('button', { type: 'button', class: 'danger', onclick: () => { state.menuOpen = false; Act.removeItem(it); } }, icon('trash'), 'Verwijderen uit overzicht')) : null)),
-      !done ? h('div', { class: 'field' }, h('span', { class: 'lbl' }, 'Soort'),
-        h('div', { class: 'chips', role: 'group' }, Object.entries(TYPES).map(([k, t]) =>
-          h('button', { class: 'chip' + (it.type === k ? ' on' : ''), type: 'button', 'aria-pressed': String(it.type === k), onclick: () => Act.setType(it, k) }, `${t.icon} ${t.label}`)))) : null,
+      currentNoteBox(it),
+      !done ? h('div', { class: 'field' }, h('span', { class: 'lbl' }, 'Status'), statusChips(it.type, k => Act.setType(it, k))) : null,
+      !done && it.type === 'gedelegeerd' ? delegatedField(it.delegatedTo, v => Act.setDelegated(it, v)) : null,
       !done ? h('div', { class: 'field' }, h('span', { class: 'lbl' }, 'Deadline'), deadlinePicker(it.deadline, d => Act.setDeadline(it, d), { allowNone: true })) : null,
       h('div', { class: 'divider' }),
       logView(it));
@@ -515,16 +642,30 @@
     const ctx = state.ctx;
     if (!ctx) return h('div', { class: 'pad' }, 'Geen mail gevonden.');
     const existing = findForMail(ctx);
-    if (!state.compose) state.compose = { on: existing ? existing.type === 'wacht' && existing.status === 'open' : true, deadline: (existing && existing.deadline) || addWorkdays(3), note: '' };
+    if (!state.compose) {
+      const fromCat = statusFromCats(state.ctxCats);
+      const type = existing ? existing.type : (fromCat && fromCat !== 'done' ? fromCat : 'antwoord');
+      state.compose = {
+        on: existing ? existing.status === 'open' : true, type,
+        deadline: existing ? existing.deadline : (STATUS[type].deadline ? addWorkdays(3) : null), deadlineTouched: !!existing,
+        note: existing ? noteText(existing) : '',
+        delegatedTo: existing ? existing.delegatedTo : (ctx.to || []).map(c => c.displayName || c.emailAddress).join(', '),
+      };
+    }
     const c = state.compose;
+    const pickType = k => { c.type = k; if (!c.deadlineTouched) c.deadline = STATUS[k].deadline ? addWorkdays(3) : null; render(); };
     return h('div', { class: 'scroll' }, h('div', { class: 'pad stack' },
       h('div', { class: 'check' + (c.on ? ' on' : ''), role: 'checkbox', 'aria-checked': String(c.on), tabindex: 0,
         onclick: () => { c.on = !c.on; render(); }, onkeydown: e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); c.on = !c.on; render(); } } },
-        h('span', { class: 'box' }, c.on ? icon('check', 'sm') : null), 'Antwoord verwacht'),
-      c.on ? h('div', { class: 'field' }, h('span', { class: 'lbl' }, 'Deadline'), deadlinePicker(c.deadline, d => { c.deadline = d; render(); })) : null,
-      h('div', { class: 'field' }, h('span', { class: 'lbl' }, 'Opmerking (alleen voor jou)'),
-        h('textarea', { class: 'ta', placeholder: 'Bijvoorbeeld: offerte nodig vóór vrijdag', value: c.note, oninput: e => { c.note = e.target.value; } })),
-      h('div', { class: 'hint' }, 'De opmerking wordt niet meegestuurd. Na verzenden staat deze mail in je overzicht.'),
+        h('span', { class: 'box' }, c.on ? icon('check', 'sm') : null), 'Opvolgen na verzenden'),
+      c.on ? [
+        h('div', { class: 'field' }, h('span', { class: 'lbl' }, 'Status'), statusChips(c.type, pickType)),
+        c.type === 'gedelegeerd' ? delegatedField(c.delegatedTo, v => { c.delegatedTo = v; }) : null,
+        h('div', { class: 'field' }, h('span', { class: 'lbl' }, 'Deadline'), deadlinePicker(c.deadline, d => { c.deadline = d; c.deadlineTouched = true; render(); }, { allowNone: true })),
+        h('div', { class: 'field' }, h('span', { class: 'lbl' }, 'Opmerking (alleen voor jou)'),
+          h('textarea', { class: 'ta', placeholder: 'Bijvoorbeeld: offerte nodig vóór vrijdag', value: c.note, oninput: e => { c.note = e.target.value; } })),
+        h('div', { class: 'hint' }, 'De opmerking wordt niet meegestuurd. Na verzenden staat deze mail in je overzicht.')] :
+        h('div', { class: 'hint' }, 'Deze mail wordt niet opgevolgd.'),
       h('div', { class: 'row' }, h('button', { class: 'b p', type: 'button', onclick: saveCompose }, 'Opslaan')),
       existing && existing.log && existing.log.length ? h('div', { class: 'stack', style: 'gap:8px;margin-top:6px' },
         h('div', { class: 'divider' }), h('div', { class: 'loghead' }, h('b', null, 'Eerder in dit gesprek'), h('span', { class: 'cnt' }, String(existing.log.length))),
@@ -532,35 +673,37 @@
           h('span', { class: 'dot' }, icon(EV_ICON[e.kind] || 'note', 'sm')), h('div', { class: 'when' }, fmtTs(e.ts)), h('div', { class: 'tx' }, e.text))))) : null));
   }
   async function saveCompose() {
-    const c = state.compose; const m = mb(); const item = m.item;
+    const c = state.compose;
     state.ctx = await readContext();             // onderwerp/ontvangers kunnen intussen gewijzigd zijn
     const ctx = state.ctx;
     let it = findForMail(ctx);
     if (!c.on) {
-      if (it && it.type === 'wacht') {
-        if (!confirm('Vinkje uit: deze mail verdwijnt als "Wacht op antwoord" uit je overzicht. Doorgaan?')) return;
-        if ((it.log || []).some(e => e.kind === 'note')) { Act.setType(it, 'notitie'); it.deadline = null; Store.put(it); }
-        else Store.remove(it.id);
+      if (it) {
+        if (!confirm('Vinkje uit: deze mail verdwijnt uit je overzicht, inclusief opmerking en logboek. Doorgaan?')) return;
+        Store.remove(it.id);
       }
-      if (c.note.trim()) { it = it && Store.get(it.id) ? it : newItem(ctx, 'notitie'); Act.addNote(it, c.note); Store.put(it); await tagCompose(it, null); }
-      else await tagCompose(null, null);
-      c.note = ''; toast('Opgeslagen'); render(); return;
+      await tagCompose(null, null); toast('Opgeslagen'); render(); return;
     }
-    if (!c.deadline) { toast('Kies een deadline.', true); return; }
     const isNew = !it;
-    if (isNew) { it = newItem(ctx, 'wacht'); addLog(it, 'sent', 'Gemarkeerd bij schrijven: antwoord verwacht'); }
+    if (isNew) { it = newItem(ctx, c.type); addLog(it, 'sent', `Gemarkeerd bij schrijven: ${STATUS[c.type].label}`); }
     else {
       it.subject = ctx.subject || it.subject;
-      if (ctx.to && ctx.to.length) it.contacts = newItem(ctx, 'wacht').contacts;
-      if (it.type !== 'wacht') { addLog(it, 'type', `Soort gewijzigd: ${TYPES[it.type].label} → ${TYPES.wacht.label}`); it.type = 'wacht'; }
-      if (it.status === 'afgerond') { it.status = 'open'; addLog(it, 'reopen', 'Heropend bij nieuwe mail'); }
+      if (ctx.to && ctx.to.length) it.contacts = newItem(ctx, c.type).contacts;
+      if (it.status === 'afgerond') { it.status = 'open'; it.doneAt = null; addLog(it, 'reopen', 'Heropend bij nieuwe mail'); }
+      if (it.type !== c.type) { addLog(it, 'type', `Status gewijzigd: ${STATUS[it.type].label} → ${STATUS[c.type].label}`); it.type = c.type; }
     }
-    if (it.deadline !== c.deadline) { if (!isNew || it.deadline) addLog(it, 'deadline', `Deadline: ${fmtDate(c.deadline)}`); it.deadline = c.deadline; }
-    if (isNew) addLog(it, 'deadline', `Deadline: ${fmtDate(c.deadline)}`);
-    if (c.note.trim()) addLog(it, 'note', c.note.trim());
+    if ((it.deadline || null) !== (c.deadline || null) || (isNew && c.deadline)) {
+      addLog(it, 'deadline', c.deadline ? `Deadline: ${fmtDate(c.deadline)}` : 'Geen deadline'); it.deadline = c.deadline || null;
+    }
+    if (c.type === 'gedelegeerd' && (c.delegatedTo || '').trim() !== (it.delegatedTo || '')) { it.delegatedTo = (c.delegatedTo || '').trim(); if (it.delegatedTo) addLog(it, 'delegate', `Gedelegeerd aan ${it.delegatedTo}`); }
+    if (c.note.trim() !== noteText(it)) {
+      if (it.note && it.note.text) { it.log.push(Object.assign({}, it.note, { kind: 'note' })); sortLog(it); }
+      it.note = c.note.trim() ? { id: uid(), ts: new Date().toISOString(), text: c.note.trim() } : null;
+    }
     if (!Store.put(it)) return;
-    await tagCompose(it, `Antwoord verwacht — deadline ${fmtDate(c.deadline)}. Na verzenden komt deze mail in je overzicht.`);
-    c.note = ''; toast('Opgeslagen ✓'); render();
+    const msg = `${STATUS[it.type].label}${it.deadline ? ' — deadline ' + fmtDate(it.deadline) : ''}. Na verzenden staat deze mail in je overzicht.`;
+    await tagCompose(it, msg);
+    toast('Opgeslagen ✓'); render();
   }
   /* Koppel het concept aan het item (eigen eigenschap), zet categorie en melding. */
   async function tagCompose(it, message) {
@@ -569,7 +712,7 @@
       const { props } = await readCustomKey(item);
       if (props) { if (it) props.set(PROP_KEY, it.id); else props.remove(PROP_KEY); await pa(cb => props.saveAsync(cb)); }
     } catch (e) { console.warn('eigenschap', e); }
-    await syncCategory(it && it.status === 'open' ? it.type : null);
+    await applyCat(it);
     try {
       if (message) await pa(cb => item.notificationMessages.replaceAsync('mijnOpvolging', { type: Office.MailboxEnums.ItemNotificationMessageType.InformationalMessage, message: message.slice(0, 150), icon: 'Icon.16', persistent: true }, cb));
       else await pa(cb => item.notificationMessages.removeAsync('mijnOpvolging', cb)).catch(() => {});
@@ -582,31 +725,40 @@
   /* ------------------------------------------------------------------ */
   function mailView() {
     const ctx = state.ctx;
-    if (!ctx) return h('div', { class: 'empty' }, h('div', { class: 'big' }, '✉️'), 'Selecteer een mail om opmerkingen of een deadline toe te voegen.');
+    if (!ctx) return h('div', { class: 'empty' }, h('div', { class: 'big' }, '✉️'), 'Selecteer een mail om een status, opmerking of deadline toe te voegen.');
     const it = findForMail(ctx);
     if (it) {
-      const justReplied = it.type === 'wacht' && it.status === 'open' && it.replyItemId === ctx.itemId;
+      const justReplied = STATUS[it.type].waits && it.status === 'open' && it.replyItemId === ctx.itemId;
       const banner = justReplied ? h('div', { class: 'bar ok' }, icon('check', 'lg'), h('div', null, h('b', null, 'Dit is het antwoord waarop je wachtte'),
-        `Verstuurd ${fmtTs(it.mailDate)}${it.deadline ? ' · deadline ' + fmtDate(it.deadline) : ''}. Klaar? Klik op Afgerond.`)) : null;
+        `${STATUS[it.type].label} sinds ${fmtTs(it.mailDate)}${it.deadline ? ' · deadline ' + fmtDate(it.deadline) : ''}. Klaar? Klik op Afgerond.`)) : null;
       return h('div', { class: 'scroll' }, h('div', { class: 'pad' }, detailView(it, { banner, showSubject: false })));
     }
-    const sent = ctx.isSent;
-    const create = (type, deadline, note) => {
-      const n = newItem(ctx, type);
-      addLog(n, 'created', sent ? 'Gemarkeerd vanuit Verzonden items' : 'Gemarkeerd vanuit Postvak IN');
-      if (deadline) { n.deadline = deadline; addLog(n, 'deadline', `Deadline: ${fmtDate(deadline)}`); }
-      if (note) addLog(n, 'note', note.trim());
-      Store.put(n); syncCategory(type); render(); return true;
+    /* Nog niet gemarkeerd: één formulier met status, opmerking en deadline */
+    if (!state.form) {
+      const fromCat = statusFromCats(state.ctxCats);
+      const type = fromCat && fromCat !== 'done' ? fromCat : 'opmerking';
+      state.form = { type, fromCat: fromCat && fromCat !== 'done' ? fromCat : null, note: '', deadline: STATUS[type].deadline ? addWorkdays(3) : null, deadlineTouched: false, delegatedTo: '' };
+    }
+    const f = state.form;
+    const pickType = k => { f.type = k; if (!f.deadlineTouched) f.deadline = STATUS[k].deadline ? addWorkdays(3) : null; render(); };
+    const save = () => {
+      const n = newItem(ctx, f.type);
+      addLog(n, 'created', `Gemarkeerd als ${STATUS[f.type].label}` + (ctx.isSent ? ' (vanuit Verzonden items)' : ''));
+      if (f.deadline) { n.deadline = f.deadline; addLog(n, 'deadline', `Deadline: ${fmtDate(f.deadline)}`); }
+      if (f.type === 'gedelegeerd' && f.delegatedTo.trim()) { n.delegatedTo = f.delegatedTo.trim(); addLog(n, 'delegate', `Gedelegeerd aan ${n.delegatedTo}`); }
+      if (f.note.trim()) n.note = { id: uid(), ts: new Date().toISOString(), text: f.note.trim() };
+      if (Store.put(n)) { state.form = null; applyCat(n); toast('In je overzicht gezet ✓'); render(); }
     };
-    const t = sent ? 'wacht' : 'zelf';
     return h('div', { class: 'scroll' }, h('div', { class: 'pad stack' },
       h('div', { class: 'bar info' }, icon('note', 'lg'), h('div', null, h('b', null, 'Nog niet in je overzicht'),
-        'Voeg een opmerking toe of geef een deadline. De mail komt dan automatisch in je overzicht.')),
-      h('div', { class: 'field' }, h('span', { class: 'lbl' }, 'Opmerking'), noteInput(text => text.trim() ? create('notitie', null, text) : false, 'Schrijf een opmerking…')),
-      h('div', { class: 'divider' }),
-      h('div', { class: 'field' }, h('span', { class: 'lbl' }, sent ? '⏳ Wacht op antwoord, met deadline' : '📥 Zelf doen, met deadline'),
-        deadlinePicker(null, d => d && create(t, d, null))),
-      h('div', { class: 'hint' }, sent ? 'Je hebt deze mail zelf verstuurd. Met een deadline houd je bij dat je op een antwoord wacht.' : 'Met een deadline zet je deze mail op je lijst om zelf af te handelen.')));
+        f.fromCat ? `Deze mail heeft al de categorie "${STATUS[f.fromCat].cat}". Klik op Opslaan om hem in je overzicht te zetten.` : 'Kies een status, schrijf een opmerking en klik op Opslaan.')),
+      h('div', { class: 'field' }, h('span', { class: 'lbl' }, 'Status'), statusChips(f.type, pickType)),
+      h('div', { class: 'field' }, h('span', { class: 'lbl' }, 'Opmerking'),
+        h('textarea', { class: 'ta', placeholder: 'Schrijf een opmerking…', value: f.note, oninput: e => { f.note = e.target.value; },
+          onkeydown: e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save(); } } })),
+      f.type === 'gedelegeerd' ? delegatedField(f.delegatedTo, v => { f.delegatedTo = v; }) : null,
+      h('div', { class: 'field' }, h('span', { class: 'lbl' }, 'Deadline'), deadlinePicker(f.deadline, d => { f.deadline = d; f.deadlineTouched = true; render(); }, { allowNone: true })),
+      h('div', { class: 'row' }, h('button', { class: 'b p', type: 'button', onclick: save }, 'Opslaan'), h('span', { class: 'hint' }, 'Ctrl+Enter in de opmerking slaat ook op.'))));
   }
 
   /* ------------------------------------------------------------------ */
@@ -630,7 +782,7 @@
   }
   function matchSearch(it, q) {
     if (!q) return true; q = q.toLowerCase();
-    return [it.subject, contactText(it), ...(it.log || []).map(e => e.text)].some(s => (s || '').toLowerCase().includes(q));
+    return [it.subject, contactText(it), it.delegatedTo, noteText(it), ...(it.log || []).map(e => e.text)].some(s => (s || '').toLowerCase().includes(q));
   }
   function backupDue() {
     if (!Store.items().length) return false;
@@ -640,7 +792,9 @@
 
   function overviewList() {
     const all = Store.items();
-    const counts = Object.fromEntries(FILTERS.map(([k]) => [k, all.filter(i => matchFilter(i, k)).length]));
+    const filters = [['open', 'Alles open', null], ['telaat', 'Te laat', null],
+      ...Object.entries(STATUS).map(([k, s]) => [k, s.label, statusHex(k)]), ['afgerond', 'Afgerond', statusHex('done')]];
+    const counts = Object.fromEntries(filters.map(([k]) => [k, all.filter(i => matchFilter(i, k)).length]));
     const shown = sortItems(all.filter(i => matchFilter(i, state.filter) && matchSearch(i, state.search)));
     const groups = BUCKETS.map(([k, label, color]) => [k, label, color, shown.filter(i => bucket(i) === k)]).filter(g => g[3].length);
     const searchInput = h('input', { type: 'search', placeholder: 'Zoeken in onderwerp en opmerkingen', value: state.search, 'aria-label': 'Zoeken',
@@ -657,9 +811,9 @@
           kpi('today', open.filter(i => bucket(i) === 'vandaag').length, 'vandaag', 'open'),
           kpi('ok', open.filter(i => ['week', 'later'].includes(bucket(i))).length, 'op schema', 'open'),
           kpi('all', open.filter(i => !i.deadline).length, 'zonder deadline', 'open')) : null,
-        h('div', { class: 'filters', role: 'tablist' }, FILTERS.map(([k, l]) => h('button', {
+        h('div', { class: 'filters', role: 'tablist' }, filters.map(([k, l, hex]) => h('button', {
           class: 'filter' + (state.filter === k ? ' on' : '') + (k === 'telaat' && counts[k] ? ' late' : ''), role: 'tab', type: 'button',
-          onclick: () => { state.filter = k; render(); } }, l, h('span', { class: 'n' }, ` ${counts[k]}`)))),
+          onclick: () => { state.filter = k; render(); } }, hex ? swatch(hex) : null, l, h('span', { class: 'n' }, String(counts[k]))))),
         h('div', { class: 'row', style: 'flex-wrap:nowrap' }, h('label', { class: 'search' }, icon('search'), searchInput),
           !state.wide && MODE !== 'dialog' ? h('button', { class: 'iconbtn', title: 'Groot venster', 'aria-label': 'Open in groot venster', type: 'button', onclick: openDialog }, icon('expand')) : null,
           h('button', { class: 'iconbtn', title: 'Back-up en herstel', 'aria-label': 'Back-up en herstel', type: 'button', onclick: () => { state.view = 'backup'; render(); } }, icon('shield')))),
@@ -669,19 +823,21 @@
           list.map(it => listRow(it))])
         : h('div', { class: 'empty' }, h('div', { class: 'big' }, all.length ? '🔍' : '📋'),
             all.length ? 'Niets gevonden met dit filter of deze zoekopdracht.' :
-            ['Je overzicht is nog leeg.', h('br'), 'Open een mail en voeg een opmerking of deadline toe, of zet bij het schrijven van een mail het vinkje "Antwoord verwacht" aan.'])));
+            ['Je overzicht is nog leeg.', h('br'), 'Open een mail, kies een status en klik op Opslaan, of zet bij het schrijven van een mail "Opvolgen na verzenden" aan.'])));
   }
   function listRow(it) {
-    const ln = lastNote(it);
     const sel = state.selectedId === it.id && state.wide;
+    const extra = [STATUS[it.type].label, `${it.direction === 'verstuurd' ? 'aan' : 'van'} ${contactText(it)}`];
+    if (it.delegatedTo) extra.push(`→ ${it.delegatedTo}`);
+    if (it.replyReceived && STATUS[it.type].waits && it.status === 'open') extra.push('✅ antwoord ontvangen');
     return h('div', { class: 'it' + (sel ? ' sel' : ''), role: 'button', tabindex: 0,
       onclick: () => { state.selectedId = it.id; state.view = 'detail'; state.menuOpen = false; state.editingNote = null; render(); },
       onkeydown: e => { if (e.key === 'Enter') e.currentTarget.click(); } },
-      h('span', { class: 'ty', title: TYPES[it.type].label }, it.status === 'afgerond' ? '✓' : TYPES[it.type].icon),
+      h('span', { class: 'bar4', style: `background:${statusHex(itemKey(it))}`, title: itemLabel(it) }),
       h('div', { class: 'mid' },
         h('div', { class: 's' }, it.subject),
-        h('div', { class: 'c' }, `${it.direction === 'verstuurd' ? 'Aan' : 'Van'} ${contactText(it)}${it.replyReceived && it.type === 'wacht' ? ' · ✅ antwoord ontvangen' : ''}`),
-        ln ? h('div', { class: 'ln' }, '📝 ', ln.text, h('span', { class: 'n' }, ` · ${(it.log || []).filter(e => e.kind === 'note').length}`)) : null),
+        h('div', { class: 'c' }, extra.join(' · ')),
+        noteText(it) ? h('div', { class: 'ln' }, '📝 ', noteText(it)) : null),
       h('div', { class: 'right' }, it.status === 'afgerond' ? h('span', { class: 'meta' }, fmtTs(it.doneAt || it.updated).split(' · ')[0]) : deadlinePill(it.deadline)));
   }
   function overviewView() {
@@ -691,7 +847,7 @@
       return h('div', { class: 'split' },
         h('div', { class: 'listcol' }, overviewList()),
         h('div', { class: 'detcol' }, sel ? h('div', { class: 'scroll' }, h('div', { class: 'pad' }, detailView(sel, { showOpen: true })))
-          : h('div', { class: 'empty' }, h('div', { class: 'big' }, '👈'), 'Kies links een mail om het logboek te zien.')));
+          : h('div', { class: 'empty' }, h('div', { class: 'big' }, '👈'), 'Kies links een mail om de opmerking en het logboek te zien.')));
     }
     if (state.view === 'detail' && sel) {
       return h('div', { style: 'display:flex;flex-direction:column;min-height:0;flex:1' },
@@ -739,14 +895,14 @@
             h('div', { class: 'hint' }, 'Je ziet eerst wat er in de back-up staat. Pas daarna kies je Vervangen of Samenvoegen.')]),
         h('div', { class: 'card' },
           h('h3', null, 'Automatische momentopnamen'),
-          h('div', { class: 'hint' }, 'Elke dag bewaart de add-in automatisch een kopie (laatste 7 dagen), en vlak voor elk herstel. Hiermee draai je een vergissing terug. Let op: deze kopieën staan op deze pc; maak voor een nieuwe pc een back-up hierboven.'),
+          h('div', { class: 'hint' }, 'Elke dag bewaart de add-in automatisch een kopie (laatste 7 dagen), en vlak voor elk herstel of elke update. Hiermee draai je een vergissing terug. Let op: deze kopieën staan op deze pc; maak voor een nieuwe pc een back-up hierboven.'),
           snaps.length ? snaps.map(s => { const ss = Backup.summary(s.data); return h('div', { class: 'snap' },
             h('div', { class: 'm' }, `${fmtTs(s.ts)} — ${s.reason}`, h('small', null, `${ss.items} mails · ${ss.notes} opmerkingen`)),
-            h('button', { class: 'b sm', type: 'button', onclick: () => { state.restore = { data: s.data, source: `momentopname van ${fmtTs(s.ts)}`, summary: ss }; render(); } }, 'Terugzetten…')); })
+            h('button', { class: 'b sm', type: 'button', onclick: () => { state.restore = { data: migrate(clone(s.data)), source: `momentopname van ${fmtTs(s.ts)}`, summary: ss }; render(); } }, 'Terugzetten…')); })
             : h('div', { class: 'meta' }, 'Nog geen momentopnamen. De eerste wordt morgen gemaakt.')),
         h('div', { class: 'card' },
           h('h3', null, 'Exporteren naar Excel'),
-          h('div', { class: 'hint' }, 'Een overzicht van al je mails en opmerkingen om te lezen, filteren of bewaren. Een Excel-bestand kun je niet gebruiken om te herstellen; gebruik daarvoor de back-up.'),
+          h('div', { class: 'hint' }, 'Een overzicht van al je mails, opmerkingen en logboeken om te lezen, filteren of bewaren. Een Excel-bestand kun je niet gebruiken om te herstellen; gebruik daarvoor de back-up.'),
           h('div', { class: 'row' }, h('button', { class: 'b', type: 'button', onclick: () => {
             if (download(`mijn-opvolging-${today()}.csv`, Backup.csv(), 'text/csv;charset=utf-8')) toast('Excel-bestand gedownload.');
             else toast('Downloaden lukt niet in deze versie van Outlook.', true);
@@ -778,13 +934,15 @@
     app.innerHTML = '';
     let nav, body;
     if (MODE === 'compose') {
-      nav = h('div', { class: 'topnav' }, h('span', { class: 'title' }, '⏳ Antwoord verwacht'));
+      nav = h('div', { class: 'topnav' }, h('span', { class: 'title' }, 'Opvolgen'));
       body = composeView();
     } else if (MODE === 'dialog') {
-      nav = h('div', { class: 'topnav' }, h('span', { class: 'title' }, '📋 Mijn opvolging — overzicht'));
+      nav = h('div', { class: 'topnav' }, h('span', { class: 'title' }, 'Mijn opvolging — overzicht'));
       body = overviewView();
     } else {
-      const tab = (k, l) => h('button', { class: 'tab' + (state.tab === k ? ' on' : ''), type: 'button', onclick: () => { state.tab = k; state.menuOpen = false; state.editingNote = null; if (k === 'overzicht') state.view = 'list'; render(); } }, l);
+      const tab = (k, l) => h('button', { class: 'tab' + (state.tab === k ? ' on' : ''), type: 'button', role: 'tab', onclick: () => {
+        state.tab = k; state.menuOpen = false; state.editingNote = null; if (k === 'overzicht') state.view = 'list';
+        try { localStorage.setItem(TAB_KEY, k); } catch (e) { /* */ } render(); } }, l);
       nav = h('div', { class: 'topnav', role: 'tablist' }, tab('mail', 'Deze mail'), tab('overzicht', 'Overzicht'));
       body = state.tab === 'mail' ? mailView() : overviewView();
     }
@@ -794,22 +952,27 @@
 
   async function refreshContext() {
     try { state.ctx = await readContext(); } catch (e) { console.error(e); state.ctx = null; }
-    state.compose = null; state.menuOpen = false; state.editingNote = null;
-    processMail(); render();
+    state.compose = null; state.form = null; state.menuOpen = false; state.editingNote = null;
+    try { await processMail(); } catch (e) { console.error(e); }
+    render();
   }
 
   function start() {
+    applyTheme();
     Store.load(); Store.dailySnapshot();
     window.addEventListener('storage', e => { if (e.key === STORE_KEY) { Store.load(); render(); } });
     document.addEventListener('click', e => { if (state.menuOpen && !e.target.closest('.menu')) { state.menuOpen = false; render(); } });
+    if (window.matchMedia) { const mq = window.matchMedia('(prefers-color-scheme: dark)'); if (mq.addEventListener) mq.addEventListener('change', () => applyTheme()); }
     const m = mb();
     if (MODE !== 'dialog' && m) {
+      try { if (Office.EventType.OfficeThemeChanged) m.addHandlerAsync(Office.EventType.OfficeThemeChanged, e => applyTheme(e && e.officeTheme)); } catch (e) { /* niet ondersteund */ }
       if (m.addHandlerAsync && Office.EventType.ItemChanged && MODE === 'read') m.addHandlerAsync(Office.EventType.ItemChanged, refreshContext);
+      loadCategoryColors().then(() => render()).catch(() => {});
       refreshContext();
     } else render();
   }
 
-  window.MijnOpvolging = { Store, Backup, state, render, _test: { normSubj, addWorkdays, deadlineInfo, bucket } };
+  window.MijnOpvolging = { Store, Backup, state, render, _test: { normSubj, addWorkdays, deadlineInfo, bucket, migrate, statusFromCats } };
 
   if (window.Office && Office.onReady) Office.onReady(start);
   else document.addEventListener('DOMContentLoaded', start);

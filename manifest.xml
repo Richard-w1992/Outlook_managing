@@ -5,7 +5,7 @@
            xmlns:mailappor="http://schemas.microsoft.com/office/mailappversionoverrides/1.0"
            xsi:type="MailApp">
   <Id>c4b11192-3c13-4486-840d-0e3fa06fc288</Id>
-  <Version>1.0.0.0</Version>
+  <Version>1.1.0.0</Version>
   <ProviderName>Test Gebruiker</ProviderName>
   <DefaultLocale>nl-NL</DefaultLocale>
   <DisplayName DefaultValue="Mijn opvolging"/>
@@ -55,7 +55,7 @@
         <DesktopFormFactor>
           <FunctionFile resid="Commands.Url"/>
 
-          <!-- Mail lezen: knoppen "Opmerking" en "Overzicht" -->
+          <!-- Mail lezen: één knop "Mijn opvolging" -->
           <ExtensionPoint xsi:type="MessageReadCommandSurface">
             <OfficeTab id="TabDefault">
               <Group id="moReadGroup">
@@ -75,21 +75,6 @@
                     <SourceLocation resid="Read.Url"/>
                   </Action>
                 </Control>
-                <Control xsi:type="Button" id="moReadOverview">
-                  <Label resid="Overview.Label"/>
-                  <Supertip>
-                    <Title resid="Overview.Label"/>
-                    <Description resid="Overview.Tip"/>
-                  </Supertip>
-                  <Icon>
-                    <bt:Image size="16" resid="Icon.16"/>
-                    <bt:Image size="32" resid="Icon.32"/>
-                    <bt:Image size="80" resid="Icon.80"/>
-                  </Icon>
-                  <Action xsi:type="ShowTaskpane">
-                    <SourceLocation resid="Overview.Url"/>
-                  </Action>
-                </Control>
               </Group>
             </OfficeTab>
           </ExtensionPoint>
@@ -106,9 +91,9 @@
                     <Description resid="Compose.Tip"/>
                   </Supertip>
                   <Icon>
-                    <bt:Image size="16" resid="Icon.16"/>
-                    <bt:Image size="32" resid="Icon.32"/>
-                    <bt:Image size="80" resid="Icon.80"/>
+                    <bt:Image size="16" resid="IconHG.16"/>
+                    <bt:Image size="32" resid="IconHG.32"/>
+                    <bt:Image size="80" resid="IconHG.80"/>
                   </Icon>
                   <Action xsi:type="ShowTaskpane">
                     <SourceLocation resid="Compose.Url"/>
@@ -126,23 +111,23 @@
         <bt:Image id="Icon.16" DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-16.png"/>
         <bt:Image id="Icon.32" DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-32.png"/>
         <bt:Image id="Icon.80" DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-80.png"/>
+        <bt:Image id="IconHG.16" DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-hg-16.png"/>
+        <bt:Image id="IconHG.32" DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-hg-32.png"/>
+        <bt:Image id="IconHG.80" DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-hg-80.png"/>
       </bt:Images>
       <bt:Urls>
         <bt:Url id="Commands.Url" DefaultValue="https://richard-w1992.github.io/Outlook_managing/commands.html"/>
         <bt:Url id="Read.Url" DefaultValue="https://richard-w1992.github.io/Outlook_managing/app.html?mode=read"/>
-        <bt:Url id="Overview.Url" DefaultValue="https://richard-w1992.github.io/Outlook_managing/app.html?mode=read&amp;tab=overzicht"/>
         <bt:Url id="Compose.Url" DefaultValue="https://richard-w1992.github.io/Outlook_managing/app.html?mode=compose"/>
       </bt:Urls>
       <bt:ShortStrings>
         <bt:String id="Group.Label" DefaultValue="Mijn opvolging"/>
-        <bt:String id="ReadMail.Label" DefaultValue="Opmerking"/>
-        <bt:String id="Overview.Label" DefaultValue="Overzicht"/>
+        <bt:String id="ReadMail.Label" DefaultValue="Mijn opvolging"/>
         <bt:String id="Compose.Label" DefaultValue="Antwoord verwacht"/>
       </bt:ShortStrings>
       <bt:LongStrings>
-        <bt:String id="ReadMail.Tip" DefaultValue="Opmerkingen, deadline en logboek bij deze mail."/>
-        <bt:String id="Overview.Tip" DefaultValue="Alle mails met een opmerking, deadline of 'antwoord verwacht' op één plek."/>
-        <bt:String id="Compose.Tip" DefaultValue="Markeer deze mail als 'antwoord verwacht' met een deadline en een opmerking voor jezelf."/>
+        <bt:String id="ReadMail.Tip" DefaultValue="Status, opmerking, deadline en logboek bij deze mail, plus het overzicht van al je opvolging."/>
+        <bt:String id="Compose.Tip" DefaultValue="Volg deze mail op na verzenden: kies een status (bijv. Antwoord verwacht), een deadline en een opmerking voor jezelf."/>
       </bt:LongStrings>
     </Resources>
     <VersionOverrides xmlns="http://schemas.microsoft.com/office/mailappversionoverrides/1.1" xsi:type="VersionOverridesV1_1">
@@ -156,7 +141,7 @@
           <DesktopFormFactor>
             <FunctionFile resid="Commands.Url"/>
 
-            <!-- Mail lezen: knoppen "Opmerking" en "Overzicht" -->
+            <!-- Mail lezen: één knop "Mijn opvolging" -->
             <ExtensionPoint xsi:type="MessageReadCommandSurface">
               <OfficeTab id="TabDefault">
                 <Group id="moReadGroup">
@@ -177,22 +162,6 @@
                       <SupportsPinning>true</SupportsPinning>
                     </Action>
                   </Control>
-                  <Control xsi:type="Button" id="moReadOverview">
-                    <Label resid="Overview.Label"/>
-                    <Supertip>
-                      <Title resid="Overview.Label"/>
-                      <Description resid="Overview.Tip"/>
-                    </Supertip>
-                    <Icon>
-                      <bt:Image size="16" resid="Icon.16"/>
-                      <bt:Image size="32" resid="Icon.32"/>
-                      <bt:Image size="80" resid="Icon.80"/>
-                    </Icon>
-                    <Action xsi:type="ShowTaskpane">
-                      <SourceLocation resid="Overview.Url"/>
-                      <SupportsPinning>true</SupportsPinning>
-                    </Action>
-                  </Control>
                 </Group>
               </OfficeTab>
             </ExtensionPoint>
@@ -209,9 +178,9 @@
                       <Description resid="Compose.Tip"/>
                     </Supertip>
                     <Icon>
-                      <bt:Image size="16" resid="Icon.16"/>
-                      <bt:Image size="32" resid="Icon.32"/>
-                      <bt:Image size="80" resid="Icon.80"/>
+                      <bt:Image size="16" resid="IconHG.16"/>
+                      <bt:Image size="32" resid="IconHG.32"/>
+                      <bt:Image size="80" resid="IconHG.80"/>
                     </Icon>
                     <Action xsi:type="ShowTaskpane">
                       <SourceLocation resid="Compose.Url"/>
@@ -229,23 +198,23 @@
           <bt:Image id="Icon.16" DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-16.png"/>
           <bt:Image id="Icon.32" DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-32.png"/>
           <bt:Image id="Icon.80" DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-80.png"/>
+          <bt:Image id="IconHG.16" DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-hg-16.png"/>
+          <bt:Image id="IconHG.32" DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-hg-32.png"/>
+          <bt:Image id="IconHG.80" DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-hg-80.png"/>
         </bt:Images>
         <bt:Urls>
           <bt:Url id="Commands.Url" DefaultValue="https://richard-w1992.github.io/Outlook_managing/commands.html"/>
           <bt:Url id="Read.Url" DefaultValue="https://richard-w1992.github.io/Outlook_managing/app.html?mode=read"/>
-          <bt:Url id="Overview.Url" DefaultValue="https://richard-w1992.github.io/Outlook_managing/app.html?mode=read&amp;tab=overzicht"/>
           <bt:Url id="Compose.Url" DefaultValue="https://richard-w1992.github.io/Outlook_managing/app.html?mode=compose"/>
         </bt:Urls>
         <bt:ShortStrings>
           <bt:String id="Group.Label" DefaultValue="Mijn opvolging"/>
-          <bt:String id="ReadMail.Label" DefaultValue="Opmerking"/>
-          <bt:String id="Overview.Label" DefaultValue="Overzicht"/>
+          <bt:String id="ReadMail.Label" DefaultValue="Mijn opvolging"/>
           <bt:String id="Compose.Label" DefaultValue="Antwoord verwacht"/>
         </bt:ShortStrings>
         <bt:LongStrings>
-          <bt:String id="ReadMail.Tip" DefaultValue="Opmerkingen, deadline en logboek bij deze mail."/>
-          <bt:String id="Overview.Tip" DefaultValue="Alle mails met een opmerking, deadline of 'antwoord verwacht' op één plek."/>
-          <bt:String id="Compose.Tip" DefaultValue="Markeer deze mail als 'antwoord verwacht' met een deadline en een opmerking voor jezelf."/>
+          <bt:String id="ReadMail.Tip" DefaultValue="Status, opmerking, deadline en logboek bij deze mail, plus het overzicht van al je opvolging."/>
+          <bt:String id="Compose.Tip" DefaultValue="Volg deze mail op na verzenden: kies een status (bijv. Antwoord verwacht), een deadline en een opmerking voor jezelf."/>
         </bt:LongStrings>
       </Resources>
     </VersionOverrides>
