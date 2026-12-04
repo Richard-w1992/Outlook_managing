@@ -1,4 +1,4 @@
-# Mijn opvolging – handleiding (versie 1.2)
+# Mijn opvolging – handleiding (versie 1.3)
 
 Met deze add-in voor de **nieuwe Outlook** geef je mails een **status**, schrijf je er een **opmerking** bij, zet je een **deadline**, en zie je alles in één overzicht. Per mail houdt een **logboek** bij wat er gebeurd is.
 
@@ -76,6 +76,15 @@ Bedenk je je, zet het vinkje dan uit en klik op **Opslaan**.
 Open je een antwoord op een mail met status **Antwoord verwacht**, **Wacht op info** of **Gedelegeerd**, dan zie je **"Dit is het antwoord waarop je wachtte"**. Klaar? Klik op **Afgerond**.
 
 > Dit werkt als je het antwoord **opent** met het paneel open. Zet het paneel vast (punaise-icoon), dan blijft het open terwijl je door je mails gaat.
+
+### Dagenteller
+Bij elke mail met een deadline staat hoeveel dagen je nog hebt:
+- **groen** – 3 dagen of meer: op schema
+- **oranje** – 1 of 2 dagen: kritisch
+- **rood** – vandaag (0 dagen) of over de deadline, met een min-teken, bijvoorbeeld **−3 dagen**
+
+### Paneel laten meespringen
+Klik in het paneel rechtsboven op de **punaise** (vastzetten). Het paneel blijft dan open als je naar een andere mail klikt en springt automatisch naar *Deze mail* van de mail die je aanklikt.
 
 ### Het overzicht
 Tabblad **Overzicht** in het paneel:

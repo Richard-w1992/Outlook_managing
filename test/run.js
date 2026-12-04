@@ -169,6 +169,13 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   check(/te laat/i.test(groups[0]), 'eerste groep is "Te laat"');
   check(await p.locator('.it').count() === 9, 'alle 9 open mails in de lijst');
   check(await p.locator('.it .ln', { hasText: 'Bellen als er niks komt' }).count() === 1, 'huidige opmerking zichtbaar in de lijst');
+  check(await p.locator('.it:has-text("Contract leverancier") .days.r').innerText() === '−3 dagen', 'dagenteller rood en negatief bij te laat (−3 dagen)');
+  check(await p.locator('.it:has-text("Jaarplanning 2027") .days.r').innerText() === '0 dagen', 'dagenteller rood bij deadline vandaag');
+  check(await p.locator('.it:has-text("Kerstpakketten") .days.g').count() === 1, 'dagenteller groen bij ruim op tijd');
+  await p.evaluate(d => window.__selectItem(d), { itemId: 'm-x1', conversationId: 'c-x1', subject: 'Contract leverancier', from: ME, to: [{ displayName: 'Piet Jansen', emailAddress: 'p.jansen@x.nl' }], date: new Date().toISOString() });
+  await p.waitForTimeout(250);
+  check(await p.locator('.topnav .tab.on', { hasText: 'Deze mail' }).count() === 1 && await p.locator('.curnote textarea').inputValue() === 'Bellen als er niks komt', 'paneel springt mee naar de gekozen mail');
+  await p.click('.topnav .tab:has-text("Overzicht")'); await p.waitForTimeout(100);
   await shot(p, '04-overzicht-paneel.png');
   await p.click('.filter:has-text("Te laat")');
   check(await p.locator('.it').count() === 2, 'filter Te laat: 2 mails');
@@ -303,7 +310,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await p.click('button[aria-label="Thema wisselen"]');
   check(await p.evaluate(() => document.documentElement.dataset.theme) === 'light', 'thema handmatig op licht');
   await p.click('button[aria-label="Thema wisselen"]');
-  check(await p.locator('.ver', { hasText: 'v1.2.1' }).count() === 1, 'versienummer zichtbaar');
+  check(await p.locator('.ver', { hasText: 'v1.3.0' }).count() === 1, 'versienummer zichtbaar');
   await p.close();
 
   const unit = await (await open('read', null)).evaluate(() => {

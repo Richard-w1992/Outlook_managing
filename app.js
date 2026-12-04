@@ -14,7 +14,7 @@
   const COLOR_KEY = 'mijnOpvolging.catColors';
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
-  const VERSION = '1.2.1';
+  const VERSION = '1.3.0';
   const CHUNK = 24000;
   const DATA_VERSION = 2;
   const MAX_AUTO_SNAPS = 7;
@@ -567,6 +567,13 @@
   /* Weergave: onderdelen                                                */
   /* ------------------------------------------------------------------ */
   const statusPill = it => h('span', { class: 'pill' }, swatch(statusHex(itemKey(it))), itemLabel(it));
+  /* Dagenteller: groen = op schema (3+ dagen), oranje = kritisch (1-2 dagen), rood = heel kritisch (vandaag of te laat) */
+  function daysLeft(d) {
+    const n = daysUntil(d);
+    const cls = n <= 0 ? 'r' : n <= 2 ? 'o' : 'g';
+    const tip = n < 0 ? `${-n} ${-n === 1 ? 'dag' : 'dagen'} over de deadline` : n === 0 ? 'deadline is vandaag' : `nog ${n} ${n === 1 ? 'dag' : 'dagen'}`;
+    return h('span', { class: 'days ' + cls, title: tip }, (n < 0 ? '−' + (-n) : String(n)) + (Math.abs(n) === 1 ? ' dag' : ' dagen'));
+  }
   function deadlinePill(d) { const i = deadlineInfo(d); return h('span', { class: 'dl ' + i.cls }, i.text); }
 
   function statusChips(value, onPick) {
@@ -659,7 +666,7 @@
       !done ? h('div', { class: 'grid2' },
         h('div', { class: 'field' }, h('span', { class: 'lbl' }, 'Status'), statusChips(it.type, k => Act.setType(it, k))),
         it.type === 'gedelegeerd' ? delegatedField(it.delegatedTo, v => Act.setDelegated(it, v)) : null) : null,
-      !done ? h('div', { class: 'field' }, h('span', { class: 'lbl' }, 'Deadline', it.deadline ? h('span', { class: 'dlt ' + deadlineInfo(it.deadline).cls }, ' · ' + deadlineInfo(it.deadline).text) : null),
+      !done ? h('div', { class: 'field' }, h('span', { class: 'lbl row', style: 'gap:8px' }, 'Deadline', it.deadline ? daysLeft(it.deadline) : null, it.deadline ? h('span', { class: 'dlt' }, fmtDate(it.deadline)) : null),
         deadlinePicker(it.deadline, d => Act.setDeadline(it, d), { allowNone: true })) : null,
       h('div', { class: 'divider' }),
       logView(it));
@@ -864,7 +871,7 @@
         h('div', { class: 'c' }, extra.join(' · ')),
         noteText(it) ? h('div', { class: 'ln' }, noteText(it)) : null),
       h('div', { class: 'right' }, it.status === 'afgerond' ? h('span', { class: 'meta' }, fmtTs(it.doneAt || it.updated).split(' · ')[0])
-        : it.deadline ? h('span', { class: 'dlt ' + deadlineInfo(it.deadline).cls }, deadlineInfo(it.deadline).text) : null));
+        : it.deadline ? [daysLeft(it.deadline), h('div', { class: 'dlt' }, fmtDate(it.deadline))] : null));
   }
   function overviewView() {
     if (state.view === 'backup') return backupView();
@@ -983,7 +990,8 @@
     const ns = app.querySelector('.scroll'); if (ns && scrollTop) ns.scrollTop = scrollTop;
   }
 
-  async function refreshContext() {
+  async function refreshContext(ev) {
+    if (ev && MODE === 'read' && state.tab !== 'mail') { state.tab = 'mail'; state.view = 'list'; }
     try { state.ctx = await readContext(); } catch (e) { console.error(e); state.ctx = null; }
     state.compose = null; state.form = null; state.menuOpen = false; state.editingNote = null;
     try { await processMail(); } catch (e) { console.error(e); }
