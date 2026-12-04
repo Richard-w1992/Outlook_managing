@@ -1,4 +1,4 @@
-# Mijn opvolging – handleiding (versie 1.1.1)
+# Mijn opvolging – handleiding (versie 1.2)
 
 Met deze add-in voor de **nieuwe Outlook** geef je mails een **status**, schrijf je er een **opmerking** bij, zet je een **deadline**, en zie je alles in één overzicht. Per mail houdt een **logboek** bij wat er gebeurd is.
 
@@ -49,7 +49,7 @@ Zie je ze niet direct in het lint, kijk dan onder **Apps** of onder **…** (mee
 - De deadline kun je altijd aanpassen of op **Geen** zetten.
 
 ### Licht of donker
-Het paneel probeert het thema van Outlook te volgen. Klopt het niet, klik dan rechtsboven in het paneel op het **thema-knopje** (half-gevuld rondje): automatisch → donker → licht. Je keuze wordt onthouden. Ernaast staat het **versienummer** (bijv. v1.1.1), zodat je ziet of je de nieuwste versie hebt.
+Het paneel probeert het thema van Outlook te volgen. Klopt het niet, klik dan rechtsboven in het paneel op het **thema-knopje** (half-gevuld rondje): automatisch → donker → licht. Je keuze wordt onthouden. Ernaast staat het **versienummer** (bijv. v1.2.0), zodat je ziet of je de nieuwste versie hebt.
 
 ### Bij het schrijven van een mail
 1. Klik op **Antwoord verwacht**.
