@@ -46,7 +46,7 @@
   const handlers = {};
   window.Office = {
     AsyncResultStatus: { Succeeded: 'succeeded', Failed: 'failed' },
-    EventType: { ItemChanged: 'olkItemSelectedChanged', OfficeThemeChanged: 'officeThemeChanged', DialogMessageReceived: 'dialogMessageReceived', DialogEventReceived: 'dialogEventReceived' },
+    EventType: { DialogParentMessageReceived: 'dialogParentMessageReceived', ItemChanged: 'olkItemSelectedChanged', OfficeThemeChanged: 'officeThemeChanged', DialogMessageReceived: 'dialogMessageReceived', DialogEventReceived: 'dialogEventReceived' },
     MailboxEnums: {
       CategoryColor: Object.fromEntries(Array.from({ length: 25 }, (_, i) => ['Preset' + i, 'preset' + i])),
       ItemNotificationMessageType: { InformationalMessage: 'informationalMessage' },
@@ -57,7 +57,18 @@
       requirements: { isSetSupported: () => true },
       ui: {
         displayDialogAsync: (url, opts, cb) => { log.push(['dialog', url]); window.__DIALOG = url; ok(cb, { addEventHandler() {} }); },
-        messageParent: msg => { log.push(['messageParent', msg]); },
+        /* Groot venster: net als in de nieuwe Outlook heeft het geen toegang tot de opslag van het paneel.
+           Deze nabootsing speelt "paneel": antwoordt op hello met de gegevens en bewaart wat terugkomt. */
+        messageParent: msg => {
+          log.push(['messageParent', msg]);
+          const m = JSON.parse(msg);
+          const deliver = obj => { const fn = handlers['dialogParentMessageReceived']; if (fn) setTimeout(() => fn({ message: JSON.stringify(obj) }), 0); };
+          if (m.type === 'hello') { const t = JSON.stringify({ type: 'data', data: JSON.parse(window.__PANEL_DATA || '{"items":{}}') }); const n = Math.ceil(t.length / 5000);
+            for (let i = 0; i < n; i++) deliver({ type: 'chunk', id: 'p' + Date.now(), i, n, part: t.slice(i * 5000, (i + 1) * 5000) }); }
+          if (m.type === 'chunk') { const b = (window.__BUF = window.__BUF || {}); (b[m.id] = b[m.id] || [])[m.i] = m.part;
+            if (b[m.id].filter(x => x != null).length === m.n) { const full = JSON.parse(b[m.id].join('')); if (full.type === 'data') window.__PANEL_DATA = JSON.stringify(full.data); } }
+        },
+        addHandlerAsync: (type, fn, cb) => { handlers[type] = fn; ok(cb); },
       },
       mailbox: {
         userProfile: { emailAddress: M.me || 'test.gebruiker@voorbeeld.nl', displayName: 'Test Gebruiker' },

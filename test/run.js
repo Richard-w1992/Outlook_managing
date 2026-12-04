@@ -200,12 +200,25 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   /* 7. Groot venster -------------------------------------------------- */
   console.log('7. Groot venster (dialoog)');
   p = await open('dialog', null, '', { width: 1240, height: 780 });
+  /* het venster heeft eigen opslag: maak die leeg, en geef de gegevens van het "paneel" mee */
+  const pd = await p.evaluate(() => { const d = localStorage.getItem('mijnOpvolging.v1'); localStorage.removeItem('mijnOpvolging.v1'); return d; });
+  await p.addInitScript(d => { window.__PANEL_DATA = d; try { localStorage.removeItem('mijnOpvolging.v1'); } catch (e) {} }, pd);
+  await p.reload(); await p.waitForSelector('.it');
+  check(await p.locator('.it').count() >= 9, 'groot venster haalt gegevens op bij het paneel (eigen opslag leeg)');
   await p.click('.it:has-text("Offerte project Zonnepark")');
   check(await p.locator('.detcol h2', { hasText: 'Offerte project Zonnepark' }).count() === 1, 'lijst en details naast elkaar');
   await shot(p, '05-overzicht-groot.png');
   await p.click('.detcol button:has-text("Open mail")');
   const mp = (await p.evaluate(() => window.__CALLS)).filter(c => c[0] === 'messageParent').map(c => JSON.parse(c[1]));
   check(mp.some(m => m.type === 'open' && m.itemId === 'sent-1'), 'Open mail vanuit groot venster gaat via Outlook');
+  await p.click('.detcol button.b.g:has-text("Afgerond")'); await p.waitForTimeout(150);
+  const back = JSON.parse(await p.evaluate(() => window.__PANEL_DATA));
+  check(Object.values(back.items).find(i => i.subject === 'Offerte project Zonnepark').status === 'afgerond', 'wijziging in groot venster gaat terug naar het paneel');
+  check(await p.locator('button[title="Back-up en herstel"]').count() === 0, 'back-up alleen in het paneel');
+  await p.close();
+  p = await open('read', null, '&tab=overzicht');
+  await p.evaluate(d => localStorage.setItem('mijnOpvolging.v1', d), JSON.stringify(back));
+  await p.reload(); await p.waitForSelector('.it');
 
   /* 8. Back-up en herstel -------------------------------------------- */
   console.log('8. Back-up en herstel');
@@ -283,6 +296,12 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   p = await open('read', null, '', null, { theme: 'dark' });
   check(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'paneel volgt het donkere thema van Outlook');
   check(await p.evaluate(() => getComputedStyle(document.body).backgroundColor) !== 'rgb(255, 255, 255)', 'donkere achtergrond');
+  await p.click('button[aria-label="Thema wisselen"]');
+  check(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'thema handmatig op donker');
+  await p.click('button[aria-label="Thema wisselen"]');
+  check(await p.evaluate(() => document.documentElement.dataset.theme) === 'light', 'thema handmatig op licht');
+  await p.click('button[aria-label="Thema wisselen"]');
+  check(await p.locator('.ver', { hasText: 'v1.1.1' }).count() === 1, 'versienummer zichtbaar');
   await p.close();
 
   const unit = await (await open('read', null)).evaluate(() => {

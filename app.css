@@ -180,3 +180,5 @@ input[type=date].inp{width:auto}
 .menu .pop button{display:flex;width:100%;gap:8px;align-items:center;border:0;background:none;padding:8px 10px;border-radius:4px;cursor:pointer;text-align:left;color:var(--t1)}
 .menu .pop button:hover{background:var(--bg3)}
 .menu .pop button.danger{color:var(--red)}
+
+.topnav .ver{font-size:11px;color:var(--t4);padding-left:4px}

@@ -1,4 +1,4 @@
-# Mijn opvolging – handleiding (versie 1.1)
+# Mijn opvolging – handleiding (versie 1.1.1)
 
 Met deze add-in voor de **nieuwe Outlook** geef je mails een **status**, schrijf je er een **opmerking** bij, zet je een **deadline**, en zie je alles in één overzicht. Per mail houdt een **logboek** bij wat er gebeurd is.
 
@@ -48,8 +48,8 @@ Zie je ze niet direct in het lint, kijk dan onder **Apps** of onder **…** (mee
 - Zet je een categorie met een **snelle stap**, dan neemt de add-in die over zodra je de mail opent met het paneel open. Ook **Afgerond** werkt zo.
 - De deadline kun je altijd aanpassen of op **Geen** zetten.
 
-### Het paneel volgt Outlook
-Staat Outlook in het **donkere thema**, dan is het paneel ook donker.
+### Licht of donker
+Het paneel probeert het thema van Outlook te volgen. Klopt het niet, klik dan rechtsboven in het paneel op het **thema-knopje** (half-gevuld rondje): automatisch → donker → licht. Je keuze wordt onthouden. Ernaast staat het **versienummer** (bijv. v1.1.1), zodat je ziet of je de nieuwste versie hebt.
 
 ### Bij het schrijven van een mail
 1. Klik op **Antwoord verwacht**.
@@ -82,7 +82,7 @@ Tabblad **Overzicht** in het paneel:
 - Mails gegroepeerd op urgentie: **Te laat**, **Vandaag**, **Komende 7 dagen**, **Later** en **Zonder deadline**.
 - Elke regel heeft een gekleurde streep in de kleur van de status en toont je huidige opmerking.
 - Filters: **Alles open**, **Te laat**, elke status en **Afgerond**. Het zoekveld zoekt ook in opmerkingen en "gedelegeerd aan".
-- Klik op een mail voor de details. Met ⤢ open je het **grote venster** met lijst en details naast elkaar.
+- Klik op een mail voor de details. Met ⤢ open je het **grote venster** met lijst en details naast elkaar. Dat venster haalt de gegevens op uit het paneel; laat het paneel dus open zolang het grote venster open is. Back-ups maak je in het paneel.
 
 ---
 
