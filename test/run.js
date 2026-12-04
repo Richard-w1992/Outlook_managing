@@ -309,12 +309,35 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   p = await open('read', null, '', null, { theme: 'dark' });
   check(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'paneel volgt het donkere thema van Outlook');
   check(await p.evaluate(() => getComputedStyle(document.body).backgroundColor) !== 'rgb(255, 255, 255)', 'donkere achtergrond');
-  await p.click('button[aria-label="Thema wisselen"]');
+  await p.click('button[aria-label="Instellingen"]'); await p.waitForTimeout(100);
+  await pick(p, 'Thema', 'light');
+  check(await p.evaluate(() => document.documentElement.dataset.theme) === 'light', 'thema handmatig op licht (Instellingen)');
+  await pick(p, 'Thema', 'dark');
   check(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'thema handmatig op donker');
-  await p.click('button[aria-label="Thema wisselen"]');
-  check(await p.evaluate(() => document.documentElement.dataset.theme) === 'light', 'thema handmatig op licht');
-  await p.click('button[aria-label="Thema wisselen"]');
-  check(await p.locator('.ver', { hasText: 'v1.5.1' }).count() === 1, 'versienummer zichtbaar');
+  await pick(p, 'Thema', 'auto');
+  check(await p.locator('text=Versie 1.6.0').count() === 1, 'versienummer zichtbaar in Instellingen');
+  /* taal */
+  await pick(p, 'Taal', 'en');
+  check(await p.locator('h3', { hasText: 'Settings' }).count() === 1 && await p.locator('button.dd[aria-label="Language"]').count() === 1, 'taal Engels: instellingen in het Engels');
+  await p.click('.topnav .tab:has-text("Overview")'); await p.waitForTimeout(100);
+  await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('mijnOpvolging.v1')); const now = Date.now();
+    d.items.en1 = { id: 'en1', type: 'antwoord', status: 'open', subject: 'English test', direction: 'verstuurd', contacts: [{ name: 'Piet', email: 'p@x.nl' }], mailDate: new Date(now).toISOString(), deadline: null, itemIds: [], mainItemId: 'm-en1', note: null, delegatedTo: '',
+      log: [{ id: 'l1', ts: new Date(now).toISOString(), kind: 'deadline', text: 'Deadline ingesteld: wo 9 dec' }], created: new Date(now).toISOString(), updated: new Date(now).toISOString() };
+    localStorage.setItem('mijnOpvolging.v1', JSON.stringify(d)); });
+  await p.reload(); await p.waitForSelector('#app .topnav'); await p.waitForTimeout(150);
+  check(await p.locator('.filter', { hasText: 'Overdue' }).count() === 1 && await p.locator('.grp', { hasText: 'No deadline' }).count() === 1, 'overzicht in het Engels');
+  await p.click('.it:has-text("English test")'); await p.waitForTimeout(100);
+  check(await p.locator('.ev .tx', { hasText: 'Deadline set: Wed 9 Dec' }).count() === 1, 'oude logregel wordt in het Engels getoond');
+  check(await p.locator('.it, h2', { hasText: 'English test' }).count() >= 1 && await p.locator('button:has-text("Done")').count() >= 1, 'knoppen in het Engels, eigen tekst ongewijzigd');
+  await p.click('button[aria-label="Settings"]'); await p.waitForTimeout(100);
+  await pick(p, 'Language', 'nl');
+  check(await p.locator('h3', { hasText: 'Instellingen' }).count() === 1, 'terug naar Nederlands');
+  await p.close();
+
+  /* 12b. Lintknop Groot overzicht */
+  p = await open('read', null, '&tab=overzicht&open=dialog');
+  await p.waitForTimeout(600);
+  check(/mode=dialog/.test(await p.evaluate(() => window.__DIALOG) || '') && await p.locator('.topnav .tab.on', { hasText: 'Overzicht' }).count() === 1, 'knop Groot overzicht opent direct het grote venster');
   await p.close();
 
   /* 13. Statussen beheren ------------------------------------------- */
@@ -324,7 +347,8 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await pick(p, 'Status', 'actie');
   await p.click('button.b.p:has-text("Opslaan")'); await p.waitForTimeout(250);
   await p.click('.topnav .tab:has-text("Overzicht")'); await p.waitForTimeout(100);
-  await p.click('button[aria-label="Statussen beheren"]'); await p.waitForTimeout(100);
+  await p.click('button[aria-label="Instellingen"]'); await p.waitForTimeout(100);
+  await p.click('.setlink:has-text("Statussen beheren")'); await p.waitForTimeout(100);
   check(await p.locator('.strow').count() === 6, 'vijf statussen + Afgerond in het beheerscherm');
   /* bestaande status hernoemen */
   await p.locator('.strow').nth(1).locator('button[aria-label="Bewerken"]').click(); await p.waitForTimeout(100);

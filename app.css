@@ -324,3 +324,12 @@ input[type=checkbox]:checked:after{content:"";width:8px;height:4px;border:2px so
 .cal .wn{font-size:10px;color:var(--t4);display:flex;align-items:center;justify-content:center;border-right:1px solid var(--st);margin-right:2px;font-variant-numeric:tabular-nums}
 .cal .wd.wn{border-right:1px solid var(--st)}
 .dd .wkb{font-size:11px;color:var(--t3);background:var(--bg3);border-radius:8px;padding:0 6px;font-variant-numeric:tabular-nums}
+.setlinks{display:flex;flex-direction:column;border:1px solid var(--st);border-radius:8px;overflow:hidden}
+.setlink{display:flex;align-items:center;gap:12px;padding:10px 12px;border:0;background:var(--bg);color:var(--t1);text-align:left;cursor:pointer;transition:background-color .15s var(--ease)}
+.setlink+.setlink{border-top:1px solid var(--st)}
+.setlink:hover{background:var(--hover)}
+.setlink .m{flex:1;display:flex;flex-direction:column}
+.setlink small{color:var(--t3);font-size:12px}
+.setlink .chev{transform:rotate(-90deg);color:var(--t3)}
+.setlink>svg:first-child{color:var(--t2)}
+.iconbtn.on{background:var(--hover)}

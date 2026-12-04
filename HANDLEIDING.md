@@ -1,4 +1,4 @@
-# Mijn opvolging – handleiding (versie 1.4)
+# Mijn opvolging – handleiding (versie 1.6)
 
 Met deze add-in voor de **nieuwe Outlook** geef je mails een **status**, schrijf je er een **opmerking** bij, zet je een **deadline**, en zie je alles in één overzicht. Per mail houdt een **logboek** bij wat er gebeurd is.
 
@@ -49,7 +49,7 @@ Zie je ze niet direct in het lint, kijk dan onder **Apps** of onder **…** (mee
 - De deadline kun je altijd aanpassen of op **Geen** zetten.
 
 ### Statussen beheren
-Klik in het **Overzicht** op het **tandwiel**. Klik bij een status op het **potlood** om hem aan te passen:
+Klik op het **tandwiel** rechtsboven en kies **Statussen beheren**. Klik bij een status op het **potlood** om hem aan te passen:
 - **Naam** – een nieuwe naam geldt meteen voor alle mails met die status.
 - **Outlook-categorie** – kies een bestaande categorie of laat de add-in een nieuwe maken. Hernoem je een status, dan loopt de categorie mee (met dezelfde kleur). Op de mail zelf wordt de oude categorie vervangen zodra je de mail opent met het paneel.
 - **Standaard deadline** – geen, of 1 tot 10 werkdagen. Geldt voor nieuwe markeringen; bestaande deadlines blijven staan.
@@ -63,8 +63,14 @@ Met **+ Status toevoegen** maak je een nieuwe. **Afgerond** kun je hernoemen of 
 
 > De oude categorie zelf blijft in de categorielijst van Outlook staan; die kun je daar met de hand verwijderen. Een add-in kan categorieën niet hernoemen.
 
-### Licht of donker
-Het paneel probeert het thema van Outlook te volgen. Klopt het niet, klik dan rechtsboven in het paneel op het **thema-knopje** (half-gevuld rondje): automatisch → donker → licht. Je keuze wordt onthouden. Ernaast staat het **versienummer** (bijv. v1.2.0), zodat je ziet of je de nieuwste versie hebt.
+### Instellingen (tandwiel rechtsboven)
+- **Taal:** Automatisch (taal van Outlook), Nederlands of English. Je eigen statusnamen, opmerkingen en onderwerpen blijven zoals ze zijn. De knoppen in het lint volgen altijd de taal van Outlook.
+- **Thema:** Automatisch (volgt Outlook), Licht of Donker.
+- **Beheer:** Statussen beheren en Back-up en herstel.
+- Onderaan staat het **versienummer**, zodat je ziet of je de nieuwste versie hebt.
+
+### Groot overzicht vanuit het lint
+De knop **Groot overzicht** opent het paneel op het tabblad Overzicht en direct daarna het grote venster.
 
 ### Bij het schrijven van een mail
 1. Klik op **Antwoord verwacht**.
