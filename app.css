@@ -10,7 +10,7 @@
   --green:#4f7a4f; --green-bg:#e8f1e8; --green-st:#9fd89f; --done:#107c10; --done-h:#0e700e;
   --info-bg:#ebf3fc; --info-st:#b4d6fa; --info-fg:#0e4775;
   --note:#616161; --note-bg:#fafafa; --note-st:#e0e0e0;
-  --shadow:0 8px 24px rgba(0,0,0,.14); --toast:#323130;
+  --shadow:0 8px 16px rgba(0,0,0,.14),0 0 2px rgba(0,0,0,.12); --shadow4:0 2px 4px rgba(0,0,0,.14),0 0 2px rgba(0,0,0,.12); --toast:#323130; --hover:#f5f5f5; --press:#e0e0e0; --focus:#000000; --ease:cubic-bezier(.33,0,.67,1); --ease-out:cubic-bezier(.1,.9,.2,1);
   color-scheme:light;
 }
 [data-theme=dark]{
@@ -24,7 +24,7 @@
   --green:#93b893; --green-bg:#243024; --green-st:#0c5e0c; --done:#107c10; --done-h:#138713;
   --info-bg:#0a2e4a; --info-st:#0f548c; --info-fg:#b4d6fa;
   --note:#adadad; --note-bg:#2e2e2e; --note-st:#3d3d3d;
-  --shadow:0 8px 24px rgba(0,0,0,.5); --toast:#f0f0f0;
+  --shadow:0 8px 16px rgba(0,0,0,.28),0 0 2px rgba(0,0,0,.24); --shadow4:0 2px 4px rgba(0,0,0,.28),0 0 2px rgba(0,0,0,.24); --toast:#f0f0f0; --hover:#383838; --press:#2e2e2e; --focus:#ffffff;
   color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -41,7 +41,6 @@ a{color:var(--link)}
 .topnav{display:flex;align-items:center;gap:4px;padding:0 12px;border-bottom:1px solid var(--st);flex:none;min-height:44px}
 .topnav .tab{border:0;background:none;padding:12px 8px 10px;cursor:pointer;color:var(--t2);position:relative}
 .topnav .tab.on{font-weight:600;color:var(--t1)}
-.topnav .tab.on:after{content:"";position:absolute;left:8px;right:8px;bottom:0;height:3px;border-radius:2px;background:var(--link)}
 .topnav .title{font-weight:600;font-size:15px;padding:12px 0}
 .iconbtn{border:0;background:none;width:32px;height:32px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:var(--t2)}
 .iconbtn:hover{background:var(--bg3)}
@@ -183,11 +182,6 @@ input[type=date].inp{width:auto}
 .snap .m small{display:block;color:var(--t3)}
 .preview{background:var(--bg3);border-radius:6px;padding:10px 12px;line-height:1.5}
 
-.menu{position:relative}
-.menu .pop{position:absolute;right:0;top:34px;background:var(--bg);border:1px solid var(--st);border-radius:6px;box-shadow:var(--shadow);z-index:20;min-width:210px;padding:4px}
-.menu .pop button{display:flex;width:100%;gap:8px;align-items:center;border:0;background:none;padding:8px 10px;border-radius:4px;cursor:pointer;text-align:left;color:var(--t1)}
-.menu .pop button:hover{background:var(--bg3)}
-.menu .pop button.danger{color:var(--red)}
 
 .topnav .ver{font-size:11px;color:var(--t4);padding-left:4px}
 .foot{flex:none;border-top:1px solid var(--st);padding:4px 12px;font-size:12px;color:var(--t3);display:flex;align-items:center;justify-content:space-between}
@@ -214,3 +208,116 @@ input[type=date].inp{width:auto}
 .strow.compact{padding:6px 6px 6px 12px}
 .stname{font-weight:600}
 .strow.compact .meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ===== Outlook-integratie: zachte overgangen ===== */
+.b,.iconbtn,.chip,.filter,.it,.tab,.dd,.ddo,.day,.menulist button,.inp,.ta,.search,.pc{transition:background-color .15s var(--ease),color .15s var(--ease),border-color .15s var(--ease),box-shadow .15s var(--ease),opacity .15s var(--ease)}
+.iconbtn:hover,.chip:hover,.filter:hover,.b:hover{background:var(--hover)}
+.b:active,.iconbtn:active,.chip:active,.dd:active{background:var(--press)}
+.b.p:hover{background:var(--accent-h)}
+.b.p:active{background:var(--accent)}
+.it:hover{background:var(--hover)}
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--focus);outline-offset:-2px;border-radius:4px}
+.inp:focus,.ta:focus,.search:focus-within{border-bottom-color:var(--st-strong);box-shadow:inset 0 -2px 0 var(--link)}
+.inp:focus,.ta:focus{border-bottom-width:1px}
+.topnav .tab:after{content:"";position:absolute;left:50%;right:50%;bottom:0;height:3px;border-radius:2px;background:var(--link);transition:left .2s var(--ease-out),right .2s var(--ease-out)}
+.topnav .tab.on:after{left:8px;right:8px}
+.grp{position:sticky;top:0;background:var(--bg);z-index:1}
+.b.danger{background:var(--red);border-color:var(--red);color:#fff}
+.b.danger:hover{filter:brightness(1.08);background:var(--red)}
+.b.done:hover svg{transform:scale(1.1)}
+.b svg{transition:transform .15s var(--ease)}
+
+/* scrollbalk zoals Outlook */
+*{scrollbar-width:thin;scrollbar-color:var(--st2) transparent}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-thumb{background:var(--st2);border-radius:4px;border:2px solid var(--bg)}
+::-webkit-scrollbar-track{background:transparent}
+
+/* keuzelijst-knop */
+.dd{display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:4px 8px 4px 10px;border:1px solid var(--st2);border-bottom-color:var(--st-strong);border-radius:4px;background:var(--inp);color:var(--t1);cursor:pointer;text-align:left;max-width:100%}
+.dd:hover{border-color:var(--st-strong)}
+.dd[aria-expanded=true]{box-shadow:inset 0 -2px 0 var(--link)}
+.dd .ddv{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dd .ddv.ph{color:var(--t4)}
+.dd .sw{width:10px;height:10px;border-radius:2px;flex:none;opacity:.8}
+.dd .chev{color:var(--t3);transition:transform .2s var(--ease)}
+.dd[aria-expanded=true] .chev{transform:rotate(180deg)}
+.dd.wide{min-width:190px}
+.dd.date{min-width:150px}
+.dd.date>svg:first-child{color:var(--t3)}
+
+/* zwevend venster */
+.popover{position:fixed;z-index:60;background:var(--bg);border-radius:8px;box-shadow:var(--shadow);border:1px solid var(--st);padding:4px;overflow:auto;max-height:340px;animation:popIn .18s var(--ease-out) both;transform-origin:top center}
+.popover.up{transform-origin:bottom center;animation-name:popInUp}
+.popover.leave{animation:popOut .14s var(--ease) both}
+@keyframes popIn{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes popInUp{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes popOut{from{opacity:1}to{opacity:0;transform:translateY(-3px)}}
+.ddlist,.menulist{display:flex;flex-direction:column}
+.ddo,.menulist button{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;padding:7px 10px;border-radius:4px;cursor:pointer;text-align:left;color:var(--t1);min-height:32px}
+.ddo:hover,.ddo:focus-visible,.menulist button:hover,.menulist button:focus-visible{background:var(--hover);outline:none}
+.ddo.on{font-weight:600}
+.ddo .ddl{flex:1;display:flex;flex-direction:column}
+.ddo small{color:var(--t3);font-weight:400;font-size:11px}
+.ddo .sw{width:10px;height:10px;border-radius:2px;flex:none;opacity:.8}
+.ddo svg{color:var(--link)}
+.menulist button.danger{color:var(--red)}
+
+/* kalender */
+.cal{padding:6px 6px 2px;width:252px}
+.calh{display:flex;align-items:center;gap:2px;padding:2px 2px 6px 6px}
+.calh b{font-size:13px;text-transform:capitalize}
+.iconbtn.sm{width:28px;height:28px}
+.iconbtn.sm svg{width:14px;height:14px}
+.cal .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.cal .grid.slide-l{animation:slideL .2s var(--ease-out)}
+.cal .grid.slide-r{animation:slideR .2s var(--ease-out)}
+@keyframes slideL{from{opacity:0;transform:translateX(10px)}to{opacity:1;transform:none}}
+@keyframes slideR{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
+.cal .wd{font-size:11px;color:var(--t3);text-align:center;padding:4px 0}
+.cal .day{border:0;background:none;height:30px;border-radius:4px;cursor:pointer;color:var(--t1);font-size:12px}
+.cal .day:hover{background:var(--hover)}
+.cal .day.wk{color:var(--t3)}
+.cal .day.tod{box-shadow:inset 0 0 0 1px var(--link);color:var(--link);font-weight:600}
+.cal .day.sel{background:var(--accent);color:var(--accent-fg);font-weight:600}
+.calf{display:flex;justify-content:space-between;padding:6px 0 2px;border-top:1px solid var(--st);margin-top:6px}
+
+/* bevestigingsvenster */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:80;display:flex;align-items:center;justify-content:center;padding:16px;animation:fadeIn .2s var(--ease) both}
+.overlay .modal{background:var(--bg);color:var(--t1);border-radius:8px;box-shadow:0 32px 64px rgba(0,0,0,.24),0 0 8px rgba(0,0,0,.2);padding:20px 22px;max-width:400px;width:100%;display:flex;flex-direction:column;gap:14px;animation:modalIn .24s var(--ease-out) both}
+.overlay .modal h3{margin:0;font-size:16px;font-weight:600}
+.overlay .modal p{margin:0 0 6px}
+.overlay.leave{animation:fadeOut .16s var(--ease) both}
+.overlay.leave .modal{animation:modalOut .16s var(--ease) both}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes fadeOut{from{opacity:1}to{opacity:0}}
+@keyframes modalIn{from{opacity:0;transform:scale(.96) translateY(6px)}to{opacity:1;transform:none}}
+@keyframes modalOut{to{opacity:0;transform:scale(.98)}}
+
+/* melding onderaan */
+.toast{animation:toastIn .24s var(--ease-out) both}
+.toast.leave{animation:toastOut .2s var(--ease) both}
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes toastOut{to{opacity:0;transform:translate(-50%,4px)}}
+
+/* schermwissel: zachte crossfade */
+::view-transition-old(root){animation:vtOut .16s var(--ease) both}
+::view-transition-new(root){animation:vtIn .22s var(--ease-out) both}
+@keyframes vtOut{to{opacity:0}}
+@keyframes vtIn{from{opacity:0;transform:translateY(3px)}}
+.topnav{view-transition-name:topnav}
+::view-transition-group(topnav){animation-duration:.2s}
+/* eerste keer laden */
+#app>*{animation:fadeIn .25s var(--ease) both}
+/* thema-wissel zonder harde sprong (voor als View Transitions niet beschikbaar is) */
+html{transition:background-color .2s var(--ease)}
+
+/* aangepaste checkbox (Fluent) */
+input[type=checkbox]{appearance:none;-webkit-appearance:none;width:16px;height:16px;border:1px solid var(--st-strong);border-radius:3px;background:var(--inp);display:inline-grid;place-content:center;cursor:pointer;margin:0;transition:background-color .15s var(--ease),border-color .15s var(--ease)}
+input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}
+input[type=checkbox]:checked:after{content:"";width:8px;height:4px;border:2px solid #fff;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+
+@media (prefers-reduced-motion: reduce){*,*:before,*:after,::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation-duration:.01ms!important;transition-duration:.01ms!important}}
+.check,.check .box{transition:background-color .15s var(--ease),border-color .15s var(--ease)}
+.curnote .ta,.ta{transition:box-shadow .15s var(--ease),border-color .15s var(--ease)}

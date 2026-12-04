@@ -5,13 +5,13 @@
            xmlns:mailappor="http://schemas.microsoft.com/office/mailappversionoverrides/1.0"
            xsi:type="MailApp">
   <Id>c4b11192-3c13-4486-840d-0e3fa06fc288</Id>
-  <Version>1.4.0.0</Version>
+  <Version>1.5.0.0</Version>
   <ProviderName>Test Gebruiker</ProviderName>
   <DefaultLocale>nl-NL</DefaultLocale>
   <DisplayName DefaultValue="Mijn opvolging"/>
   <Description DefaultValue="Opmerkingen, deadlines en 'antwoord verwacht' bij je mails, met één overzicht. Je gegevens blijven op je eigen pc."/>
-  <IconUrl DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-64.png"/>
-  <HighResolutionIconUrl DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-128.png"/>
+  <IconUrl DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-64.png?v=15"/>
+  <HighResolutionIconUrl DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-128.png?v=15"/>
   <SupportUrl DefaultValue="https://richard-w1992.github.io/Outlook_managing/"/>
   <AppDomains>
     <AppDomain>https://richard-w1992.github.io</AppDomain>
@@ -108,12 +108,12 @@
 
     <Resources>
       <bt:Images>
-        <bt:Image id="Icon.16" DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-16.png"/>
-        <bt:Image id="Icon.32" DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-32.png"/>
-        <bt:Image id="Icon.80" DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-80.png"/>
-        <bt:Image id="IconHG.16" DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-hg-16.png"/>
-        <bt:Image id="IconHG.32" DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-hg-32.png"/>
-        <bt:Image id="IconHG.80" DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-hg-80.png"/>
+        <bt:Image id="Icon.16" DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-16.png?v=15"/>
+        <bt:Image id="Icon.32" DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-32.png?v=15"/>
+        <bt:Image id="Icon.80" DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-80.png?v=15"/>
+        <bt:Image id="IconHG.16" DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-hg-16.png?v=15"/>
+        <bt:Image id="IconHG.32" DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-hg-32.png?v=15"/>
+        <bt:Image id="IconHG.80" DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-hg-80.png?v=15"/>
       </bt:Images>
       <bt:Urls>
         <bt:Url id="Commands.Url" DefaultValue="https://richard-w1992.github.io/Outlook_managing/commands.html"/>
@@ -195,12 +195,12 @@
 
       <Resources>
         <bt:Images>
-          <bt:Image id="Icon.16" DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-16.png"/>
-          <bt:Image id="Icon.32" DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-32.png"/>
-          <bt:Image id="Icon.80" DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-80.png"/>
-          <bt:Image id="IconHG.16" DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-hg-16.png"/>
-          <bt:Image id="IconHG.32" DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-hg-32.png"/>
-          <bt:Image id="IconHG.80" DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-hg-80.png"/>
+          <bt:Image id="Icon.16" DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-16.png?v=15"/>
+          <bt:Image id="Icon.32" DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-32.png?v=15"/>
+          <bt:Image id="Icon.80" DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-80.png?v=15"/>
+          <bt:Image id="IconHG.16" DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-hg-16.png?v=15"/>
+          <bt:Image id="IconHG.32" DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-hg-32.png?v=15"/>
+          <bt:Image id="IconHG.80" DefaultValue="https://richard-w1992.github.io/Outlook_managing/assets/icon-hg-80.png?v=15"/>
         </bt:Images>
         <bt:Urls>
           <bt:Url id="Commands.Url" DefaultValue="https://richard-w1992.github.io/Outlook_managing/commands.html"/>
