@@ -14,7 +14,7 @@
   const COLOR_KEY = 'mijnOpvolging.catColors';
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
-  const VERSION = '1.4.0';
+  const VERSION = '1.5.0';
   const CHUNK = 24000;
   const DATA_VERSION = 2;
   const MAX_AUTO_SNAPS = 7;
@@ -64,7 +64,7 @@
   const state = {
     tab: MODE === 'dialog' ? 'overzicht' : (params.get('tab') || savedTab || 'mail'),
     ctx: null, ctxCats: [], filter: 'open', search: '', selectedId: null, onlyNotes: false,
-    view: 'list', editingNote: null, menuOpen: false, restore: null, wide: MODE === 'dialog',
+    view: 'list', editingNote: null, restore: null, wide: MODE === 'dialog',
     compose: null, form: null, statusFilter: '', editStatus: null,
   };
 
@@ -170,11 +170,140 @@
     return el;
   }
   const swatch = hex => h('span', { class: 'sw', style: `background:${hex}` });
+  /* ------------------------------------------------------------------ */
+  /* Vloeiende onderdelen: alles komt in en gaat uit met een fade        */
+  /* ------------------------------------------------------------------ */
+  const reducedMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  /* Element laten uitfaden en daarna verwijderen */
+  function fadeOut(el, cb) {
+    if (!el || el.dataset.leaving) return;
+    el.dataset.leaving = '1';
+    const done = () => { el.remove(); if (cb) cb(); };
+    if (reducedMotion()) { done(); return; }
+    el.classList.add('leave');
+    let fired = false; const fin = () => { if (!fired) { fired = true; done(); } };
+    el.addEventListener('animationend', fin, { once: true }); setTimeout(fin, 260);
+  }
+
   let toastTimer;
   function toast(msg, err) {
-    document.querySelectorAll('.toast').forEach(t => t.remove());
+    document.querySelectorAll('.toast:not([data-leaving])').forEach(t => fadeOut(t));
     const t = h('div', { class: 'toast' + (err ? ' err' : ''), role: 'status' }, msg);
-    document.body.append(t); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), err ? 6000 : 2800);
+    document.body.append(t); clearTimeout(toastTimer); toastTimer = setTimeout(() => fadeOut(t), err ? 6000 : 2800);
+  }
+
+  /* Eén zwevend venster tegelijk (keuzelijst, kalender, menu) */
+  let POP = null;
+  function closePop(cb) { const p = POP; POP = null; if (p) { p.anchor.setAttribute('aria-expanded', 'false'); fadeOut(p.el, cb); } else if (cb) cb(); }
+  function openPop(anchor, content, opts) {
+    opts = opts || {};
+    if (POP && POP.anchor === anchor) { closePop(); return; }
+    closePop();
+    const el = h('div', { class: 'popover', role: opts.role || 'dialog' }, content);
+    document.body.append(el);
+    const r = anchor.getBoundingClientRect(); const vw = innerWidth, vh = innerHeight;
+    el.style.minWidth = Math.max(opts.minWidth || 0, r.width) + 'px';
+    const w = el.offsetWidth, ht = el.offsetHeight;
+    let left = opts.alignRight ? r.right - w : r.left; left = Math.max(8, Math.min(left, vw - w - 8));
+    const below = r.bottom + 4 + ht <= vh - 8 || r.top < ht + 12;
+    el.style.left = left + 'px'; el.style.top = (below ? r.bottom + 4 : r.top - ht - 4) + 'px';
+    el.classList.add(below ? 'down' : 'up');
+    if (below && r.bottom + 4 + ht > vh - 8) el.style.maxHeight = (vh - r.bottom - 12) + 'px';
+    anchor.setAttribute('aria-expanded', 'true');
+    POP = { el, anchor };
+    const f = el.querySelector('[aria-selected=true],[data-focus]') || el.querySelector('button');
+    if (f) f.focus({ preventScroll: true });
+    if (f && f.scrollIntoView) f.scrollIntoView({ block: 'nearest' });
+    return el;
+  }
+  document.addEventListener('mousedown', e => { if (POP && !POP.el.contains(e.target) && !POP.anchor.contains(e.target)) closePop(); }, true);
+  document.addEventListener('keydown', e => {
+    if (!POP) return;
+    if (e.key === 'Escape') { const a = POP.anchor; closePop(); a.focus(); e.preventDefault(); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const opts = [...POP.el.querySelectorAll('[role=option],[role=menuitem]')]; if (!opts.length) return;
+      const i = opts.indexOf(document.activeElement); const n = e.key === 'ArrowDown' ? Math.min(opts.length - 1, i + 1) : Math.max(0, i - 1);
+      opts[n].focus(); e.preventDefault();
+    }
+  });
+  addEventListener('resize', () => closePop());
+
+  /* Keuzelijst in Outlook-stijl: options = [{ value, label, hex?, hint? }] */
+  function dropdown(o) {
+    const cur = o.options.find(x => x.value === o.value) || o.options[0] || { label: '' };
+    const btn = h('button', { class: 'dd' + (o.cls ? ' ' + o.cls : ''), type: 'button', 'aria-haspopup': 'listbox', 'aria-expanded': 'false', 'aria-label': o.label, 'data-value': o.value == null ? '' : String(o.value),
+      onclick: () => openPop(btn, h('div', { class: 'ddlist', role: 'listbox', 'aria-label': o.label }, o.options.map(x => {
+        const on = x.value === o.value;
+        return h('button', { type: 'button', role: 'option', class: 'ddo' + (on ? ' on' : ''), 'aria-selected': String(on), 'data-value': String(x.value),
+          onclick: () => closePop(() => { if (!on) o.onChange(x.value); }) },
+          x.hex ? swatch(x.hex) : null, h('span', { class: 'ddl' }, x.label, x.hint ? h('small', null, x.hint) : null), on ? icon('check', 'sm') : null);
+      })), { role: 'presentation' }) },
+      cur.hex ? swatch(cur.hex) : null, h('span', { class: 'ddv' }, cur.label), icon('down', 'sm chev'));
+    return btn;
+  }
+
+  /* Datumkiezer (kalender) in Outlook-stijl */
+  const MAAND = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
+  function datePicker(value, onPick, opts) {
+    opts = opts || {};
+    const btn = h('button', { class: 'dd date', type: 'button', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-label': opts.label || 'Deadline', 'data-value': value || '',
+      onclick: () => { view = value ? parseDate(value) : new Date(); view.setDate(1); openPop(btn, cal(), { minWidth: 252 }); } },
+      icon('cal'), h('span', { class: 'ddv' + (value ? '' : ' ph') }, value ? fmtDate(value) : 'Kies een datum'), icon('down', 'sm chev'));
+    let view;
+    function cal() {
+      const wrap = h('div', { class: 'cal' });
+      const draw = dir => {
+        wrap.innerHTML = '';
+        const y = view.getFullYear(), m = view.getMonth();
+        const first = (new Date(y, m, 1).getDay() + 6) % 7; const days = new Date(y, m + 1, 0).getDate();
+        const nav = d => { view = new Date(y, m + d, 1); draw(d); };
+        const grid = h('div', { class: 'grid' + (dir && !reducedMotion() ? (dir > 0 ? ' slide-l' : ' slide-r') : '') },
+          ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'].map(d => h('span', { class: 'wd' }, d)),
+          Array.from({ length: first }, () => h('span')),
+          Array.from({ length: days }, (_, i) => {
+            const ds = toDateStr(new Date(y, m, i + 1)); const wk = ((first + i) % 7) >= 5;
+            return h('button', { type: 'button', class: 'day' + (ds === value ? ' sel' : '') + (ds === today() ? ' tod' : '') + (wk ? ' wk' : ''), 'data-date': ds, 'data-focus': ds === value ? '1' : null,
+              'aria-label': fmtDate(ds), onclick: () => closePop(() => onPick(ds)) }, String(i + 1));
+          }));
+        wrap.append(
+          h('div', { class: 'calh' }, h('b', null, `${MAAND[m]} ${y}`), h('span', { style: 'flex:1' }),
+            h('button', { type: 'button', class: 'iconbtn sm', 'aria-label': 'Vorige maand', onclick: () => nav(-1) }, icon('up')),
+            h('button', { type: 'button', class: 'iconbtn sm', 'aria-label': 'Volgende maand', onclick: () => nav(1) }, icon('down'))),
+          grid,
+          h('div', { class: 'calf' },
+            h('button', { type: 'button', class: 'b sub', onclick: () => closePop(() => onPick(today())) }, 'Vandaag'),
+            opts.allowNone && value ? h('button', { type: 'button', class: 'b sub', onclick: () => closePop(() => onPick(null)) }, 'Geen deadline') : null));
+      };
+      draw(0); return wrap;
+    }
+    return btn;
+  }
+
+  /* Menu (…) als zwevend venster */
+  function menuButton(items) {
+    const btn = h('button', { class: 'iconbtn', title: 'Meer', 'aria-label': 'Meer acties', 'aria-haspopup': 'menu', 'aria-expanded': 'false', type: 'button',
+      onclick: () => openPop(btn, h('div', { class: 'menulist', role: 'menu' }, items.map(([ic, label, fn, danger]) =>
+        h('button', { type: 'button', role: 'menuitem', class: danger ? 'danger' : '', onclick: () => closePop(fn) }, icon(ic), label))), { alignRight: true, role: 'presentation' }) }, icon('more'));
+    return btn;
+  }
+
+  /* Bevestigingsvenster (vervangt de harde browser-popup) */
+  function ask(text, o) {
+    o = o || {};
+    return new Promise(resolve => {
+      const prev = document.activeElement;
+      const close = v => { document.removeEventListener('keydown', key, true); fadeOut(ov, () => { if (prev && prev.focus) prev.focus(); }); resolve(v); };
+      const key = e => { if (e.key === 'Escape') { e.preventDefault(); close(false); } };
+      const ok = h('button', { class: 'b ' + (o.danger ? 'danger' : 'p'), type: 'button', 'data-ok': '1', onclick: () => close(true) }, o.ok || 'OK');
+      const ov = h('div', { class: 'overlay', onmousedown: e => { if (e.target === ov) close(false); } },
+        h('div', { class: 'modal', role: 'alertdialog', 'aria-modal': 'true', 'aria-label': o.title || 'Bevestigen' },
+          o.title ? h('h3', null, o.title) : null,
+          h('div', { class: 'mtext' }, text),
+          h('div', { class: 'row', style: 'justify-content:flex-end' },
+            h('button', { class: 'b', type: 'button', onclick: () => close(false) }, o.cancel || 'Annuleren'), ok)));
+      document.addEventListener('keydown', key, true);
+      document.body.append(ov); setTimeout(() => ok.focus(), 0);
+    });
   }
 
   /* ------------------------------------------------------------------ */
@@ -573,13 +702,14 @@
       e.text = text; e.edited = new Date().toISOString(); Store.put(it);
     },
     deleteNote(it, id) {
-      if (!confirm('Deze eerdere opmerking uit het logboek verwijderen?')) return;
-      it.log = it.log.filter(x => x.id !== id); Store.put(it); render();
+      ask('Deze eerdere opmerking uit het logboek verwijderen?', { ok: 'Verwijderen', danger: true }).then(y => { if (!y) return;
+        it.log = it.log.filter(x => x.id !== id); Store.put(it); render(); });
     },
     removeItem(it) {
-      if (!confirm(`"${it.subject}" helemaal uit je overzicht verwijderen, inclusief opmerking en logboek?\n\nTip: kies liever "Afgerond" als je het logboek wilt bewaren.`)) return;
-      Store.remove(it.id); if (isCurrent(it)) syncCategory(null);
-      state.selectedId = null; state.view = 'list'; render();
+      ask(h('div', null, h('p', null, `"${it.subject}" helemaal uit je overzicht verwijderen, inclusief opmerking en logboek?`), h('p', { class: 'hint' }, 'Tip: kies liever Afgerond als je het logboek wilt bewaren.')),
+        { title: 'Verwijderen uit overzicht', ok: 'Verwijderen', danger: true }).then(y => { if (!y) return;
+        const cur = isCurrent(it); Store.remove(it.id); if (cur) syncCategory(null);
+        state.selectedId = null; state.view = 'list'; render(); });
     },
   };
 
@@ -597,14 +727,11 @@
   function deadlinePill(d) { const i = deadlineInfo(d); return h('span', { class: 'dl ' + i.cls }, i.text); }
 
   function statusChips(value, onPick) {
-    const sel = h('select', { class: 'inp sel', 'aria-label': 'Status', onchange: e => onPick(e.target.value) },
-      visibleStatuses(value).map(st => { const o = h('option', { value: st.key }, st.label); if (st.key === value) o.selected = true; return o; }));
-    return h('div', { class: 'selwrap' }, swatch(statusHex(value)), sel);
+    return dropdown({ label: 'Status', value, onChange: onPick, cls: 'wide', options: visibleStatuses(value).map(st => ({ value: st.key, label: st.label, hex: statusHex(st.key) })) });
   }
   function deadlinePicker(value, onPick, opts) {
     opts = opts || {};
-    const input = h('input', { type: 'date', class: 'inp', value: value || '', 'aria-label': 'Deadline', onchange: e => onPick(e.target.value || null) });
-    return h('div', { class: 'row' }, input,
+    return h('div', { class: 'row' }, datePicker(value, onPick, opts),
       h('div', { class: 'quick' },
         QUICK.map(([l, f]) => { const d = f(); return h('button', { class: 'chip' + (value === d ? ' on' : ''), type: 'button', onclick: () => onPick(d) }, l); }),
         opts.allowNone && value ? h('button', { class: 'chip', type: 'button', onclick: () => onPick(null) }, 'Geen') : null));
@@ -678,10 +805,7 @@
              : h('button', { class: 'b done', type: 'button', onclick: () => Act.done(it) }, icon('check'), 'Afgerond'),
         opts.showOpen && mailId ? h('button', { class: 'b', type: 'button', onclick: () => openMail(mailId) }, icon('open'), 'Open mail') : null,
         h('span', { style: 'flex:1' }),
-        h('div', { class: 'menu' },
-          h('button', { class: 'iconbtn', title: 'Meer', 'aria-label': 'Meer acties', type: 'button', onclick: () => { state.menuOpen = !state.menuOpen; render(); } }, icon('more')),
-          state.menuOpen ? h('div', { class: 'pop' },
-            h('button', { type: 'button', class: 'danger', onclick: () => { state.menuOpen = false; Act.removeItem(it); } }, icon('trash'), 'Verwijderen uit overzicht')) : null)),
+        menuButton([['trash', 'Verwijderen uit overzicht', () => Act.removeItem(it), true]])),
       currentNoteBox(it),
       !done ? h('div', { class: 'grid2' },
         h('div', { class: 'field' }, h('span', { class: 'lbl' }, 'Status'), statusChips(it.type, k => Act.setType(it, k))),
@@ -736,7 +860,7 @@
     let it = findForMail(ctx);
     if (!c.on) {
       if (it) {
-        if (!confirm('Vinkje uit: deze mail verdwijnt uit je overzicht, inclusief opmerking en logboek. Doorgaan?')) return;
+        if (!(await ask('Deze mail verdwijnt uit je overzicht, inclusief opmerking en logboek.', { title: 'Niet meer opvolgen?', ok: 'Niet opvolgen', danger: true }))) return;
         Store.remove(it.id);
       }
       await tagCompose(null, null); toast('Opgeslagen'); render(); return;
@@ -855,8 +979,8 @@
     const groups = BUCKETS.map(([k, label]) => [k, label, shown.filter(i => bucket(i) === k)]).filter(g => g[2].length);
     const searchInput = h('input', { type: 'search', placeholder: 'Zoeken', value: state.search, 'aria-label': 'Zoeken',
       oninput: e => { state.search = e.target.value; const pos = e.target.selectionStart; render(); const el = document.querySelector('.search input'); if (el) { el.focus(); el.setSelectionRange(pos, pos); } } });
-    const stSel = h('select', { class: 'inp sel', 'aria-label': 'Filter op status', onchange: e => { state.statusFilter = e.target.value; render(); } },
-      [['', 'Alle statussen'], ...Object.values(STATUS).filter(st => !st.hidden || Store.items().some(i => i.type === st.key)).map(st => [st.key, st.label])].map(([k, l]) => { const o = h('option', { value: k }, l); if ((state.statusFilter || '') === k) o.selected = true; return o; }));
+    const stSel = dropdown({ label: 'Filter op status', value: state.statusFilter || '', onChange: v => { state.statusFilter = v; render(); },
+      options: [{ value: '', label: 'Alle statussen' }, ...Object.values(STATUS).filter(st => !st.hidden || Store.items().some(i => i.type === st.key)).map(st => ({ value: st.key, label: st.label, hex: statusHex(st.key) }))] });
     return h('div', { style: 'display:flex;flex-direction:column;min-height:0;flex:1' },
       h('div', { class: 'ovtools' },
         h('div', { class: 'filters', role: 'tablist' }, tabs.map(([k, l]) => h('button', {
@@ -884,7 +1008,7 @@
     if (it.delegatedTo) extra.push(`→ ${it.delegatedTo}`);
     if (it.replyReceived && S(it.type).waits && it.status === 'open') extra.push('antwoord ontvangen');
     return h('div', { class: 'it' + (sel ? ' sel' : ''), role: 'button', tabindex: 0,
-      onclick: () => { state.selectedId = it.id; state.view = 'detail'; state.menuOpen = false; state.editingNote = null; render(); },
+      onclick: () => { state.selectedId = it.id; state.view = 'detail'; state.editingNote = null; render(); },
       onkeydown: e => { if (e.key === 'Enter') e.currentTarget.click(); } },
       h('span', { class: 'bar4', style: `background:${statusHex(itemKey(it))}`, title: itemLabel(it) }),
       h('div', { class: 'mid' },
@@ -906,7 +1030,7 @@
     }
     if (state.view === 'detail' && sel) {
       return h('div', { style: 'display:flex;flex-direction:column;min-height:0;flex:1' },
-        h('button', { class: 'back', type: 'button', onclick: () => { state.view = 'list'; state.menuOpen = false; render(); } }, icon('back'), 'Overzicht'),
+        h('button', { class: 'back', type: 'button', onclick: () => { state.view = 'list'; render(); } }, icon('back'), 'Overzicht'),
         h('div', { class: 'scroll' }, h('div', { class: 'pad' }, detailView(sel, { showOpen: true }))));
     }
     return overviewList();
@@ -937,13 +1061,15 @@
       st.label = v; saveStatuses('Opgeslagen — geldt voor alle mails met deze status');
     } });
     const catOpts = [...new Set([...known, st.cat])].sort((a, b) => a.localeCompare(b));
-    const catSel = h('select', { class: 'inp sel', 'aria-label': 'Outlook-categorie', onchange: e => {
-      if (e.target.value === '__new__') setCat(st.label); else setCat(e.target.value);
-      saveStatuses('Categorie gewijzigd. Mails krijgen de nieuwe categorie zodra je ze opent met het paneel.');
-    } }, catOpts.map(c => { const o = h('option', { value: c }, c + (known.includes(c) ? '' : ' (wordt aangemaakt)')); if (c === st.cat) o.selected = true; return o; }),
-      !known.includes(st.label) && st.cat !== st.label ? h('option', { value: '__new__' }, `Nieuwe categorie "${st.label}"`) : null);
-    const daysSel = h('select', { class: 'inp sel', 'aria-label': 'Standaard deadline', style: 'min-width:130px', onchange: e => { st.days = Number(e.target.value); saveStatuses('Opgeslagen — geldt voor nieuwe markeringen'); } },
-      [0, 1, 2, 3, 5, 10].map(n => { const o = h('option', { value: String(n) }, n ? `${n} werkdag${n === 1 ? '' : 'en'}` : 'Geen deadline'); if ((st.days || 0) === n) o.selected = true; return o; }));
+    const colorMap = lsGet(COLOR_KEY, {});
+    const catSel = dropdown({ label: 'Outlook-categorie', value: st.cat, cls: 'wide', onChange: v => {
+        if (v === '__new__') setCat(st.label); else setCat(v);
+        saveStatuses('Categorie gewijzigd. Mails krijgen de nieuwe categorie zodra je ze opent met het paneel.');
+      }, options: [...catOpts.map(c => ({ value: c, label: c, hint: known.includes(c) ? null : 'wordt aangemaakt', hex: known.includes(c) ? catHex(c) : PRESET_HEX[parseInt(String(st.color).replace(/\D/g, ''), 10) || 12] })),
+        ...(!known.includes(st.label) && st.cat !== st.label ? [{ value: '__new__', label: `Nieuwe categorie "${st.label}"` }] : [])] });
+    void colorMap;
+    const daysSel = dropdown({ label: 'Standaard deadline', value: st.days || 0, onChange: v => { st.days = v; saveStatuses('Opgeslagen — geldt voor nieuwe markeringen'); },
+      options: [0, 1, 2, 3, 5, 10].map(n => ({ value: n, label: n ? `${n} werkdag${n === 1 ? '' : 'en'}` : 'Geen deadline' })) });
     const move = d => { const j = idx + d; if (j < 0 || j >= list.length || list[j].key === 'done') return; [list[idx], list[j]] = [list[j], list[idx]]; saveStatuses(); };
     const open = state.editStatus === st.key;
     const summary = [st.cat !== st.label ? `categorie ${st.cat}` : null, st.key !== 'done' ? (st.days ? `${st.days} werkdag${st.days === 1 ? '' : 'en'}` : 'geen deadline') : null,
@@ -962,7 +1088,7 @@
           h('button', { class: 'iconbtn', type: 'button', title: st.hidden ? 'Weer tonen' : 'Verbergen', 'aria-label': st.hidden ? 'Weer tonen' : 'Verbergen',
             onclick: () => { st.hidden = !st.hidden; saveStatuses(st.hidden ? 'Verborgen — bestaande mails houden deze status' : 'Weer zichtbaar'); } }, icon(st.hidden ? 'eyeoff' : 'eye')),
           h('button', { class: 'iconbtn', type: 'button', title: used ? `In gebruik bij ${used} mail(s); verberg hem in plaats van verwijderen` : 'Verwijderen', 'aria-label': 'Verwijderen', disabled: !!used,
-            onclick: () => { if (!confirm(`Status "${st.label}" verwijderen?`)) return; list.splice(idx, 1); saveStatuses('Verwijderd'); } }, icon('trash'))] : null),
+            onclick: async () => { if (!(await ask(`Status "${st.label}" verwijderen?`, { ok: 'Verwijderen', danger: true }))) return; list.splice(idx, 1); state.editStatus = null; saveStatuses('Verwijderd'); } }, icon('trash'))] : null),
       h('div', { class: 'stset' },
         h('label', null, h('span', { class: 'lbl' }, 'Outlook-categorie'), catSel),
         st.key !== 'done' ? h('label', null, h('span', { class: 'lbl' }, 'Standaard deadline'), daysSel) : null,
@@ -1057,7 +1183,7 @@
         h('b', null, 'Nu in je overzicht: '), `${cur.items} mails, ${cur.notes} opmerkingen`),
       h('div', { class: 'hint' }, h('b', null, 'Vervangen'), ': je huidige gegevens worden vervangen door de back-up. ', h('b', null, 'Samenvoegen'), ': wat ontbreekt wordt aangevuld, niets wordt verwijderd. In beide gevallen wordt eerst automatisch een momentopname gemaakt, zodat je dit kunt terugdraaien.'),
       h('div', { class: 'row' },
-        h('button', { class: 'b p', type: 'button', onclick: () => { if (confirm('Je huidige gegevens vervangen door deze back-up?')) { if (Backup.replace(r.data)) { state.restore = null; toast('Hersteld ✓'); state.view = 'list'; render(); } } } }, 'Vervangen'),
+        h('button', { class: 'b p', type: 'button', onclick: async () => { if (await ask('Je huidige gegevens worden vervangen door deze back-up. Er wordt eerst automatisch een momentopname gemaakt.', { title: 'Back-up terugzetten', ok: 'Vervangen' })) { if (Backup.replace(r.data)) { state.restore = null; toast('Hersteld'); state.view = 'list'; render(); } } } }, 'Vervangen'),
         h('button', { class: 'b', type: 'button', onclick: () => { if (Backup.merge(r.data)) { state.restore = null; toast('Samengevoegd ✓'); state.view = 'list'; render(); } } }, 'Samenvoegen'),
         h('button', { class: 'b sub', type: 'button', onclick: () => { state.restore = null; render(); } }, 'Annuleren'))];
   }
@@ -1065,7 +1191,19 @@
   /* ------------------------------------------------------------------ */
   /* Hoofdweergave                                                       */
   /* ------------------------------------------------------------------ */
+  /* Wisselen van scherm: oude inhoud fade uit, nieuwe fade in (View Transitions, anders CSS) */
+  let lastKey = null;
+  const screenKey = () => [state.tab, state.view, state.selectedId, state.filter, state.statusFilter, state.editStatus, state.ctx && state.ctx.itemId, !!state.restore, state.onlyNotes, document.documentElement.dataset.theme].join('|');
+  function transition(fn) {
+    if (reducedMotion() || !document.startViewTransition || document.hidden) { fn(); return; }
+    try { document.startViewTransition(fn); } catch (e) { fn(); }
+  }
   function render() {
+    closePop();
+    const key = screenKey(); const changed = lastKey !== null && key !== lastKey; lastKey = key;
+    if (changed) transition(renderNow); else renderNow();
+  }
+  function renderNow() {
     const app = document.getElementById('app');
     const scrollEl = app.querySelector('.scroll'); const scrollTop = scrollEl ? scrollEl.scrollTop : 0;
     app.innerHTML = '';
@@ -1078,7 +1216,7 @@
       body = overviewView();
     } else {
       const tab = (k, l) => h('button', { class: 'tab' + (state.tab === k ? ' on' : ''), type: 'button', role: 'tab', onclick: () => {
-        state.tab = k; state.menuOpen = false; state.editingNote = null; if (k === 'overzicht') state.view = 'list';
+        state.tab = k; state.editingNote = null; if (k === 'overzicht') state.view = 'list';
         try { localStorage.setItem(TAB_KEY, k); } catch (e) { /* */ } render(); } }, l);
       nav = h('div', { class: 'topnav', role: 'tablist' }, tab('mail', 'Deze mail'), tab('overzicht', 'Overzicht'));
       body = state.tab === 'mail' ? mailView() : overviewView();
@@ -1087,7 +1225,7 @@
     const TL = { auto: 'automatisch (volgt Outlook)', light: 'licht', dark: 'donker' };
     nav.append(...[h('span', { style: 'flex:1' }),
       MODE !== 'dialog' ? h('button', { class: 'iconbtn', type: 'button', title: `Thema: ${TL[pref]} — klik om te wisselen`, 'aria-label': 'Thema wisselen',
-        onclick: () => { const next = { auto: 'dark', dark: 'light', light: 'auto' }[pref]; lsSet(THEME_KEY, next); applyTheme(); toast('Thema: ' + TL[next]); render(); } },
+        onclick: () => { const next = { auto: 'dark', dark: 'light', light: 'auto' }[pref]; transition(() => { lsSet(THEME_KEY, next); applyTheme(); lastKey = screenKey(); renderNow(); }); toast('Thema: ' + TL[next]); } },
         icon(pref === 'auto' ? 'contrast' : pref === 'dark' ? 'moon' : 'sun')) : null,
       h('span', { class: 'ver', title: 'Versie' }, 'v' + VERSION)].filter(Boolean));
     app.append(nav, body);
@@ -1097,7 +1235,7 @@
   async function refreshContext(ev) {
     if (ev && MODE === 'read' && state.tab !== 'mail') { state.tab = 'mail'; state.view = 'list'; }
     try { state.ctx = await readContext(); } catch (e) { console.error(e); state.ctx = null; }
-    state.compose = null; state.form = null; state.menuOpen = false; state.editingNote = null;
+    state.compose = null; state.form = null; state.editingNote = null;
     try { await processMail(); } catch (e) { console.error(e); }
     render();
   }
@@ -1106,7 +1244,6 @@
     applyTheme();
     Store.load(); Store.dailySnapshot();
     window.addEventListener('storage', e => { if (e.key === STORE_KEY) { Store.load(); render(); } });
-    document.addEventListener('click', e => { if (state.menuOpen && !e.target.closest('.menu')) { state.menuOpen = false; render(); } });
     if (window.matchMedia) { const mq = window.matchMedia('(prefers-color-scheme: dark)'); if (mq.addEventListener) mq.addEventListener('change', () => applyTheme()); }
     const m = mb();
     if (MODE !== 'dialog' && m) {
