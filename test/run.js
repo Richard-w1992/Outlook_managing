@@ -20,7 +20,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
 
 (async () => {
   const browser = await chromium.launch();
-  const ctx = await browser.newContext({ acceptDownloads: true, locale: 'nl-NL', viewport: { width: 360, height: 820 } });
+  const ctx = await browser.newContext({ acceptDownloads: true, locale: 'nl-NL', deviceScaleFactor: Number(process.env.SCALE || 1), viewport: { width: 360, height: 820 } });
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
   await ctx.route('**/office.js', r => r.fulfill({ contentType: 'application/javascript', body: MOCK }));
   const errors = [];
