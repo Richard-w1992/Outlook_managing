@@ -740,7 +740,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
       [{ me: ME.emailAddress, item: { itemId: 'x-0', subject: 'Iets', from: JAN, to: [ME], date: iso(-1) }, master: MASTER }, JSON.stringify(store)]);
     await q.goto(`${BASE}app.html?mode=read`); await q.waitForTimeout(3500);
     const r1 = (await items(q)).find(i => i.id === 'r1');
-    check(r1.subject === 'Offerte deuren' && r1.contacts[0].name.startsWith('Jelle'), 'leeg onderwerp en ontvanger worden aangevuld vanuit de verzonden mail');
+    check(r1.subject === 'Offerte deuren' && r1.contacts[0].name.startsWith('Ilse'), 'leeg onderwerp en ontvanger worden aangevuld vanuit de verzonden mail');
     await pick(q, 'Filter op map', '');
     check(await q.locator('.it:has-text("Offerte deuren") .c').innerText() === 'Ilse Voorbeeld', 'verzonden mail: naam van de ontvanger, zonder bedrijf');
     check(await q.locator('.it:has-text("Met notitie") .c').innerText() === 'Kees', 'bedrijfsnaam weg (Kees | Bedrijf B.V. → Kees)');
