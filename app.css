@@ -762,3 +762,7 @@ button:disabled{cursor:not-allowed}
 @media (prefers-reduced-motion:reduce){
   .it,.topnav .tab:after{transition:none!important}
 }
+/* v1.16.4: rode verwijderknop bij één mail (zelfde stijl als bij meerdere) */
+.b.del{width:100%;justify-content:center;height:34px;border-radius:8px;background:#a4262c;border-color:#c4314b;color:#fff}
+.b.del svg{color:#fff}
+.b.del:hover{filter:brightness(1.1);background:#a4262c}

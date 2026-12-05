@@ -137,7 +137,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await p.evaluate(d => window.__selectItem(d), { itemId: 'in-2', conversationId: 'conv-2', subject: 'Planning Q1', from: SANNE, to: [ME], date: iso(-60) });
   await p.waitForTimeout(200);
   check(await p.locator('text=Geef een status').count() === 1, 'niet-gemarkeerde mail toont statusknoppen');
-  check(await p.locator('.qs').count() === 4 && await p.locator('.qs[data-status="done"]').count() === 1 && await p.locator('.qs[data-status="opmerking"]').count() === 0 && await p.locator('button:has-text("Opslaan")').count() === 0, 'drie statusknoppen + Afgerond (geen status Opmerking meer)');
+  check(await p.locator('.qs:not(.del)').count() === 4 && await p.locator('.qs[data-status="done"]').count() === 1 && await p.locator('.qs[data-status="opmerking"]').count() === 0 && await p.locator('button:has-text("Opslaan")').count() === 0, 'drie statusknoppen + Afgerond (geen status Opmerking meer)');
   await shot(p, '03-nieuwe-mail.png');
   await mark(p, 'antwoord');
   let pl = (await items(p)).find(i => i.subject === 'Planning Q1');
@@ -165,8 +165,19 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await p.waitForTimeout(200); await mark(p, 'actie');
   check((await items(p)).some(i => i.subject === 'Per ongeluk gemarkeerd'), 'gemarkeerd');
   await p.click('.toast .tact'); await p.waitForTimeout(250);
-  check(!(await items(p)).some(i => i.subject === 'Per ongeluk gemarkeerd') && await p.locator('.qs').count() === 4, 'Ongedaan maken haalt de mail weer weg');
+  check(!(await items(p)).some(i => i.subject === 'Per ongeluk gemarkeerd') && await p.locator('.qs:not(.del)').count() === 4, 'Ongedaan maken haalt de mail weer weg');
   check((await p.evaluate(() => window.__CALLS)).some(c => c[0] === 'cat-' && c[1].includes('Actie')), 'categorie weer van de mail gehaald');
+
+  /* 4b3. Eén mail verwijderen met de rode knop (net als bij meerdere mails) */
+  check(await p.locator('.qs.del').count() === 1, 'losse mail (nog niet in overzicht): rode knop Verwijderen');
+  await p.evaluate(d => window.__selectItem(d), { itemId: 'in-9b', conversationId: 'conv-9b', subject: 'Eén mail weg', from: SANNE, to: [ME], date: iso(-15) });
+  await p.waitForTimeout(200); await mark(p, 'actie');
+  check(await p.locator('.b.del').count() === 1 && await p.locator('.b.del').evaluate(e => e.getBoundingClientRect().top) > await p.locator('.b.done.pri').evaluate(e => e.getBoundingClientRect().top), 'losse mail in overzicht: rode knop Verwijderen onder Afgerond');
+  const nCalls = (await p.evaluate(() => window.__CALLS)).length;
+  await p.click('.b.del'); await p.waitForTimeout(150);
+  check(await p.locator('.overlay:has-text("Weet je het zeker")').count() === 1, 'losse mail verwijderen: eerst "Weet je het zeker?"');
+  await okModal(p); await p.waitForTimeout(400);
+  check(!(await items(p)).some(i => i.subject === 'Eén mail weg') && (await p.evaluate(() => window.__CALLS)).slice(nCalls).some(c => c[0] === 'cat-' && c[1].includes('Actie')) && await p.locator('.qs:not(.del)').count() === 4, 'losse mail verwijderd: uit overzicht en categorie van de mail');
 
   /* 4b3. Mail zonder status direct op Afgerond */
   await p.evaluate(d => window.__selectItem(d), { itemId: 'in-10', conversationId: 'conv-10', subject: 'Al geregeld', from: SANNE, to: [ME], date: iso(-12) });
@@ -406,7 +417,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await pick(p, 'Thema', 'dark');
   check(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'thema handmatig op donker');
   await pick(p, 'Thema', 'auto');
-  check(await p.locator('text=Versie 1.16.3').count() === 1, 'versienummer zichtbaar in Instellingen');
+  check(await p.locator('text=Versie 1.16.4').count() === 1, 'versienummer zichtbaar in Instellingen');
   /* taal */
   await pick(p, 'Taal', 'en');
   check(await p.locator('h3', { hasText: 'Settings' }).count() === 1 && await p.locator('button.dd[aria-label="Language"]').count() === 1, 'taal Engels: instellingen in het Engels');
@@ -697,7 +708,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
     await q.waitForTimeout(7600);
     check(!(await items(q)).some(i => i.subject === 'Klaar zetten'), 'daarna uit de add-in (scheelt opslag)');
     check((await q.evaluate(() => window.__CALLS)).some(x => x[0] === 'cat+' && x[1][0] === 'Afgerond'), 'mail houdt de categorie Afgerond in Outlook');
-    check(await q.locator('text=heeft al de categorie').count() === 0 && await q.locator('.qs').count() === 4, 'mail staat weer als "nog niet in je overzicht"');
+    check(await q.locator('text=heeft al de categorie').count() === 0 && await q.locator('.qs:not(.del)').count() === 4, 'mail staat weer als "nog niet in je overzicht"');
     /* afronden vanuit het overzicht (andere mail): categorie via de mailbox, dan weg */
     await q.evaluate(() => { const d = JSON.parse(localStorage.getItem('mijnOpvolging.v1')); const now = new Date().toISOString();
       d.items.p2 = { id: 'p2', type: 'actie', status: 'open', subject: 'Uit overzicht afronden', direction: 'ontvangen', contacts: [{ name: 'Jan', email: 'j@x.nl' }], mailDate: now, deadline: null, conversationId: 'cp2', itemIds: ['m-p2'], mainItemId: 'm-p2', note: null, delegatedTo: '', log: [], created: now, updated: now, catSynced: 'actie', mailCats: { 'm-p2': 'actie' } };
@@ -706,11 +717,20 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
       window.__MAILS = { 'm-p2': { itemId: 'm-p2', subject: 'Uit overzicht afronden', from: { displayName: 'Jan', emailAddress: 'j@x.nl' }, body: '<p>Logo: <img id="lg" src="cid:image001.png@01DB1234"></p>', attachments: [{ id: 'at1', name: 'image001.png', isInline: true, contentType: 'image/png' }] } }; });
     await q.reload(); await q.waitForSelector('#app .topnav');
     let pixelHits = 0; await q.route('**/track.example/**', r => { pixelHits++; r.fulfill({ status: 200, contentType: 'image/gif', body: '' }); });
-    await q.evaluate(() => { window.__MAILS = { 'm-p2': { itemId: 'm-p2', subject: 'Uit overzicht afronden', from: { displayName: 'Jan', emailAddress: 'j@x.nl' }, body: '<p>Logo: <img id="lg" src="cid:image001.png@01DB1234"><img src="https://track.example/p.gif"></p><div style="background:url(https://track.example/bg.png)">x</div>', attachments: [{ id: 'at1', name: 'image001.png', isInline: true, contentType: 'image/png' }] } }; });
+    await q.evaluate(() => { window.__MAILS = { 'm-p2': { itemId: 'm-p2', subject: 'Uit overzicht afronden', from: { displayName: 'Jan', emailAddress: 'j@x.nl' }, body: '<p>Logo: <img id="lg" src="cid:image001.png@01DB1234"><img src="https://track.example/p.gif"></p><div style="background:url(https://track.example/bg.png)">x</div><table id="sig" style="background:#ffffff"><tr><td id="sigt" style="color:#000000">Groet</td></tr></table>', attachments: [{ id: 'at1', name: 'image001.png', isInline: true, contentType: 'image/png' }] } }; });
     await q.click('.topnav .tab:has-text("Overzicht")'); await pick(q, 'Filter op map', ''); await q.waitForTimeout(150);
     await q.click('.it:has-text("Uit overzicht afronden")'); await q.waitForTimeout(500);
     check(/^data:image\/png;base64,/.test(await q.locator('iframe.mailframe').evaluate(f => f.contentDocument.getElementById('lg').getAttribute('src'))), 'leesvenster: afbeelding uit de mail zelf (cid) wordt getoond');
     check(pixelHits === 0 && await q.locator('.extbar').count() === 1, 'leesvenster: externe afbeeldingen standaard geblokkeerd, met melding');
+    { const sig = await q.locator('iframe.mailframe').evaluate(f => { const d = f.contentDocument, cs = e => getComputedStyle(d.getElementById(e)); return { th: document.documentElement.dataset.theme, bg: cs('sig').backgroundColor, fg: cs('sigt').color, filt: getComputedStyle(d.documentElement).filter }; });
+      const fgR = parseInt((sig.fg.match(/\d+/) || ['0'])[0], 10);
+      if (sig.th === 'dark') check(sig.bg === 'rgba(0, 0, 0, 0)' && fgR > 180 && sig.filt === 'none', 'leesvenster donker: witte handtekening wordt niet zwart, donkere tekst wordt licht (' + JSON.stringify(sig) + ')');
+      else check(sig.bg === 'rgb(255, 255, 255)' && fgR === 0, 'leesvenster licht: kleuren van de mail blijven ongewijzigd'); }
+    { const prevTheme = await q.evaluate(() => localStorage.getItem('mijnOpvolging.theme'));
+      await q.evaluate(() => { localStorage.setItem('mijnOpvolging.theme', '"dark"'); window.__fire('officeThemeChanged', {}); }); await q.waitForTimeout(500);
+      const sig = await q.locator('iframe.mailframe').evaluate(f => { const d = f.contentDocument, cs = e => getComputedStyle(d.getElementById(e)); return { bg: cs('sig').backgroundColor, fg: cs('sigt').color }; });
+      check(sig.bg === 'rgba(0, 0, 0, 0)' && parseInt(sig.fg.match(/\d+/)[0], 10) > 180, 'leesvenster: na wisselen naar donker thema wordt de mail opnieuw gekleurd, wit vlak wordt niet zwart (' + JSON.stringify(sig) + ')');
+      await q.evaluate(p => { if (p === null) localStorage.removeItem('mijnOpvolging.theme'); else localStorage.setItem('mijnOpvolging.theme', p); window.__fire('officeThemeChanged', {}); }, prevTheme); await q.waitForTimeout(300); }
     await q.click('.extbar button'); await q.waitForTimeout(500);
     check(pixelHits > 0 && await q.locator('.extbar').count() === 0, 'leesvenster: "Toch tonen" laadt externe afbeeldingen');
     await q.click('.back'); await q.waitForTimeout(150);

@@ -15,7 +15,7 @@
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
   const AUTO_DL_KEY = 'mijnOpvolging.autoDeadline';   /* standaard deadline per status (standaard uit) */
-  const VERSION = '1.16.3';
+  const VERSION = '1.16.4';
   const CHUNK = 24000;
   const DATA_VERSION = 2;
   const MAX_AUTO_SNAPS = 7;
@@ -505,7 +505,9 @@
     } catch (e) { /* niet beschikbaar */ }
     if (dark === null && window.matchMedia) dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
     const theme = dark ? 'dark' : 'light';
+    const changed = document.documentElement.dataset.theme && document.documentElement.dataset.theme !== theme;
     document.documentElement.dataset.theme = theme;
+    if (changed) { try { setTimeout(() => render(), 0); } catch (e) { /* nog niet gestart */ } }   // leesvenster opnieuw kleuren
     /* groot venster loopt mee met het thema van Outlook */
     if (OPEN_DLG && OPEN_DLG.messageChild) { try { OPEN_DLG.messageChild(JSON.stringify({ type: 'theme', theme })); } catch (e) { /* venster dicht */ } }
   }
@@ -1168,7 +1170,7 @@
     },
     /* Categorie van de mail halen: de mail heeft dan geen status meer en gaat uit je overzicht. */
     removeCategory(it) {
-      ask(h('div', null, h('p', null, t('De categorie van deze mail verwijderen?')), h('p', { class: 'hint' }, t('De mail gaat uit je overzicht, inclusief opmerking en logboek.'))),
+      ask(h('div', null, h('p', null, t('Weet je het zeker? Deze mail uit je overzicht verwijderen.')), h('p', { class: 'hint' }, t('Opmerking, deadline en logboek gaan weg en de statuscategorie gaat van de mail af. De mail zelf blijft gewoon in Outlook staan.'))),
         { title: t('Categorie verwijderen'), ok: t('Verwijderen'), danger: true }).then(async y => { if (!y) return;
         const cur = isCurrent(it); const curId = cur && state.ctx ? state.ctx.itemId : null;
         const ids = [...new Set([it.mainItemId, ...Object.keys(it.mailCats || {})].filter(id => id && id !== curId))];
@@ -1271,7 +1273,73 @@
     if (MODE === 'dialog') { try { Office.context.ui.messageParent(JSON.stringify({ type: 'body', itemId })); } catch (e) { BODIES[itemId] = { error: String(e) }; } return; }
     loadBody(itemId).then(b => { BODIES[itemId] = b; }, e => { BODIES[itemId] = { error: String((e && e.message) || e) }; }).then(() => render());
   }
-  const EXT_RE = /(?:src|srcset|background|poster)\s*=\s*["']?\s*(?:https?:)?\/\/|url\(\s*["']?\s*(?:https?:)?\/\/|@import/i;
+
+  /* ---------- Mail voorbereiden voor het leesvenster (zonder iets te laden: DOMParser haalt niets op) ---------- */
+  const NAMED = { white: [255, 255, 255], black: [0, 0, 0], whitesmoke: [245, 245, 245], gainsboro: [220, 220, 220], lightgray: [211, 211, 211], lightgrey: [211, 211, 211], silver: [192, 192, 192], gray: [128, 128, 128], grey: [128, 128, 128], darkgray: [169, 169, 169], dimgray: [105, 105, 105], navy: [0, 0, 128], windowtext: [0, 0, 0], window: [255, 255, 255], ivory: [255, 255, 240], snow: [255, 250, 250], beige: [245, 245, 220], linen: [250, 240, 230] };
+  const COLOR_TOKEN = /#[0-9a-f]{3,8}\b|rgba?\([^)]*\)|\b(?:white|black|whitesmoke|gainsboro|lightgr[ae]y|silver|gr[ae]y|darkgray|dimgray|navy|windowtext|window|ivory|snow|beige|linen)\b/gi;
+  function parseColor(c) {
+    c = String(c).trim().toLowerCase();
+    if (NAMED[c]) return NAMED[c].concat(1);
+    let m = c.match(/^#([0-9a-f]{3,8})$/);
+    if (m) { let x = m[1]; if (x.length === 3 || x.length === 4) x = x.split('').map(ch => ch + ch).join(''); if (x.length !== 6 && x.length !== 8) return null;
+      return [parseInt(x.slice(0, 2), 16), parseInt(x.slice(2, 4), 16), parseInt(x.slice(4, 6), 16), x.length === 8 ? parseInt(x.slice(6, 8), 16) / 255 : 1]; }
+    m = c.match(/^rgba?\(([^)]*)\)$/);
+    if (m) { const p = m[1].split(/[\s,\/]+/).filter(Boolean); if (p.length < 3) return null;
+      const v = p.slice(0, 3).map(x => /%$/.test(x) ? parseFloat(x) * 2.55 : parseFloat(x)); if (v.some(isNaN)) return null;
+      return v.concat(p[3] != null ? (/%$/.test(p[3]) ? parseFloat(p[3]) / 100 : parseFloat(p[3])) : 1); }
+    return null;
+  }
+  function toHsl(r, g, b) { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; let h = 0, s = 0;
+    if (mx !== mn) { const d = mx - mn; s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h /= 6; }
+    return [h, s, l]; }
+  function hslCss(h, s, l, a) { return 'hsl(' + Math.round(h * 360) + ' ' + Math.round(s * 100) + '% ' + Math.round(l * 100) + '%' + (a < 1 ? ' / ' + a : '') + ')'; }
+  /* kind 'bg': lichte achtergrond -> donker (bijna wit -> doorzichtig); kind 'fg': donkere tekst -> licht. Al passende kleuren blijven. */
+  function darkColor(tok, kind) {
+    const c = parseColor(tok); if (!c) return tok;
+    const [h, s, l] = toHsl(c[0], c[1], c[2]);
+    if (kind === 'bg') { if (l <= .5) return tok; if (l > .9 && s < .6) return 'transparent'; return hslCss(h, Math.min(s, .55), .1 + (1 - l) * .45, c[3]); }
+    if (l >= .55) return tok;
+    return hslCss(h, Math.min(s, .8), .9 - l * .55, c[3]);
+  }
+  function darkCssText(css) {
+    return String(css).replace(/(^|[;{\s"'])(background-color|background|color|border-color)(\s*:\s*)([^;}{"]+)/gi, (m0, pre, prop, sep, val) => {
+      if (/url\(/i.test(val) && !/color/i.test(prop)) return pre + prop + sep + val.replace(/url\([^)]*\)/gi, u => '\u0000' + encodeURIComponent(u) + '\u0000').replace(COLOR_TOKEN, t2 => darkColor(t2, 'bg')).replace(/\u0000([^\u0000]*)\u0000/g, (x, u) => decodeURIComponent(u));
+      return pre + prop + sep + val.replace(COLOR_TOKEN, t2 => darkColor(t2, /^color$/i.test(prop) ? 'fg' : 'bg'));
+    });
+  }
+  const BLANK_IMG = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+  const EXT_CSS = /url\(\s*["']?\s*(?:https?:)?\/\/|@import/i;
+  function prepMail(html, dark, showExt) {
+    let doc;
+    try { doc = new DOMParser().parseFromString(String(html || ''), 'text/html'); } catch (e) { return { head: '', body: String(html || '').replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]), ext: 0, missing: 0 }; }
+    let ext = 0, missing = 0;
+    doc.querySelectorAll('script,meta,base,link[rel~="prefetch"],link[rel~="preload"],link[rel~="dns-prefetch"],link[rel~="preconnect"]').forEach(n => n.remove());
+    doc.querySelectorAll('img').forEach(img => {
+      const src = (img.getAttribute('src') || '').trim();
+      if (/^(data|blob):/i.test(src)) return;
+      if (/^cid:/i.test(src) || !src) { missing += src ? 1 : 0; if (src) { img.setAttribute('src', BLANK_IMG); img.setAttribute('data-mo-blocked', ''); } return; }
+      ext++;
+      if (!showExt) { img.setAttribute('data-mo-src', src); img.setAttribute('src', BLANK_IMG); img.setAttribute('data-mo-blocked', ''); img.removeAttribute('srcset'); }
+    });
+    doc.querySelectorAll('[background],[style],style,link[rel~="stylesheet"],video[poster]').forEach(n => {
+      if (n.hasAttribute('background') && /^\s*(https?:)?\/\//i.test(n.getAttribute('background'))) ext++;
+      if (n.tagName === 'LINK' || n.tagName === 'VIDEO') ext++;
+      else if (EXT_CSS.test(n.tagName === 'STYLE' ? n.textContent : (n.getAttribute('style') || ''))) ext++;
+    });
+    if (dark) {
+      doc.querySelectorAll('style').forEach(n => { n.textContent = darkCssText(n.textContent); });
+      doc.querySelectorAll('*').forEach(n => {
+        if (n.hasAttribute('style')) n.setAttribute('style', darkCssText(';' + n.getAttribute('style')).replace(/^;/, ''));
+        if (n.hasAttribute('bgcolor')) n.setAttribute('bgcolor', darkColor(n.getAttribute('bgcolor'), 'bg'));
+        if (n.tagName === 'FONT' && n.hasAttribute('color')) n.setAttribute('color', darkColor(n.getAttribute('color'), 'fg'));
+        if (n.tagName === 'BODY') { ['text', 'link', 'vlink', 'alink'].forEach(a => { if (n.hasAttribute(a)) n.setAttribute(a, darkColor(n.getAttribute(a), 'fg')); }); }
+      });
+    }
+    const body = doc.body;
+    const wrapStyle = [body.getAttribute('style') || '', body.getAttribute('bgcolor') ? 'background-color:' + body.getAttribute('bgcolor') : '', body.getAttribute('text') ? 'color:' + body.getAttribute('text') : ''].filter(Boolean).join(';');
+    const head = Array.from(doc.head.querySelectorAll('style')).map(n => n.outerHTML).join('');
+    return { head, body: (wrapStyle ? '<div style="' + wrapStyle.replace(/"/g, '&quot;') + '">' : '<div>') + body.innerHTML + '</div>', ext, missing };
+  }
   function mailReader(it, fill) {
     const ids = [['main', it.mainItemId, it.direction === 'verstuurd' ? t('Jouw mail') : t('Ontvangen mail')], ['reply', it.replyItemId, t('Antwoord')]].filter(x => x[1]);
     if (!ids.length) return h('div', { class: 'reader' + (fill ? ' fill' : '') }, h('div', { class: 'hint' }, t('Deze mail is nog niet gekoppeld. Open hem één keer vanuit Outlook met het paneel, dan kun je hem hier lezen.')));
@@ -1285,16 +1353,20 @@
     else if (b.error) body = h('div', { class: 'hint readerr' }, t('Deze mail kan hier niet getoond worden (je Outlook-versie staat het niet toe, of de mail is verplaatst).'));
     else {
       const frame = h('iframe', { class: 'mailframe', title: t('E-mail'), sandbox: 'allow-same-origin allow-popups allow-popups-to-escape-sandbox', referrerpolicy: 'no-referrer' });
+      /* Privacy: externe afbeeldingen (trackingpixels) en andere externe inhoud standaard blokkeren; alleen wat in de mail zelf zit (data:) mag.
+         Donker thema: kleuren aanpassen zoals Outlook dat doet (lichte achtergronden donker, donkere tekst licht); afbeeldingen blijven zoals ze zijn. */
       const dark = document.documentElement.dataset.theme === 'dark';
-      /* donker thema: kleuren omkeren zoals Outlook dat doet, foto's en logo's blijven zoals ze zijn */
-      const darkCss = dark ? 'html{filter:invert(1) hue-rotate(180deg);background:#d6d6d6}img,picture,video,svg,[style*="background-image"]{filter:invert(1) hue-rotate(180deg)}' : '';
-      /* Privacy: externe afbeeldingen (trackingpixels) en andere externe inhoud standaard blokkeren; alleen wat in de mail zelf zit (data:) mag */
-      const showExt = !!state.extImgs[id], hasExt = EXT_RE.test(b.html || '');
+      const showExt = !!state.extImgs[id];
+      const pm = prepMail(b.html || '', dark, showExt);
       const csp = showExt ? "default-src 'none'; img-src * data: blob:; style-src 'unsafe-inline' *; font-src * data:; media-src *"
         : "default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:";
-      if (hasExt && !showExt) extBar = h('div', { class: 'extbar' }, icon('eyeoff', 'sm'), h('span', null, t('Externe afbeeldingen zijn geblokkeerd voor je privacy.')),
+      if (pm.ext && !showExt) extBar = h('div', { class: 'extbar' }, icon('eyeoff', 'sm'),
+        h('span', null, t('{n} externe afbeelding(en) geblokkeerd voor je privacy.', { n: pm.ext })),
         h('button', { class: 'b sub sm', type: 'button', onclick: () => { state.extImgs[id] = true; render(); } }, t('Toch tonen')));
-      frame.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + csp + '"><base target="_blank"><style>html{background:#fff}body{margin:0;padding:18px 22px;font:14px/1.55 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:#242424;background:transparent;word-wrap:break-word}img{max-width:100%;height:auto}' + darkCss + '</style></head><body>' + (b.html || '') + '</body></html>';
+      else if (pm.missing) extBar = h('div', { class: 'extbar' }, icon('eyeoff', 'sm'), h('span', null, t('{n} afbeelding(en) uit de mail konden hier niet geladen worden. Open de mail in Outlook om ze te zien.', { n: pm.missing })));
+      const pageBg = dark ? (getComputedStyle(document.documentElement).getPropertyValue('--card').trim() || '#252525') : '#ffffff';
+      const baseCss = 'html{background:' + pageBg + '}body{margin:0;padding:18px 22px;font:14px/1.55 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:' + (dark ? '#e6e6e6' : '#242424') + ';background:transparent;word-wrap:break-word}img{max-width:100%;height:auto}img[data-mo-blocked]{background:rgba(128,128,128,.14);outline:1px dashed rgba(128,128,128,.45);outline-offset:-1px}' + (dark ? 'a{color:#60a9e8}' : '');
+      frame.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + csp + '"><base target="_blank"><style>' + baseCss + '</style>' + pm.head + '</head><body>' + pm.body + '</body></html>';
       if (!fill) frame.addEventListener('load', () => { try { frame.style.height = Math.min(4000, frame.contentDocument.documentElement.scrollHeight + 4) + 'px'; } catch (e) { /* */ } });
       body = h('div', { class: 'mailbox' }, frame);
     }
@@ -1448,8 +1520,8 @@
       h('div', { class: 'btns' },
         done ? h('button', { class: 'b', type: 'button', onclick: () => Act.reopen(it) }, icon('undo'), t('Heropenen'))
              : h('button', { class: 'b done pri', type: 'button', onclick: () => Act.done(it) }, icon('check'), t('Afgerond')),
-        mailId ? h('button', { class: 'b', type: 'button', onclick: () => openMail(mailId) }, icon('open'), t('Open mail')) : null,
-        menuButton([['trash', t('Verwijderen uit overzicht'), () => Act.removeItem(it), true]])),
+        mailId ? h('button', { class: 'b', type: 'button', onclick: () => openMail(mailId) }, icon('open'), t('Open mail')) : null),
+      h('button', { class: 'b del', type: 'button', 'data-act': 'del', onclick: () => Act.removeCategory(it) }, icon('trash'), t('Verwijderen')),
       noteBox(it, false),
       logBox(it, false),
       opts.showOpen ? mailReader(it) : null);
@@ -1695,6 +1767,16 @@
         h('span', { class: 'ms' }, x.subject || t('(geen onderwerp)')), known[i] ? h('small', null, itemLabel(known[i])) : null)),
         list.length > 12 ? h('div', { class: 'meta' }, t('+ {n} meer', { n: list.length - 12 })) : null)));
   }
+  /* Losse mail die (nog) niet in je overzicht staat: alleen de statuscategorie van de mail halen */
+  async function removeCtxCat() {
+    const has = (state.ctxCats || []).some(n => OUR_CATS().includes(n));
+    if (!has) { toast(t('Deze mail heeft geen statuscategorie en staat niet in je overzicht; er is niets te verwijderen.')); return; }
+    const ok = await ask(h('div', null, h('p', null, t('Weet je het zeker? De statuscategorie van deze mail verwijderen.')), h('p', { class: 'hint' }, t('De mail zelf blijft gewoon in Outlook staan.'))),
+      { title: t('Verwijderen'), ok: t('Verwijderen'), danger: true });
+    if (!ok) return;
+    const done = await syncCategory(null); render();
+    toast(done ? t('Categorie verwijderd') : t('De categorie kon niet verwijderd worden; haal hem in Outlook weg.'), !done);
+  }
   function mailView() {
     if (state.multi && state.multi.length > 1) return multiView();
     const ctx = state.ctx;
@@ -1731,7 +1813,8 @@
       h('div', { class: 'qsgrid' }, [...sorted.map(st => h('button', { class: 'qs' + (st.key === fromCat ? ' on' : ''), type: 'button', 'data-status': st.key, onclick: () => mark(st.key) },
         h('span', { class: 'qt' }, swatch(statusHex(st.key)), h('span', { class: 'ql' }, st.label)), (autoDeadline() ? h('small', null, st.days ? tn(st.days, '{n} werkdag', '{n} werkdagen') : t('geen deadline')) : null))),
         h('button', { class: 'qs done' + (fc === 'done' ? ' on' : ''), type: 'button', 'data-status': 'done', onclick: () => mark('done') },
-          icon('check'), h('span', { class: 'ql' }, DONE.label))]),
+          icon('check'), h('span', { class: 'ql' }, DONE.label)),
+        h('button', { class: 'qs del', type: 'button', 'data-status': 'del', onclick: () => removeCtxCat() }, icon('trash'), h('span', { class: 'ql' }, t('Verwijderen')))]),
       h('div', { class: 'hint sm' }, t('Deadline, opmerking en "aan wie" vul je daarna in.'))));
   }
 

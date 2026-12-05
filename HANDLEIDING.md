@@ -217,3 +217,8 @@ Open het overzicht en klik op het **schild-icoon** 🛡.
 
 ## Nieuw in v1.16.3
 - **Vernieuwde vormgeving (Fluent 2):** iets rondere knoppen en velden, een duidelijkere focusrand bij bediening met het toetsenbord, een rustiger donker thema, en een indeling die meeschaalt: compacter in een smal paneel, twee kolommen bediening in een breder gesleept paneel, en in het grote overzicht een flexibele lijstkolom. Alleen de vormgeving is veranderd; alles werkt hetzelfde.
+
+## Nieuw in v1.16.4
+- **Donker thema in het leesvenster:** de mail wordt niet meer omgekeerd (daardoor werd een witte handtekening een zwart vlak). Lichte achtergronden worden nu donker en donkere tekst wordt licht, zoals Outlook zelf doet. Afbeeldingen blijven zoals ze zijn. Wissel je van thema, dan wordt de mail meteen opnieuw gekleurd.
+- **Geblokkeerde afbeeldingen** zie je als een rustig grijs vlak in plaats van een kapot plaatje. De grijze balk zegt hoeveel er geblokkeerd zijn; met **Toch tonen** laad je ze alleen voor deze keer (er wordt niets opgeslagen).
+- **Rode knop Verwijderen ook bij één mail**, onder Afgerond, net als bij meerdere mails. Met "Weet je het zeker?". De mail gaat uit je overzicht en de statuscategorie gaat eraf; de mail zelf blijft in Outlook staan.
