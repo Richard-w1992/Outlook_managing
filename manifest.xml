@@ -5,8 +5,8 @@
            xmlns:mailappor="http://schemas.microsoft.com/office/mailappversionoverrides/1.0"
            xsi:type="MailApp">
   <Id>c4b11192-3c13-4486-840d-0e3fa06fc288</Id>
-  <Version>1.13.0.0</Version>
-  <ProviderName>Test Gebruiker</ProviderName>
+  <Version>1.14.0.0</Version>
+  <ProviderName>Mijn opvolging</ProviderName>
   <DefaultLocale>nl-NL</DefaultLocale>
   <DisplayName DefaultValue="Mijn opvolging"/>
   <Description DefaultValue="Opmerkingen, deadlines en 'antwoord verwacht' bij je mails, met één overzicht. Je gegevens blijven op je eigen pc."/>

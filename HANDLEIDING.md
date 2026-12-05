@@ -234,3 +234,6 @@ Open het overzicht en klik op het **schild-icoon** 🛡.
 - **Slot op de add-in:** de add-in mag technisch alleen nog met zijn eigen website en met Microsoft (Office.js) praten. Ook als er ooit per ongeluk iets in de code zou komen, kan die geen gegevens naar een andere server sturen.
 - **Externe afbeeldingen worden nooit geladen** in het leesvenster (de knop "Toch tonen" is weg). Wil je ze zien, klik dan op **Openen in Outlook**. Afbeeldingen die in de mail zelf zitten, blijven gewoon zichtbaar.
 - **Waarschuwing bij back-up, kopiëren en Excel-export:** je krijgt eerst de melding dat het bestand bedrijfsgegevens bevat en alleen op je werk-OneDrive of werk-pc hoort.
+
+## Nieuw in manifest 1.14
+- Als maker van de add-in staat nu "Mijn opvolging" in plaats van een persoonsnaam. Werkt alles al, dan hoef je niet opnieuw te installeren; doe je het toch, dan zie je de nieuwe naam bij de installatie.
