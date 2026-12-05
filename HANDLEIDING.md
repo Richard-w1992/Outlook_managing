@@ -199,3 +199,8 @@ Open het overzicht en klik op het **schild-icoon** 🛡.
 - Nieuwe mail: vier statustegels (Antwoord verwacht eerst) en een brede knop Afgerond.
 - Overzicht: tellers, zoeken, mappen als tabbladen, statuschips en dezelfde rijen als in het grote venster. Onderaan de back-up.
 - Mail schrijven: status als knoppen, deadline met weeknummer, en onderaan een groene balk **"Opgeslagen — je kunt verzenden"**.
+
+## v1.15.1
+- Passen de statuschips niet naast elkaar, dan verschijnt er een horizontale scrollbalk.
+- Bij verzonden mail staat de naam van de ontvanger (zonder bedrijfsnaam). Mails die zonder onderwerp of ontvanger waren opgeslagen, worden vanzelf aangevuld vanuit de verzonden mail.
+- Chip **Met opmerking**: toont alle mails met een opmerking (huidige of eerdere), los van de status. Je kunt hem combineren met een statuschip.

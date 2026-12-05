@@ -407,7 +407,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await pick(p, 'Thema', 'dark');
   check(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'thema handmatig op donker');
   await pick(p, 'Thema', 'auto');
-  check(await p.locator('text=Versie 1.15.0').count() === 1, 'versienummer zichtbaar in Instellingen');
+  check(await p.locator('text=Versie 1.15.1').count() === 1, 'versienummer zichtbaar in Instellingen');
   /* taal */
   await pick(p, 'Taal', 'en');
   check(await p.locator('h3', { hasText: 'Settings' }).count() === 1 && await p.locator('button.dd[aria-label="Language"]').count() === 1, 'taal Engels: instellingen in het Engels');
@@ -713,6 +713,46 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
     await q.evaluate(d => window.__selectItem(d), { itemId: 'm-p3', conversationId: 'cp3', subject: 'Laden mislukt', from: JAN, to: [ME], date: iso(-5), categories: ['Actie'] });
     await q.waitForTimeout(7800);
     check(!(await items(q)).some(i => i.id === 'p3'), 'mail geopend: categorie Afgerond gezet en uit de add-in');
+    await c.close();
+  }
+
+  /* 19. Lege namen herstellen + filter op opmerking ----------------- */
+  console.log('19. Ontvangers herstellen en filter Met opmerking');
+  {
+    const c = await browser.newContext({ locale: 'nl-NL', reducedMotion: 'reduce' });
+    await c.route('**/office.js', r => r.fulfill({ contentType: 'application/javascript', body: MOCK }));
+    const q = await c.newPage(); q.on('pageerror', e => errors.push(e.message));
+    const now = new Date().toISOString();
+    const base = (id, extra) => Object.assign({ id, type: 'antwoord', status: 'open', subject: '(geen onderwerp)', direction: 'verstuurd', role: 'sent', contacts: [], mailDate: now, deadline: null, itemIds: ['m-' + id], mainItemId: 'm-' + id, note: null, delegatedTo: '', log: [], created: now, updated: now }, extra || {});
+    const store = { version: 2, items: { r1: base('r1'), r2: base('r2', { subject: 'Met notitie', contacts: [{ name: 'Kees | Bedrijf B.V.', email: 'k@b.nl' }], type: 'actie', note: { id: 'n', ts: now, text: 'bellen' } }), r3: base('r3', { subject: 'Oud notitie', contacts: [{ name: 'Piet', email: 'p@b.nl' }], type: 'actie', log: [{ id: 'l', ts: now, kind: 'note', text: 'eerder' }] }) } };
+    await q.addInitScript(([cfg, st]) => { window.__MOCK = cfg; localStorage.setItem('mijnOpvolging.v1', st); localStorage.setItem('mijnOpvolging.tab', 'overzicht');
+      window.__MAILS = { 'm-r1': { itemId: 'm-r1', subject: 'Offerte deuren', from: { displayName: 'Test Gebruiker', emailAddress: 'test.gebruiker@voorbeeld.nl' }, to: [{ displayName: 'Ilse Voorbeeld | Voorbeeld B.V.', emailAddress: 'j@k.nl' }] } }; },
+      [{ me: ME.emailAddress, item: { itemId: 'x-0', subject: 'Iets', from: JAN, to: [ME], date: iso(-1) }, master: MASTER }, JSON.stringify(store)]);
+    await q.goto(`${BASE}app.html?mode=read`); await q.waitForTimeout(3500);
+    const r1 = (await items(q)).find(i => i.id === 'r1');
+    check(r1.subject === 'Offerte deuren' && r1.contacts[0].name.startsWith('Jelle'), 'leeg onderwerp en ontvanger worden aangevuld vanuit de verzonden mail');
+    await pick(q, 'Filter op map', '');
+    check(await q.locator('.it:has-text("Offerte deuren") .c').innerText() === 'Ilse Voorbeeld', 'verzonden mail: naam van de ontvanger, zonder bedrijf');
+    check(await q.locator('.it:has-text("Met notitie") .c').innerText() === 'Kees', 'bedrijfsnaam weg (Kees | Bedrijf B.V. → Kees)');
+    await q.click('.chf.note'); await q.waitForTimeout(150);
+    check(await q.locator('.it').count() === 2 && await q.locator('.chf.note em').innerText() === '2', 'filter Met opmerking: 2 mails (huidige of eerdere opmerking), los van de status');
+    await q.click('.chf.note'); await q.waitForTimeout(150);
+    check(await q.locator('.it').count() === 3, 'filter weer uit: alle mails');
+    check(await q.locator('.ovtools .chips').evaluate(e => getComputedStyle(e).overflowX) === 'auto', 'chips schuiven horizontaal (scrollbalk) als ze niet passen');
+    await c.close();
+  }
+  /* compose: onderwerp/ontvanger later ingevuld */
+  {
+    const c = await browser.newContext({ locale: 'nl-NL' });
+    await c.route('**/office.js', r => r.fulfill({ contentType: 'application/javascript', body: MOCK }));
+    const q = await c.newPage(); q.on('pageerror', e => errors.push(e.message));
+    await q.addInitScript(cfg => { window.__MOCK = cfg; }, { me: ME.emailAddress, item: { compose: true, subject: '', to: [] }, master: MASTER });
+    await q.goto(`${BASE}app.html?mode=compose`); await q.waitForTimeout(900);
+    check((await items(q)).some(i => i.subject === '(geen onderwerp)'), 'leeg concept wordt meteen opgeslagen');
+    await q.evaluate(() => { const it = Office.context.mailbox.item; it.subject = { getAsync: cb => setTimeout(() => cb({ status: 'succeeded', value: 'Later getypt onderwerp' }), 0) }; it.to = { getAsync: cb => setTimeout(() => cb({ status: 'succeeded', value: [{ displayName: 'Jan de Vries | Leverancier', emailAddress: 'j@l.nl' }] }), 0) }; });
+    await q.waitForTimeout(2600);
+    const ci = (await items(q))[0];
+    check(ci.subject === 'Later getypt onderwerp' && ci.contacts.length === 1, 'onderwerp en ontvanger later ingevuld: automatisch bijgewerkt');
     await c.close();
   }
 

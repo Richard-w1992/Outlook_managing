@@ -15,7 +15,7 @@
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
   const AUTO_DL_KEY = 'mijnOpvolging.autoDeadline';   /* standaard deadline per status (standaard uit) */
-  const VERSION = '1.15.0';
+  const VERSION = '1.15.1';
   const CHUNK = 24000;
   const DATA_VERSION = 2;
   const MAX_AUTO_SNAPS = 7;
@@ -63,7 +63,7 @@
   /* Engelse vertalingen; sleutel = Nederlandse tekst, {x} = invulwaarde */
   const EN = {
     'Deze mail': 'This email', 'Overzicht': 'Overview', 'Opvolgen': 'Follow up', 'Mijn opvolging — overzicht': 'My follow-up — overview',
-    'open': 'open', 'te laat': 'overdue', 'wacht op antwoord': 'awaiting reply', 'Verzonden': 'Sent', 'Alles': 'All', 'Alle': 'All', 'Geen': 'None', '3 werkdg': '3 workdays', 'over {n} dg': 'in {n} d', '{n} dg te laat': '{n} d overdue', '{n} dg': '{n} d', 'over {n} dag': 'in {n} day', 'over {n} dagen': 'in {n} days', '{n} dag te laat': '{n} day overdue', '{n} dagen te laat': '{n} days overdue', 'afgerond': 'done', 'Logboek': 'Log', 'Alles tonen': 'Show all', 'Inklappen': 'Collapse', '{n} opmerking': '{n} note', '{n} opmerkingen': '{n} notes', 'Opgeslagen': 'Saved', 'wordt automatisch bewaard': 'saved automatically', 'Opmerking toevoegen…': 'Add a note…', 'klik om uit te klappen': 'click to expand', 'Open in Outlook': 'Open in Outlook', '+1 dag': '+1 day', '+1 week': '+1 week', 'Laatste back-up: nooit': 'Last backup: never', 'Back-up maken': 'Make backup', 'Zoeken…': 'Search…', 'Zoeken in onderwerp, afzender…': 'Search subject, sender…', 'Geef een status — de mail komt direct in je overzicht.': 'Pick a status — the email goes straight into your overview.', 'Deadline, opmerking en "aan wie" vul je daarna in.': 'Deadline, note and "to whom" can be filled in afterwards.', 'Opgeslagen — je kunt verzenden': 'Saved — you can send', 'alleen voor jou': 'only for you', 'Opgeslagen — vorige opmerking staat in het logboek': 'Saved — previous note is in the log', 'Van': 'From', 'Aan': 'To', 'verstuurd': 'sent', 'ontvangen': 'received', 'Verzonden items': 'Sent Items',
+    'Met opmerking': 'With note', 'Alleen mails met een opmerking': 'Only emails with a note', 'open': 'open', 'te laat': 'overdue', 'wacht op antwoord': 'awaiting reply', 'Verzonden': 'Sent', 'Alles': 'All', 'Alle': 'All', 'Geen': 'None', '3 werkdg': '3 workdays', 'over {n} dg': 'in {n} d', '{n} dg te laat': '{n} d overdue', '{n} dg': '{n} d', 'over {n} dag': 'in {n} day', 'over {n} dagen': 'in {n} days', '{n} dag te laat': '{n} day overdue', '{n} dagen te laat': '{n} days overdue', 'afgerond': 'done', 'Logboek': 'Log', 'Alles tonen': 'Show all', 'Inklappen': 'Collapse', '{n} opmerking': '{n} note', '{n} opmerkingen': '{n} notes', 'Opgeslagen': 'Saved', 'wordt automatisch bewaard': 'saved automatically', 'Opmerking toevoegen…': 'Add a note…', 'klik om uit te klappen': 'click to expand', 'Open in Outlook': 'Open in Outlook', '+1 dag': '+1 day', '+1 week': '+1 week', 'Laatste back-up: nooit': 'Last backup: never', 'Back-up maken': 'Make backup', 'Zoeken…': 'Search…', 'Zoeken in onderwerp, afzender…': 'Search subject, sender…', 'Geef een status — de mail komt direct in je overzicht.': 'Pick a status — the email goes straight into your overview.', 'Deadline, opmerking en "aan wie" vul je daarna in.': 'Deadline, note and "to whom" can be filled in afterwards.', 'Opgeslagen — je kunt verzenden': 'Saved — you can send', 'alleen voor jou': 'only for you', 'Opgeslagen — vorige opmerking staat in het logboek': 'Saved — previous note is in the log', 'Van': 'From', 'Aan': 'To', 'verstuurd': 'sent', 'ontvangen': 'received', 'Verzonden items': 'Sent Items',
     'Open': 'Open', 'Te laat': 'Overdue', 'Afgerond': 'Done', 'Vandaag': 'Today', 'Komende 7 dagen': 'Next 7 days', 'Later': 'Later', 'Zonder deadline': 'No deadline',
     'Morgen': 'Tomorrow', '3 werkdagen': '3 working days', '1 week': '1 week', '2 weken': '2 weeks', 'Geen': 'None',
     'Status': 'Status', 'Deadline': 'Deadline', 'Opmerking': 'Note', 'Opslaan': 'Save', 'Bijwerken': 'Update', 'Annuleren': 'Cancel', 'OK': 'OK', 'Bevestigen': 'Confirm',
@@ -954,6 +954,34 @@
     return null;
   }
 
+  /* Onderwerp of ontvangers ontbreken (bijv. opgeslagen voordat ze ingevuld waren)? Vul ze aan vanuit de mail. */
+  const NO_SUBJ = s => !s || s === '(geen onderwerp)';
+  function contactsOf(list) { return (list || []).filter(c => c && (c.emailAddress || c.displayName)).map(c => ({ name: c.displayName || c.emailAddress, email: (c.emailAddress || '').toLowerCase() })); }
+  function repairFromMail(it, m) {
+    let ch = false;
+    if (NO_SUBJ(it.subject) && m.subject) { it.subject = m.subject; ch = true; }
+    if (!(it.contacts || []).length) {
+      const c = contactsOf(it.direction === 'verstuurd' ? m.to : [m.from]);
+      if (c.length) { it.contacts = c; ch = true; }
+    }
+    return ch;
+  }
+  /* Op de achtergrond: lege onderwerpen/namen aanvullen door de mail zelf even te laden */
+  async function repairItems() {
+    const m = mb(); if (!m || typeof m.loadItemByIdAsync !== 'function' || !hasSet('1.15')) return;
+    const todo = Store.items().filter(i => i.mainItemId && (NO_SUBJ(i.subject) || !(i.contacts || []).length)).slice(0, 20);
+    let n = 0;
+    for (const it of todo) {
+      const run = async () => {
+        const mi = await pa(cb => m.loadItemByIdAsync(it.mainItemId, cb));
+        try { return { subject: mi.subject || '', to: mi.to || [], from: mi.from || mi.sender || null }; }
+        finally { if (mi.unloadAsync) { try { await pa(cb => mi.unloadAsync(cb)); } catch (e) { /* */ } } }
+      };
+      const p = loadChain.then(run, run); loadChain = p.catch(() => {});
+      try { const info = await p; const cur = Store.get(it.id); if (cur && repairFromMail(cur, info)) { Store.put(cur); n++; } } catch (e) { /* mail niet (meer) te laden */ }
+    }
+    if (n) render();
+  }
   /* Werk een gevonden item bij met wat we nu over de mail weten. */
   async function processMail() {
     const ctx = state.ctx; if (!ctx || ctx.compose) { state.ctxCats = ctx && ctx.compose ? await currentCats() : []; return null; }
@@ -970,7 +998,7 @@
       if (!state.ctxCats.includes(S(cs).cat)) await applyCat(it);   /* oude categorie (bv. "Wacht op info") → huidige */
       return it;
     }
-    let changed = false;
+    let changed = repairFromMail(it, ctx);
     if (!ctx.isSent && it.direction === 'ontvangen' && (!it.role || ctx.itemId === it.mainItemId)) { const r = roleOf(ctx); if (it.role !== r) { it.role = r; changed = true; } }
     if (ctx.conversationId && !it.conversationId) { it.conversationId = ctx.conversationId; changed = true; }
     if (ctx.itemId && !(it.itemIds || []).includes(ctx.itemId)) { it.itemIds = [...(it.itemIds || []), ctx.itemId]; changed = true; }
@@ -1494,6 +1522,7 @@
     if (isNew) { it = newItem(ctx, c.type); addLog(it, 'sent', `Gemarkeerd bij schrijven: ${S(c.type).label}`); c.createdId = it.id; }
     else {
       it.subject = ctx.subject || it.subject;
+      if (state.compose) state.compose.sig = (ctx.subject || '') + '|' + (ctx.to || []).map(c => c.emailAddress || c.displayName).join(',');
       if (ctx.to && ctx.to.length) it.contacts = newItem(ctx, c.type).contacts;
       if (it.status === 'afgerond') { it.status = 'open'; it.doneAt = null; addLog(it, 'reopen', 'Heropend bij nieuwe mail'); }
       if (it.type !== c.type) { addLog(it, 'type', `Status gewijzigd: ${S(it.type).label} → ${S(c.type).label}`); it.type = c.type; }
@@ -1711,14 +1740,17 @@
     return h('div', { class: 'segs', role: 'tablist', 'aria-label': t('Filter op map'), 'data-value': cur }, seg('in', 'Postvak IN'), seg('sent', 'Verzonden'), seg('', 'Alles'), seg('done', 'Afgerond'));
   }
   /* Statusfilter als chips met aantallen */
+  const hasNote = it => !!noteText(it) || (it.log || []).some(e => e.kind === 'note');
   function statusBar(base) {
     const cur = state.statusFilter || '';
+    const nf = h('button', { class: 'chf note' + (state.noteFilter ? ' on' : ''), type: 'button', 'data-value': 'note', title: t('Alleen mails met een opmerking'),
+      onclick: () => { state.noteFilter = !state.noteFilter; render(); } }, icon('pen', 'sm'), t('Met opmerking'), ' ', h('em', null, String(base.filter(hasNote).length)));
     const list = Object.values(STATUS).filter(st => !st.hidden || base.some(i => i.type === st.key)).sort(byOrder);
     const lbl = st => { if (state.wide) return st.label; const w = st.label.split(' ')[0]; return w.length > 9 ? w.slice(0, 5) + '.' : w; };
     const chip = (v, label, n, hex, full) => h('button', { class: 'chf' + (cur === v ? ' on' : ''), type: 'button', 'data-value': v, title: full || label,
       onclick: () => { state.statusFilter = cur === v ? '' : v; render(); } }, hex ? h('i', { style: `background:${hex}` }) : null, label, ' ', h('em', null, String(n)));
     return h('div', { class: 'chips', role: 'group', 'aria-label': t('Filter op status'), 'data-value': cur },
-      chip('', t('Alle'), base.length), list.map(st => chip(st.key, lbl(st), base.filter(i => i.type === st.key).length, statusHex(st.key), st.label)));
+      chip('', t('Alle'), base.length), nf, h('span', { class: 'chsep' }), list.map(st => chip(st.key, lbl(st), base.filter(i => i.type === st.key).length, statusHex(st.key), st.label)));
   }
   function overviewList() {
     const all = Store.items();
@@ -1726,7 +1758,7 @@
     const doneHint = state.filter === 'afgerond' && !lsGet(KEEP_DONE_KEY, false) ? h('div', { class: 'hint', style: 'padding:10px 14px 0' },
       t('Afgeronde mails gaan uit de add-in zodra de categorie Afgerond op de mail staat; in Outlook blijven ze die categorie houden. Staat hier nog een mail, open hem dan één keer met het paneel.')) : null;
     const base = all.filter(i => matchFilter(i, state.filter, true) && matchSearch(i, state.search));
-    const shown = sortItems(base.filter(i => !state.statusFilter || i.type === state.statusFilter));
+    const shown = sortItems(base.filter(i => (!state.statusFilter || i.type === state.statusFilter) && (!state.noteFilter || hasNote(i))));
     const groups = BUCKETS.map(([k, label]) => [k, label, shown.filter(i => bucket(i) === k)]).filter(g => g[2].length);
     return h('div', { class: 'ovl', style: 'display:flex;flex-direction:column;min-height:0;flex:1' },
       h('div', { class: 'ovtools' + (wide ? ' wide' : '') },
@@ -2003,7 +2035,7 @@
   /* ------------------------------------------------------------------ */
   /* Wisselen van scherm: oude inhoud fade uit, nieuwe fade in (View Transitions, anders CSS) */
   let lastKey = null;
-  const screenKey = () => [LANG, state.tab, state.view, state.selectedId, state.filter, state.statusFilter, state.folder, state.editStatus, state.ctx && state.ctx.itemId, !!state.restore, state.onlyNotes, document.documentElement.dataset.theme].join('|');
+  const screenKey = () => [LANG, state.tab, state.view, state.selectedId, state.filter, state.statusFilter, state.noteFilter, state.folder, state.editStatus, state.ctx && state.ctx.itemId, !!state.restore, state.onlyNotes, document.documentElement.dataset.theme].join('|');
   function transition(fn) {
     if (reducedMotion() || !document.startViewTransition || document.hidden) { fn(); return; }
     try { document.startViewTransition(fn); } catch (e) { fn(); }
@@ -2104,6 +2136,18 @@
         try { await processMail(); } catch (e) { console.warn(e); } render();
       }, 3000);
       if (MODE === 'read') schedulePurge(5000);
+      if (MODE === 'read') setTimeout(() => repairItems().catch(e => console.warn('herstel', e)), 2500);
+      if (MODE === 'compose') {
+        /* onderwerp/ontvangers kunnen na het eerste opslaan nog ingevuld worden: dan opnieuw opslaan */
+        const sig = x => x ? (x.subject || '') + '|' + (x.to || []).map(c => c.emailAddress || c.displayName).join(',') : '';
+        setInterval(async () => {
+          const c = state.compose; if (!c || !c.savedAt || document.hidden) return;
+          let x; try { x = await readContext(); } catch (e) { return; }
+          if (c.sig == null) c.sig = sig(state.ctx);
+          if (sig(x) !== c.sig) { c.sig = sig(x); scheduleCompose(0); }
+        }, 2000);
+        try { if (m.item && Office.EventType.RecipientsChanged) m.item.addHandlerAsync(Office.EventType.RecipientsChanged, () => { if (state.compose && state.compose.savedAt) scheduleCompose(300); }); } catch (e) { /* niet ondersteund */ }
+      }
       refreshContext().then(() => {
         if (state.tab === 'overzicht') { state.folder = folderOfCtx(state.ctx); render(); }
         if (MODE === 'read' && params.get('open') === 'dialog') setTimeout(() => { try { openDialog(); } catch (e) { console.warn(e); } }, 200);

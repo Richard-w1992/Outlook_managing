@@ -436,9 +436,9 @@ input[type=checkbox]:checked:after{content:"";width:8px;height:4px;border:2px so
 .segs .sg{flex:1;border:0;background:none;text-align:center;padding:5px 0;border-radius:5px;color:var(--t3);font-weight:500;font-size:13px;cursor:pointer;white-space:nowrap}
 .segs .sg:hover{color:var(--t1)}
 .segs .sg.on{background:var(--segon);color:var(--t1);box-shadow:0 1px 2px rgba(0,0,0,.12)}
-.ovtools .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:0 14px}
-.ovtools.wide .chips{flex-wrap:wrap;overflow:visible}
-.ovtools .chips::-webkit-scrollbar{display:none}
+.ovtools .chips{flex-wrap:nowrap;overflow-x:auto;margin:0 -14px;padding:0 14px 6px;scrollbar-width:thin;scrollbar-color:var(--st2) transparent}
+.ovtools.wide .chips{flex-wrap:nowrap}
+.ovtools .chips::-webkit-scrollbar{height:6px}.ovtools .chips::-webkit-scrollbar-thumb{background:var(--st2);border-radius:3px}.ovtools .chips::-webkit-scrollbar-track{background:transparent}
 .chf{flex:none;display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border:1px solid var(--st2);border-radius:14px;background:none;color:var(--t2);font-size:12.5px;cursor:pointer;white-space:nowrap}
 .chf i{width:8px;height:8px;border-radius:2px;display:inline-block}
 .chf em{font-style:normal;color:var(--t4)}
@@ -581,3 +581,7 @@ input[type=checkbox]:checked:after{content:"";width:8px;height:4px;border:2px so
 .ddo.danger,.ddo.danger svg{color:var(--red)}
 .setopts{display:flex;flex-direction:column;gap:8px}
 .setopts .lbl{margin-bottom:0}
+
+.chf.note svg{color:var(--t3)}
+.chf.note.on svg{color:var(--t1)}
+.chsep{flex:none;width:1px;align-self:stretch;background:var(--st2);margin:3px 2px}
