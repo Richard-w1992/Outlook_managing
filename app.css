@@ -766,3 +766,8 @@ button:disabled{cursor:not-allowed}
 .b.del{width:100%;justify-content:center;height:34px;border-radius:8px;background:#a4262c;border-color:#c4314b;color:#fff}
 .b.del svg{color:#fff}
 .b.del:hover{filter:brightness(1.1);background:#a4262c}
+/* v1.16.6: Afgerond en Verwijderen in de tegels compact, even hoog als de gewone knoppen (34px), over de hele breedte */
+.qsgrid .qs.done,.qsgrid .qs.del{grid-column:1/-1;min-height:34px;height:34px;padding:0 12px;border-radius:8px;gap:8px}
+.qsgrid .qs.done .ql,.qsgrid .qs.del .ql{line-height:1;font-weight:600}
+.qsgrid .qs.done small,.qsgrid .qs.del small{display:none}
+.b.del{height:34px;min-height:34px;border-radius:8px}

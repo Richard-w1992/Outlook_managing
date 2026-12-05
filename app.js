@@ -15,7 +15,7 @@
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
   const AUTO_DL_KEY = 'mijnOpvolging.autoDeadline';   /* standaard deadline per status (standaard uit) */
-  const VERSION = '1.16.5';
+  const VERSION = '1.16.6';
   const CHUNK = 24000;
   const DATA_VERSION = 2;
   const MAX_AUTO_SNAPS = 7;
@@ -1774,7 +1774,7 @@
         swatch(statusHex(st.key)), h('span', { class: 'ql' }, st.label), (autoDeadline() ? h('small', null, st.days ? tn(st.days, '{n} werkdag', '{n} werkdagen') : t('geen deadline')) : null))),
         h('button', { class: 'qs del', type: 'button', 'data-status': 'del', onclick: () => bulkRemove() }, icon('trash'), h('span', { class: 'ql' }, t('Verwijderen'))),
         h('button', { class: 'qs done', type: 'button', 'data-status': 'done', onclick: () => bulkMark('done') },
-          swatch(statusHex('done')), h('span', { class: 'ql' }, DONE.label), h('small', null, t('meteen afgerond')))]),
+          icon('check'), h('span', { class: 'ql' }, DONE.label))]),
       h('div', { class: 'mlist' }, list.slice(0, 12).map((x, i) => h('div', { class: 'mrow' }, known[i] ? swatch(statusHex(itemKey(known[i]))) : h('span', { class: 'nodot' }),
         h('span', { class: 'ms' }, x.subject || t('(geen onderwerp)')), known[i] ? h('small', null, itemLabel(known[i])) : null)),
         list.length > 12 ? h('div', { class: 'meta' }, t('+ {n} meer', { n: list.length - 12 })) : null)));
