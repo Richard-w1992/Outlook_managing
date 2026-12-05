@@ -15,7 +15,7 @@
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
   const AUTO_DL_KEY = 'mijnOpvolging.autoDeadline';   /* standaard deadline per status (standaard uit) */
-  const VERSION = '1.16.0';
+  const VERSION = '1.16.1';
   const CHUNK = 24000;
   const DATA_VERSION = 2;
   const MAX_AUTO_SNAPS = 7;
@@ -900,7 +900,9 @@
         }
         if (msg.type === 'hello') {
           if (!dlg.messageChild) { toast('Deze Outlook-versie kan het grote venster niet vullen. Gebruik het overzicht in het paneel.', true); return; }
-          sendChunked(m => dlg.messageChild(m), { type: 'data', data: Store.data });
+          sendChunked(m => dlg.messageChild(m), { type: 'data', data: Store.data, colors: lsGet(COLOR_KEY, {}) });
+          /* kleuren nog eens vers uit Outlook en doorsturen (jouw instellingen) */
+          loadCategoryColors().then(l => { if (l && dlg.messageChild) sendChunked(m => dlg.messageChild(m), { type: 'colors', colors: lsGet(COLOR_KEY, {}) }); }).catch(() => {});
         }
         if (msg.type === 'data' && msg.data && msg.data.items) {
           Store.load(); Store.dailySnapshot();
@@ -2206,6 +2208,8 @@
     const app = document.getElementById('app');
     app.innerHTML = ''; app.append(h('div', { class: 'empty' }, t('Gegevens ophalen uit het paneel…')));
     const onMsg = msg => {
+      if ((msg.type === 'data' || msg.type === 'colors') && msg.colors && typeof msg.colors === 'object') lsSet(COLOR_KEY, msg.colors);
+      if (msg.type === 'colors') render();
       if (msg.type === 'data' && msg.data) { got = true; Store.data = migrate(msg.data); rebuildStatus(); render(); }
       if (msg.type === 'body' && msg.itemId) { BODIES[msg.itemId] = msg.body || { error: 'leeg' }; render(); }
       if (msg.type === 'theme' && (msg.theme === 'dark' || msg.theme === 'light')) { document.documentElement.dataset.theme = msg.theme; render(); }

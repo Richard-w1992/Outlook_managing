@@ -290,9 +290,10 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   p = await open('dialog', null, '', { width: 1240, height: 780 });
   /* het venster heeft eigen opslag: maak die leeg, en geef de gegevens van het "paneel" mee */
   const pd = await p.evaluate(() => { const d = localStorage.getItem('mijnOpvolging.v1'); localStorage.removeItem('mijnOpvolging.v1'); return d; });
-  await p.addInitScript(d => { window.__PANEL_DATA = d; try { localStorage.removeItem('mijnOpvolging.v1'); } catch (e) {} }, pd);
+  await p.addInitScript(d => { window.__PANEL_DATA = d; window.__PANEL_COLORS = { 'Actie': 'Preset8', 'Gedelegeerd': 'Preset3' }; try { localStorage.removeItem('mijnOpvolging.v1'); localStorage.removeItem('mijnOpvolging.catColors'); } catch (e) {} }, pd);
   await p.reload(); await p.waitForSelector('.it');
   check(await p.locator('.it').count() >= 9, 'groot venster haalt gegevens op bij het paneel (eigen opslag leeg)');
+  check(await p.locator('.chf[data-value="actie"] i').evaluate(e => getComputedStyle(e).backgroundColor) === 'rgb(135, 100, 184)' && await p.locator('.chf[data-value="gedelegeerd"] i').evaluate(e => getComputedStyle(e).backgroundColor) === 'rgb(242, 200, 17)', 'groot venster gebruikt jouw categoriekleuren uit het paneel');
   await p.click('.it:has-text("Offerte project Zonnepark")');
   check(await p.locator('.detcol h2', { hasText: 'Offerte project Zonnepark' }).count() === 1, 'lijst en details naast elkaar');
   await p.waitForTimeout(300);
@@ -405,7 +406,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await pick(p, 'Thema', 'dark');
   check(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'thema handmatig op donker');
   await pick(p, 'Thema', 'auto');
-  check(await p.locator('text=Versie 1.16.0').count() === 1, 'versienummer zichtbaar in Instellingen');
+  check(await p.locator('text=Versie 1.16.1').count() === 1, 'versienummer zichtbaar in Instellingen');
   /* taal */
   await pick(p, 'Taal', 'en');
   check(await p.locator('h3', { hasText: 'Settings' }).count() === 1 && await p.locator('button.dd[aria-label="Language"]').count() === 1, 'taal Engels: instellingen in het Engels');

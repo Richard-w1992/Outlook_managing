@@ -76,7 +76,7 @@
           const m = JSON.parse(msg);
           const deliver = obj => { const fn = handlers['dialogParentMessageReceived']; if (fn) setTimeout(() => fn({ message: JSON.stringify(obj) }), 0); };
           if (m.type === 'body') { const def = (window.__MAILS || {})[m.itemId]; deliver({ type: 'body', itemId: m.itemId, body: { html: def && def.body ? def.body : `<p>Inhoud van ${m.itemId}</p>`, from: def && def.from ? def.from.displayName : 'Jan de Vries', date: new Date().toISOString(), subject: '' } }); }
-          if (m.type === 'hello') { const t = JSON.stringify({ type: 'data', data: JSON.parse(window.__PANEL_DATA || '{"items":{}}') }); const n = Math.ceil(t.length / 5000);
+          if (m.type === 'hello') { const t = JSON.stringify({ type: 'data', data: JSON.parse(window.__PANEL_DATA || '{"items":{}}'), colors: window.__PANEL_COLORS || undefined }); const n = Math.ceil(t.length / 5000);
             for (let i = 0; i < n; i++) deliver({ type: 'chunk', id: 'p' + Date.now(), i, n, part: t.slice(i * 5000, (i + 1) * 5000) }); }
           if (m.type === 'chunk') { const b = (window.__BUF = window.__BUF || {}); (b[m.id] = b[m.id] || [])[m.i] = m.part;
             if (b[m.id].filter(x => x != null).length === m.n) { const full = JSON.parse(b[m.id].join('')); if (full.type === 'data') window.__PANEL_DATA = JSON.stringify(full.data); } }
