@@ -185,3 +185,17 @@ Open het overzicht en klik op het **schild-icoon** 🛡.
 ## Wacht op info → Antwoord verwacht (v1.13)
 
 **Wacht op info** is samengevoegd met **Antwoord verwacht**, voor ontvangen en verzonden mail. Mails die al op Wacht op info stonden, staan nu automatisch op Antwoord verwacht (deadline en logboek blijven). Open je een mail die in Outlook nog de categorie *Wacht op info* heeft, dan krijgt hij de categorie *Antwoord verwacht*. De oude categorie *Wacht op info* kun je daarna zelf uit je Outlook-categorielijst verwijderen.
+
+## Nieuwe indeling (v1.14)
+
+**Groot venster**
+- Bovenbalk met tellers (open · te laat · vandaag · wacht op antwoord) — klik op een teller om te filteren — en een zoekbalk.
+- Map als tabbladen: Postvak IN · Verzonden · Alles · Afgerond. Daaronder de statussen als chips met aantallen.
+- Per rij: onderwerp (zonder RE:/AW:), daaronder alleen de naam van de afzender (zonder bedrijf), rechts de deadline als datum met "over 4 dagen" of "3 dagen te laat".
+- Rechts: status, deadline, +1 dag, +1 week, Afgerond en Open in Outlook op één regel. Opmerking typ je in één regel die vanzelf wordt opgeslagen. Het logboek is ingeklapt (klik om uit te klappen). De e-mail vult de rest van het scherm.
+
+**Zijpaneel**
+- Deze mail: onderwerp en naam bovenaan, status en deadline naast elkaar, snelle deadline-knoppen, grote knoppen Afgerond en Open mail. De opmerking slaat zichzelf op (geen knop Bijwerken meer). Het logboek toont de laatste opmerking; "Alles tonen" klapt het uit.
+- Nieuwe mail: vier statustegels (Antwoord verwacht eerst) en een brede knop Afgerond.
+- Overzicht: tellers, zoeken, mappen als tabbladen, statuschips en dezelfde rijen als in het grote venster. Onderaan de back-up.
+- Mail schrijven: status als knoppen, deadline met weeknummer, en onderaan een groene balk **"Opgeslagen — je kunt verzenden"**.
