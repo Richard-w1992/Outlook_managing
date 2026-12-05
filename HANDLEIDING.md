@@ -71,8 +71,8 @@ Met **+ Status toevoegen** maak je een nieuwe. **Afgerond** kun je hernoemen of 
 - **Beheer:** Statussen beheren en Back-up en herstel.
 - Onderaan staat het **versienummer**, zodat je ziet of je de nieuwste versie hebt.
 
-### Groot overzicht vanuit het lint
-De knop **Groot overzicht** opent het paneel op het tabblad Overzicht en direct daarna het grote venster.
+### Groot overzicht
+Open het paneel met **Mijn opvolging** en klik rechtsboven op het pijltje ↗. (Vanaf manifest 1.13 staat er geen aparte lintknop meer voor; zo opent de lintknop direct je opvolging in plaats van een uitklapmenu.)
 
 ### Bij het schrijven van een mail
 1. Klik op **Antwoord verwacht**.
@@ -225,3 +225,7 @@ Open het overzicht en klik op het **schild-icoon** 🛡.
 
 ## Nieuw in v1.16.5
 - **Afbeeldingen uit de mail zelf** worden beter gevonden: ook als hetzelfde plaatje meerdere keren in de mail staat, als een plaatje als gewone bijlage is meegestuurd, of als het ophalen de eerste keer mislukt. Lukt het toch niet, ga dan met de muis op de grijze melding staan: je ziet welke afbeelding niet gevonden is en welke bijlagen de mail heeft.
+
+## Nieuw in manifest 1.13
+- Op het lint staat nog maar één knop: **Mijn opvolging**. Die opent direct het paneel, zonder uitklapmenu. Het grote overzicht open je in het paneel met het pijltje ↗ rechtsboven.
+- **Eenmalig opnieuw installeren nodig:** download de nieuwe manifest.xml en installeer hem zoals bovenaan beschreven. Je gegevens blijven bewaard.
