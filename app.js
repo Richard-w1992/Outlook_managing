@@ -14,7 +14,7 @@
   const COLOR_KEY = 'mijnOpvolging.catColors';
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
-  const VERSION = '1.10.3';
+  const VERSION = '1.11.0';
   const CHUNK = 24000;
   const DATA_VERSION = 2;
   const MAX_AUTO_SNAPS = 7;
@@ -158,6 +158,9 @@
     'Categorie uit Outlook': 'Category from Outlook', 'Mail met een status-categorie vanzelf in je overzicht zetten': 'Automatically add emails with a status category to your overview',
     'Uit: je ziet de categorie en kiest zelf. Aan: een categorie via het lint of een snelle stap zet de mail meteen in je overzicht.': 'Off: you see the category and choose yourself. On: a category set via the ribbon or a quick step adds the email right away.',
     'meteen afgerond': 'completed right away',
+    'Alleen opmerkingen': 'Notes only', 'Jouw mail': 'Your email', 'Ontvangen mail': 'Received email', 'Antwoord': 'Reply', 'E-mail': 'Email', 'Mail laden…': 'Loading email…',
+    'Deze mail is nog niet gekoppeld. Open hem één keer vanuit Outlook met het paneel, dan kun je hem hier lezen.': 'This email is not linked yet. Open it once in Outlook with the pane, then you can read it here.',
+    'Deze mail kan hier niet getoond worden (je Outlook-versie staat het niet toe, of de mail is verplaatst).': 'This email cannot be shown here (your Outlook version does not allow it, or the email was moved).', 'Openen in Outlook': 'Open in Outlook',
     /* instellingen */
     'Taal': 'Language', 'Automatisch (taal van Outlook)': 'Automatic (Outlook language)', 'Thema': 'Theme', 'Automatisch (volgt Outlook)': 'Automatic (follows Outlook)', 'Licht': 'Light', 'Donker': 'Dark',
     'Beheer': 'Manage', 'Versie {v}': 'Version {v}', 'Statussen toevoegen, hernoemen en koppelen aan categorieën': 'Add, rename and link statuses to categories', 'Back-up maken, terugzetten en exporteren naar Excel': 'Make a backup, restore and export to Excel',
@@ -206,7 +209,7 @@
   const savedTab = (() => { try { return localStorage.getItem(TAB_KEY); } catch (e) { return null; } })();
   const state = {
     tab: MODE === 'dialog' ? 'overzicht' : (params.get('tab') || savedTab || 'mail'),
-    ctx: null, ctxCats: [], filter: 'open', search: '', selectedId: null, onlyNotes: false,
+    ctx: null, ctxCats: [], filter: 'open', search: '', selectedId: null, onlyNotes: (() => { try { return localStorage.getItem('mijnOpvolging.onlyNotes') !== 'false'; } catch (e) { return true; } })(),
     view: 'list', editingNote: null, restore: null, wide: MODE === 'dialog',
     compose: null, form: null, statusFilter: '', folder: MODE === 'dialog' ? (params.get('folder') || '') : '', editStatus: null,
   };
@@ -821,6 +824,10 @@
       const dlg = r.value;
       dlg.addEventHandler(Office.EventType.DialogMessageReceived, a => receiveChunked(a.message, msg => {
         if (msg.type === 'open') openMail(msg.itemId);
+        if (msg.type === 'body' && msg.itemId && dlg.messageChild) {
+          loadBody(msg.itemId).then(b => b, e => ({ error: String((e && e.message) || e) }))
+            .then(b => sendChunked(m => dlg.messageChild(m), { type: 'body', itemId: msg.itemId, body: b }));
+        }
         if (msg.type === 'hello') {
           if (!dlg.messageChild) { toast('Deze Outlook-versie kan het grote venster niet vullen. Gebruik het overzicht in het paneel.', true); return; }
           sendChunked(m => dlg.messageChild(m), { type: 'data', data: Store.data });
@@ -1030,6 +1037,60 @@
       h('input', { class: 'inp', value: value || '', placeholder: placeholder || t('Naam van de collega'), onchange: e => onChange(e.target.value) }));
   }
 
+  /* ------------------------------------------------------------------ */
+  /* Leesvenster: de mail zelf lezen in het overzicht                    */
+  /* ------------------------------------------------------------------ */
+  const BODIES = {};               // itemId → { html, from, date, subject } | { error }
+  let loadChain = Promise.resolve();
+  /* Paneel: haal de inhoud van een mail op (één tegelijk; Outlook laadt maar één mail tegelijk) */
+  function loadBody(itemId) {
+    const run = async () => {
+      const m = mb(); if (!m) throw new Error('geen mailbox');
+      const cur = m.item && m.item.itemId === itemId ? m.item : null;
+      let it = cur, loaded = false;
+      if (!it) {
+        if (typeof m.loadItemByIdAsync !== 'function' || !hasSet('1.15')) throw new Error('niet ondersteund');
+        it = await pa(cb => m.loadItemByIdAsync(itemId, cb)); loaded = true;
+      }
+      try {
+        const html = await pa(cb => it.body.getAsync((Office.CoercionType && Office.CoercionType.Html) || 'html', cb));
+        const from = it.from || it.sender || {};
+        const d = it.dateTimeCreated instanceof Date ? it.dateTimeCreated : new Date(it.dateTimeCreated || Date.now());
+        return { html: String(html || ''), from: from.displayName || from.emailAddress || '', date: d.toISOString(), subject: it.subject || '' };
+      } finally { if (loaded && it.unloadAsync) { try { await pa(cb => it.unloadAsync(cb)); } catch (e) { /* */ } } }
+    };
+    const p = loadChain.then(run, run); loadChain = p.catch(() => {}); return p;
+  }
+  function requestBody(itemId) {
+    if (BODIES[itemId]) return;
+    BODIES[itemId] = { loading: true };
+    if (MODE === 'dialog') { try { Office.context.ui.messageParent(JSON.stringify({ type: 'body', itemId })); } catch (e) { BODIES[itemId] = { error: String(e) }; } return; }
+    loadBody(itemId).then(b => { BODIES[itemId] = b; }, e => { BODIES[itemId] = { error: String((e && e.message) || e) }; }).then(() => render());
+  }
+  function mailReader(it) {
+    const ids = [['main', it.mainItemId, it.direction === 'verstuurd' ? t('Jouw mail') : t('Ontvangen mail')], ['reply', it.replyItemId, t('Antwoord')]].filter(x => x[1]);
+    if (!ids.length) return h('div', { class: 'reader' }, h('div', { class: 'loghead' }, h('b', null, t('E-mail'))),
+      h('div', { class: 'hint' }, t('Deze mail is nog niet gekoppeld. Open hem één keer vanuit Outlook met het paneel, dan kun je hem hier lezen.')));
+    const pickKey = state.readerFor === it.id && ids.some(x => x[0] === state.readerPick) ? state.readerPick : ids[ids.length - 1][0];
+    const id = ids.find(x => x[0] === pickKey)[1];
+    requestBody(id);
+    const b = BODIES[id] || { loading: true };
+    let body;
+    if (b.loading) body = h('div', { class: 'hint' }, t('Mail laden…'));
+    else if (b.error) body = h('div', { class: 'hint readerr' }, t('Deze mail kan hier niet getoond worden (je Outlook-versie staat het niet toe, of de mail is verplaatst).'));
+    else {
+      const frame = h('iframe', { class: 'mailframe', title: t('E-mail'), sandbox: 'allow-same-origin allow-popups allow-popups-to-escape-sandbox', referrerpolicy: 'no-referrer' });
+      frame.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><base target="_blank"><style>body{margin:0;padding:12px;font:14px/1.45 "Segoe UI",system-ui,sans-serif;color:#242424;background:#fff;word-wrap:break-word}img{max-width:100%;height:auto}</style></head><body>' + (b.html || '') + '</body></html>';
+      frame.addEventListener('load', () => { try { frame.style.height = Math.min(4000, frame.contentDocument.documentElement.scrollHeight + 4) + 'px'; } catch (e) { /* */ } });
+      body = h('div', { class: 'mailbox' }, h('div', { class: 'mailmeta' }, h('b', null, b.from), h('span', null, fmtTs(b.date))), frame);
+    }
+    return h('div', { class: 'reader' },
+      h('div', { class: 'loghead' }, h('b', null, t('E-mail')), h('span', { style: 'flex:1' }),
+        ids.length > 1 ? h('div', { class: 'seg' }, ids.map(([k, , l]) => h('button', { type: 'button', class: 'segb' + (k === pickKey ? ' on' : ''), onclick: () => { state.readerFor = it.id; state.readerPick = k; render(); } }, l))) : null,
+        h('button', { class: 'b sub', type: 'button', onclick: () => openMail(id) }, icon('open'), t('Openen in Outlook'))),
+      body);
+  }
+
   /* Vaste opmerking met knop Bijwerken */
   function currentNoteBox(it) {
     const orig = noteText(it);
@@ -1051,8 +1112,8 @@
     return h('div', { class: 'stack', style: 'gap:10px' },
       h('div', { class: 'loghead' }, h('b', null, t('Logboek')), h('span', { class: 'cnt' }, String((it.log || []).length)),
         h('span', { style: 'flex:1' }),
-        h('button', { class: 'b sub', type: 'button', onclick: () => { state.onlyNotes = !state.onlyNotes; render(); } },
-          state.onlyNotes ? t('Alles tonen') : t('Alleen opmerkingen ({n})', { n: noteCount }))),
+        h('label', { class: 'cb' }, h('input', { type: 'checkbox', checked: state.onlyNotes, 'aria-label': t('Alleen opmerkingen'),
+          onchange: e => { state.onlyNotes = e.target.checked; lsSet('mijnOpvolging.onlyNotes', state.onlyNotes); render(); } }), t('Alleen opmerkingen ({n})', { n: noteCount }))),
       entries.length ? h('div', { class: 'tl' }, entries.map(e => logEntry(it, e))) :
         h('div', { class: 'hint' }, state.onlyNotes ? t('Nog geen eerdere opmerkingen.') : t('Het logboek is nog leeg.')));
   }
@@ -1102,7 +1163,8 @@
       !done ? h('div', { class: 'field' }, h('span', { class: 'lbl row', style: 'gap:8px' }, t('Deadline'), it.deadline ? daysLeft(it.deadline) : null, it.deadline ? h('span', { class: 'dlt' }, fmtDate(it.deadline)) : null),
         deadlinePicker(it.deadline, d => Act.setDeadline(it, d), { allowNone: true })) : null,
       h('div', { class: 'divider' }),
-      logView(it));
+      logView(it),
+      opts.showOpen ? [h('div', { class: 'divider' }), mailReader(it)] : null);
   }
 
   /* ------------------------------------------------------------------ */
@@ -1715,6 +1777,7 @@
     app.innerHTML = ''; app.append(h('div', { class: 'empty' }, t('Gegevens ophalen uit het paneel…')));
     const onMsg = msg => {
       if (msg.type === 'data' && msg.data) { got = true; Store.data = migrate(msg.data); rebuildStatus(); render(); }
+      if (msg.type === 'body' && msg.itemId) { BODIES[msg.itemId] = msg.body || { error: 'leeg' }; render(); }
     };
     try {
       Office.context.ui.addHandlerAsync(Office.EventType.DialogParentMessageReceived, a => receiveChunked(a.message, onMsg), () => {

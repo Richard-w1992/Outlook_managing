@@ -107,6 +107,10 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await p.locator('.ev.note .acts button[title="Bewerken"]').first().click();
   await p.locator('.ev textarea').fill('Prijs is 8% hoger (bevestigd).');
   await p.click('.ev button:has-text("Opslaan")'); await p.waitForTimeout(100);
+  check(await p.locator('.loghead input[type=checkbox]').isChecked() && await p.locator('.ev.sys').count() === 0 && await p.locator('.ev.note').count() >= 1, 'logboek: standaard alleen opmerkingen');
+  await p.locator('.loghead input[type=checkbox]').uncheck(); await p.waitForTimeout(100);
+  check(await p.locator('.ev.sys, .ev.reply').count() > 0, 'vinkje uit: hele logboek zichtbaar');
+  await p.locator('.loghead input[type=checkbox]').check(); await p.waitForTimeout(100);
   check((await items(p))[0].log.some(e => e.kind === 'note' && e.edited && e.text.includes('bevestigd')), 'eerdere opmerking bewerkt');
   await p.evaluate(d => window.__selectItem(d), { itemId: 'reply-1', conversationId: 'conv-1', subject: 'RE: Offerte project Zonnepark', from: JAN, to: [ME], date: iso(5), categories: ['Antwoord verwacht'] });
   await p.waitForTimeout(200);
@@ -253,6 +257,8 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   check(await p.locator('h2', { hasText: 'Contract leverancier' }).count() === 1, 'detail geopend');
   await p.click('button:has-text("Open mail")');
   check((await p.evaluate(() => window.__OPENED)) === 'm-x1', 'Open mail opent de juiste mail');
+  await p.waitForTimeout(300);
+  check(/m-x1/.test(await p.locator('iframe.mailframe').evaluate(f => f.contentDocument.body.innerText)), 'paneel: mail lezen in het overzicht');
   await p.click('button.b.done:has-text("Afgerond")'); await p.waitForTimeout(100);
   check((await items(p)).find(i => i.id === 'x1').status === 'afgerond', 'Afgerond werkt');
   await p.click('button:has-text("Heropenen")'); await p.waitForTimeout(100);
@@ -272,6 +278,14 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   check(await p.locator('.it').count() >= 9, 'groot venster haalt gegevens op bij het paneel (eigen opslag leeg)');
   await p.click('.it:has-text("Offerte project Zonnepark")');
   check(await p.locator('.detcol h2', { hasText: 'Offerte project Zonnepark' }).count() === 1, 'lijst en details naast elkaar');
+  await p.waitForTimeout(300);
+  const fr = async () => p.locator('.detcol iframe.mailframe').evaluate(f => f.contentDocument.body.innerText);
+  check(/reply-1/.test(await fr()), 'leesvenster toont de mail (standaard het antwoord)');
+  await p.click('.detcol .segb:has-text("Jouw mail")'); await p.waitForTimeout(300);
+  check(/sent-1/.test(await fr()), 'wisselen naar je eigen verzonden mail');
+  const yNote = await p.locator('.detcol .curnote').evaluate(e => e.getBoundingClientRect().top), yRead = await p.locator('.detcol .reader').evaluate(e => e.getBoundingClientRect().top), yLog = await p.locator('.detcol .loghead').first().evaluate(e => e.getBoundingClientRect().top);
+  check(yNote < yLog && yLog < yRead, 'opmerking, status en logboek bovenaan, leesvenster onderaan');
+  await p.locator('.detcol .reader').scrollIntoViewIfNeeded(); await shot(p, '20-leesvenster.png');
   await shot(p, '05-overzicht-groot.png');
   await p.click('.detcol button:has-text("Open mail")');
   const mp = (await p.evaluate(() => window.__CALLS)).filter(c => c[0] === 'messageParent').map(c => JSON.parse(c[1]));
@@ -371,7 +385,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await pick(p, 'Thema', 'dark');
   check(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'thema handmatig op donker');
   await pick(p, 'Thema', 'auto');
-  check(await p.locator('text=Versie 1.10.3').count() === 1, 'versienummer zichtbaar in Instellingen');
+  check(await p.locator('text=Versie 1.11.0').count() === 1, 'versienummer zichtbaar in Instellingen');
   /* taal */
   await pick(p, 'Taal', 'en');
   check(await p.locator('h3', { hasText: 'Settings' }).count() === 1 && await p.locator('button.dd[aria-label="Language"]').count() === 1, 'taal Engels: instellingen in het Engels');
@@ -383,6 +397,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await p.reload(); await p.waitForSelector('#app .topnav'); await p.waitForTimeout(150);
   check(await p.locator('.filter', { hasText: 'Overdue' }).count() === 1 && await p.locator('.grp', { hasText: 'No deadline' }).count() === 1, 'overzicht in het Engels');
   await p.click('.it:has-text("English test")'); await p.waitForTimeout(100);
+  await p.locator('.loghead input[type=checkbox]').uncheck(); await p.waitForTimeout(100);
   check(await p.locator('.ev .tx', { hasText: 'Deadline set: Wed 9 Dec' }).count() === 1, 'oude logregel wordt in het Engels getoond');
   check(await p.locator('.it, h2', { hasText: 'English test' }).count() >= 1 && await p.locator('button:has-text("Done")').count() >= 1, 'knoppen in het Engels, eigen tekst ongewijzigd');
   await p.click('button[aria-label="Settings"]'); await p.waitForTimeout(100);
