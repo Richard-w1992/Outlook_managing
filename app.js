@@ -14,7 +14,8 @@
   const COLOR_KEY = 'mijnOpvolging.catColors';
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
-  const VERSION = '1.13.0';
+  const AUTO_DL_KEY = 'mijnOpvolging.autoDeadline';   /* standaard deadline per status (standaard uit) */
+  const VERSION = '1.14.0';
   const CHUNK = 24000;
   const DATA_VERSION = 2;
   const MAX_AUTO_SNAPS = 7;
@@ -38,7 +39,8 @@
     STATUS = {}; for (const st of list) { if (st.key === 'done') DONE = st; else STATUS[st.key] = st; }
   }
   const pickDefault = k => (STATUS[k] && !STATUS[k].hidden ? k : (visibleStatuses()[0] || Object.values(STATUS)[0] || { key: k }).key);
-  const defaultDeadline = k => (S(k).days ? addWorkdays(S(k).days) : null);
+  const autoDeadline = () => lsGet(AUTO_DL_KEY, false) === true;
+  const defaultDeadline = k => (autoDeadline() && S(k).days ? addWorkdays(S(k).days) : null);
   const visibleStatuses = cur => Object.values(STATUS).filter(st => !st.hidden || st.key === cur);
   const LEGACY_CATS = { 'Wacht op info': 'antwoord', '⏳ Wacht op antwoord': 'antwoord', '📥 Zelf doen': 'actie', '📝 Opmerking': 'opmerking' };
   const TYPE_MIGRATE = { wachtinfo: 'antwoord', wacht: 'antwoord', zelf: 'actie', notitie: 'opmerking' };
@@ -170,6 +172,13 @@
     'Opgeslagen — na verzenden staat deze mail in je overzicht': 'Saved — after sending this email is in your overview', 'Wordt opgeslagen…': 'Saving…', 'Opgeslagen — niet opvolgen': 'Saved — not following up', 'De opmerking wordt niet meegestuurd.': 'The note is not sent along.',
     /* instellingen */
     'Taal': 'Language', 'Automatisch (taal van Outlook)': 'Automatic (Outlook language)', 'Thema': 'Theme', 'Automatisch (volgt Outlook)': 'Automatic (follows Outlook)', 'Licht': 'Light', 'Donker': 'Dark',
+    'Automatisch': 'Automatic', 'Opties': 'Options', 'Standaard deadline bij een nieuwe status': 'Default deadline for a new status',
+    'Na een antwoord status naar "{s}"': 'After a reply, set status to "{s}"', 'Mail met een status-categorie vanzelf toevoegen': 'Automatically add emails with a status category',
+    'Afgeronde mails bewaren': 'Keep completed emails',
+    'Meerdere mails tegelijk werkt nog niet ({r}). Installeer de add-in opnieuw met de nieuwste manifest.xml.': 'Multiple emails at once does not work yet ({r}). Reinstall the add-in with the latest manifest.xml.',
+    'Categorie verwijderen': 'Remove category', 'De categorie van deze mail verwijderen?': 'Remove the category from this email?',
+    'De mail gaat uit je overzicht, inclusief opmerking en logboek.': 'The email leaves your overview, including note and log.', 'Categorie verwijderd': 'Category removed',
+    'Uit je overzicht gehaald. De categorie staat nog op de mail; haal hem daar weg in Outlook.': 'Removed from your overview. The category is still on the email; remove it there in Outlook.',
     'Beheer': 'Manage', 'Versie {v}': 'Version {v}', 'Statussen toevoegen, hernoemen en koppelen aan categorieën': 'Add, rename and link statuses to categories', 'Back-up maken, terugzetten en exporteren naar Excel': 'Make a backup, restore and export to Excel',
     'De knoppen in het lint volgen altijd de taal van Outlook.': 'The ribbon buttons always follow the Outlook language.', 'Taal: {l}': 'Language: {l}', 'Thema: {l}': 'Theme: {l}',
     /* csv */
@@ -396,6 +405,8 @@
     const btn = h('button', { class: 'dd' + (o.cls ? ' ' + o.cls : ''), type: 'button', 'aria-haspopup': 'listbox', 'aria-expanded': 'false', 'aria-label': o.label, 'data-value': o.value == null ? '' : String(o.value),
       onclick: () => openPop(btn, h('div', { class: 'ddlist', role: 'listbox', 'aria-label': o.label }, o.options.map(x => {
         const on = x.value === o.value;
+        if (x.action) return [h('div', { class: 'ddsep', role: 'separator' }), h('button', { type: 'button', role: 'option', class: 'ddo' + (x.danger ? ' danger' : ''), 'aria-selected': 'false', 'data-value': String(x.value),
+          onclick: () => closePop(() => x.action()) }, x.icon ? icon(x.icon, 'sm') : null, h('span', { class: 'ddl' }, x.label))];
         return h('button', { type: 'button', role: 'option', class: 'ddo' + (on ? ' on' : ''), 'aria-selected': String(on), 'data-value': String(x.value),
           onclick: () => closePop(() => { if (!on) o.onChange(x.value); }) },
           x.hex ? swatch(x.hex) : null, h('span', { class: 'ddl' }, x.label, x.hint ? h('small', null, x.hint) : null), on ? icon('check', 'sm') : null);
@@ -973,7 +984,7 @@
         const tgt = replyTarget();
         if (lsGet(REPLY_ACT_KEY, true) && tgt && tgt !== it.type) {        /* de bal ligt nu bij jou */
           addLog(it, 'type', `Status gewijzigd: ${S(it.type).label} → ${S(tgt).label}`); it.type = tgt;
-          const d = addWorkdays(1); if (it.deadline !== d) { it.deadline = d; addLog(it, 'deadline', `Deadline ingesteld: ${fmtDate(d)}`); }
+          if (autoDeadline()) { const d = addWorkdays(1); if (it.deadline !== d) { it.deadline = d; addLog(it, 'deadline', `Deadline ingesteld: ${fmtDate(d)}`); } }
           it.replyPending = true;
         }
       }
@@ -1004,7 +1015,7 @@
   const purgeOn = () => MODE !== 'dialog' && !lsGet(KEEP_DONE_KEY, false);
   async function setCatOnMail(id, want) {
     const m = mb(); if (!m || typeof m.loadItemByIdAsync !== 'function' || !hasSet('1.15')) return false;
-    const wantCat = want === 'done' ? DONE.cat : S(want).cat;
+    const wantCat = want == null ? null : want === 'done' ? DONE.cat : S(want).cat;
     const run = async () => {
       const it = await pa(cb => m.loadItemByIdAsync(id, cb));
       try {
@@ -1012,7 +1023,7 @@
         const cur = ((await pa(cb => it.categories.getAsync(cb))) || []).map(c => c.displayName);
         const remove = cur.filter(n => OUR_CATS().includes(n) && n !== wantCat);
         if (remove.length) await pa(cb => it.categories.removeAsync(remove, cb));
-        if (!cur.includes(wantCat)) { await ensureCategory(wantCat, want === 'done' ? DONE.color : S(want).color); await pa(cb => it.categories.addAsync([wantCat], cb)); }
+        if (wantCat && !cur.includes(wantCat)) { await ensureCategory(wantCat, want === 'done' ? DONE.color : S(want).color); await pa(cb => it.categories.addAsync([wantCat], cb)); }
         return true;
       } finally { if (it.unloadAsync) { try { await pa(cb => it.unloadAsync(cb)); } catch (e) { /* */ } } }
     };
@@ -1067,7 +1078,7 @@
       if (it.type === type) return;
       addLog(it, 'type', `Status gewijzigd: ${S(it.type).label} → ${S(type).label}`);
       it.type = type;
-      if (S(type).days && !it.deadline) { it.deadline = addWorkdays(S(type).days); addLog(it, 'deadline', `Deadline ingesteld: ${fmtDate(it.deadline)}`); }
+      if (!it.deadline) { const d = defaultDeadline(type); if (d) { it.deadline = d; addLog(it, 'deadline', `Deadline ingesteld: ${fmtDate(d)}`); } }
       Store.put(seen(it)); if (isCurrent(it)) applyCat(it); render();
     },
     setDelegated(it, name) {
@@ -1100,6 +1111,19 @@
       ask(t('Deze eerdere opmerking uit het logboek verwijderen?'), { ok: t('Verwijderen'), danger: true }).then(y => { if (!y) return;
         it.log = it.log.filter(x => x.id !== id); Store.put(seen(it)); render(); });
     },
+    /* Categorie van de mail halen: de mail heeft dan geen status meer en gaat uit je overzicht. */
+    removeCategory(it) {
+      ask(h('div', null, h('p', null, t('De categorie van deze mail verwijderen?')), h('p', { class: 'hint' }, t('De mail gaat uit je overzicht, inclusief opmerking en logboek.'))),
+        { title: t('Categorie verwijderen'), ok: t('Verwijderen'), danger: true }).then(async y => { if (!y) return;
+        const cur = isCurrent(it); const curId = cur && state.ctx ? state.ctx.itemId : null;
+        const ids = [...new Set([it.mainItemId, ...Object.keys(it.mailCats || {})].filter(id => id && id !== curId))];
+        Store.remove(it.id); state.selectedId = null; state.view = 'list'; render();
+        let ok = true;
+        if (cur && !(await syncCategory(null))) ok = false;
+        for (const id of ids) { if (!(await setCatOnMail(id, null))) ok = false; }
+        toast(ok ? t('Categorie verwijderd') : t('Uit je overzicht gehaald. De categorie staat nog op de mail; haal hem daar weg in Outlook.'), !ok);
+        render(); });
+    },
     removeItem(it) {
       ask(h('div', null, h('p', null, `"${it.subject}" helemaal uit je overzicht verwijderen, inclusief opmerking en logboek?`), h('p', { class: 'hint' }, t('Tip: kies liever Afgerond als je het logboek wilt bewaren.'))),
         { title: t('Verwijderen uit overzicht'), ok: t('Verwijderen'), danger: true }).then(y => { if (!y) return;
@@ -1121,9 +1145,10 @@
   }
   function deadlinePill(d) { const i = deadlineInfo(d); return h('span', { class: 'dl ' + i.cls }, i.text); }
 
-  function statusChips(value, onPick, withDone) {
+  function statusChips(value, onPick, withDone, onRemove) {
     return dropdown({ label: t('Status'), value, onChange: onPick, cls: 'wide', options: [...visibleStatuses(value).map(st => ({ value: st.key, label: st.label, hex: statusHex(st.key) })),
-      ...(withDone ? [{ value: 'done', label: DONE.label, hex: statusHex('done') }] : [])] });
+      ...(withDone ? [{ value: 'done', label: DONE.label, hex: statusHex('done') }] : []),
+      ...(onRemove ? [{ value: '__remove__', label: t('Categorie verwijderen'), icon: 'trash', danger: true, action: onRemove }] : [])] });
   }
   function deadlinePicker(value, onPick, opts) {
     opts = opts || {};
@@ -1285,7 +1310,7 @@
         menuButton([['trash', t('Verwijderen uit overzicht'), () => Act.removeItem(it), true]])),
       currentNoteBox(it),
       !done ? h('div', { class: 'grid2' },
-        h('div', { class: 'field' }, h('span', { class: 'lbl' }, t('Status')), statusChips(it.type, k => (k === 'done' ? Act.done(it) : Act.setType(it, k)), true)),
+        h('div', { class: 'field' }, h('span', { class: 'lbl' }, t('Status')), statusChips(it.type, k => (k === 'done' ? Act.done(it) : Act.setType(it, k)), true, () => Act.removeCategory(it))),
         S(it.type).delegate ? delegatedField(it.delegatedTo, v => Act.setDelegated(it, v)) : null) : null,
       !done ? h('div', { class: 'field' }, h('span', { class: 'lbl row', style: 'gap:8px' }, t('Deadline'), it.deadline ? daysLeft(it.deadline) : null, it.deadline ? h('span', { class: 'dlt' }, fmtDate(it.deadline)) : null),
         deadlinePicker(it.deadline, d => Act.setDeadline(it, d), { allowNone: true })) : null,
@@ -1467,7 +1492,7 @@
       h('div', null, h('b', null, t('{n} mails geselecteerd', { n: list.length })), nKnown ? h('span', { class: 'muted' }, ' · ' + t('{n} staan al in je overzicht', { n: nKnown })) : null),
       h('div', { class: 'hint' }, t('Klik op een status: alle geselecteerde mails krijgen die status en de categorie.')),
       h('div', { class: 'qsgrid' }, [...visibleStatuses().map(st => h('button', { class: 'qs', type: 'button', 'data-status': st.key, onclick: () => bulkMark(st.key) },
-        swatch(statusHex(st.key)), h('span', { class: 'ql' }, st.label), h('small', null, st.days ? tn(st.days, '{n} werkdag', '{n} werkdagen') : t('geen deadline')))),
+        swatch(statusHex(st.key)), h('span', { class: 'ql' }, st.label), (autoDeadline() ? h('small', null, st.days ? tn(st.days, '{n} werkdag', '{n} werkdagen') : t('geen deadline')) : null))),
         h('button', { class: 'qs done', type: 'button', 'data-status': 'done', onclick: () => bulkMark('done') },
           swatch(statusHex('done')), h('span', { class: 'ql' }, DONE.label), h('small', null, t('meteen afgerond')))]),
       h('div', { class: 'mlist' }, list.slice(0, 12).map((x, i) => h('div', { class: 'mrow' }, known[i] ? swatch(statusHex(itemKey(known[i]))) : h('span', { class: 'nodot' }),
@@ -1504,7 +1529,7 @@
       h('div', { class: 'hint' }, h('b', { class: 'muted' }, t('Nog niet in je overzicht. ')), t('Klik op een status: de mail staat direct in je overzicht.')),
       fromCat ? h('div', { class: 'hint' }, t('Deze mail heeft al de categorie "{c}".', { c: S(fromCat).cat })) : null,
       h('div', { class: 'qsgrid' }, [...visibleStatuses().map(st => h('button', { class: 'qs' + (st.key === fromCat ? ' on' : ''), type: 'button', 'data-status': st.key, onclick: () => mark(st.key) },
-        swatch(statusHex(st.key)), h('span', { class: 'ql' }, st.label), h('small', null, st.days ? tn(st.days, '{n} werkdag', '{n} werkdagen') : t('geen deadline')))),
+        swatch(statusHex(st.key)), h('span', { class: 'ql' }, st.label), (autoDeadline() ? h('small', null, st.days ? tn(st.days, '{n} werkdag', '{n} werkdagen') : t('geen deadline')) : null))),
         h('button', { class: 'qs done' + (fc === 'done' ? ' on' : ''), type: 'button', 'data-status': 'done', onclick: () => mark('done') },
           swatch(statusHex('done')), h('span', { class: 'ql' }, DONE.label), h('small', null, t('meteen afgerond')))]),
       h('div', { class: 'hint' }, t('Opmerking, deadline of "aan wie" vul je daarna in.'))));
@@ -1663,7 +1688,7 @@
       options: [0, 1, 2, 3, 5, 10].map(n => ({ value: n, label: n ? tn(n, '{n} werkdag', '{n} werkdagen') : t('Geen deadline') })) });
     const move = d => { const j = idx + d; if (j < 0 || j >= list.length || list[j].key === 'done') return; [list[idx], list[j]] = [list[j], list[idx]]; saveStatuses(); };
     const open = state.editStatus === st.key;
-    const summary = [!exists ? t('categorie wordt aangemaakt') : st.cat !== st.label ? t('categorie {c}', { c: st.cat }) : null, st.key !== 'done' ? (st.days ? tn(st.days, '{n} werkdag', '{n} werkdagen') : t('geen deadline')) : null,
+    const summary = [!exists ? t('categorie wordt aangemaakt') : st.cat !== st.label ? t('categorie {c}', { c: st.cat }) : null, st.key !== 'done' && autoDeadline() ? (st.days ? tn(st.days, '{n} werkdag', '{n} werkdagen') : t('geen deadline')) : null,
       st.hidden ? t('verborgen') : null, used ? tn(used, '{n} mail', '{n} mails') : null].filter(Boolean).join(' · ');
     if (!open) return h('div', { class: 'strow compact' + (st.hidden ? ' hid' : '') },
       h('div', { class: 'row', style: 'flex-wrap:nowrap' }, swatch(statusHex(st.key)),
@@ -1682,7 +1707,7 @@
             onclick: async () => { if (!(await ask(t('Status "{s}" verwijderen?', { s: st.label }), { ok: t('Verwijderen'), danger: true }))) return; list.splice(idx, 1); state.editStatus = null; saveStatuses(t('Verwijderd')); } }, icon('trash'))] : null),
       h('div', { class: 'stset' },
         h('label', null, h('span', { class: 'lbl' }, t('Outlook-categorie')), catSel),
-        st.key !== 'done' ? h('label', null, h('span', { class: 'lbl' }, t('Standaard deadline')), daysSel) : null,
+        st.key !== 'done' && autoDeadline() ? h('label', null, h('span', { class: 'lbl' }, t('Standaard deadline')), daysSel) : null,
         h('label', { class: 'palf' }, h('span', { class: 'lbl' }, t('Kleur')), h('div', { class: 'pal', role: 'radiogroup', 'aria-label': t('Kleur') }, PRESET_HEX.map((hex, n) => {
           const curN = exists ? parseInt(String(lsGet(COLOR_KEY, {})[st.cat] || '').replace(/\D/g, ''), 10) : parseInt(String(st.color).replace(/\D/g, ''), 10);
           return h('button', { type: 'button', class: 'pc' + (curN === n ? ' on' : ''), style: `background:${hex}`, title: t('Kleur'), 'aria-label': t('Kleur') + ' ' + n, 'data-preset': n,
@@ -1735,51 +1760,35 @@
   function settingsView() {
     const lang = lsGet(LANG_KEY, 'auto'), theme = lsGet(THEME_KEY, 'auto');
     const go = (tab, view) => { state.tab = tab; state.view = view; render(); };
-    const link = (ic, title, sub, fn) => h('button', { class: 'setlink', type: 'button', onclick: fn }, icon(ic), h('span', { class: 'm' }, h('b', null, title), h('small', null, sub)), icon('down', 'sm chev'));
+    const link = (ic, title, fn) => h('button', { class: 'setlink', type: 'button', onclick: fn }, icon(ic), h('span', { class: 'm' }, h('b', null, title)), icon('down', 'sm chev'));
+    const opt = (key, def, text, onSet) => h('label', { class: 'cb' }, h('input', { type: 'checkbox', checked: lsGet(key, def), 'aria-label': text,
+      onchange: e => { lsSet(key, e.target.checked); if (onSet) onSet(e.target.checked); render(); } }), text);
+    const syncNote = Sync.enabled() && Sync.info.error ? t('Synchroniseren mislukt: {e}', { e: Sync.info.error })
+      : Sync.enabled() && Sync.info.last ? t('Laatst opgeslagen in je mailbox: {t} · {k} kB van 32 kB', { t: fmtTs(Sync.info.last), k: Math.round(Sync.info.size / 1024 * 10) / 10 }) : null;
     return h('div', { style: 'display:flex;flex-direction:column;min-height:0;flex:1' },
       h('button', { class: 'back', type: 'button', onclick: () => { state.view = state.prevView && state.prevView !== 'settings' ? state.prevView : 'list'; render(); } }, icon('back'), t('Terug')),
       h('div', { class: 'scroll' }, h('div', { class: 'pad stack', style: state.wide ? 'max-width:560px' : '' },
         h('h3', { style: 'margin:0;font-size:15px' }, t('Instellingen')),
-        h('div', { class: 'field' }, h('span', { class: 'lbl' }, t('Taal')),
-          dropdown({ label: t('Taal'), value: lang, cls: 'wide', options: [{ value: 'auto', label: t('Automatisch (taal van Outlook)') }, { value: 'nl', label: 'Nederlands' }, { value: 'en', label: 'English' }],
-            onChange: v => { transition(() => { lsSet(LANG_KEY, v); detectLang(); document.documentElement.lang = LANG; lastKey = screenKey(); renderNow(); }); } }),
-          h('span', { class: 'hint' }, t('De knoppen in het lint volgen altijd de taal van Outlook.'))),
-        h('div', { class: 'field' }, h('span', { class: 'lbl' }, t('Thema')),
-          dropdown({ label: t('Thema'), value: theme, cls: 'wide', options: [{ value: 'auto', label: t('Automatisch (volgt Outlook)') }, { value: 'light', label: t('Licht') }, { value: 'dark', label: t('Donker') }],
-            onChange: v => { transition(() => { lsSet(THEME_KEY, v); applyTheme(); lastKey = screenKey(); renderNow(); }); } })),
-        MODE === 'read' ? h('div', { class: 'field' }, h('span', { class: 'lbl' }, t('Categorie uit Outlook')),
-          h('label', { class: 'cb' }, h('input', { type: 'checkbox', checked: lsGet(AUTO_CAT_KEY, false), 'aria-label': t('Categorie uit Outlook'), onchange: e => { lsSet(AUTO_CAT_KEY, e.target.checked); render(); } }),
-            t('Mail met een status-categorie vanzelf in je overzicht zetten')),
-          h('span', { class: 'hint' }, t('Uit: je ziet de categorie en kiest zelf. Aan: een categorie via het lint of een snelle stap zet de mail meteen in je overzicht.'))) : null,
-        MODE === 'read' ? h('div', { class: 'field' }, h('span', { class: 'lbl' }, t('Afgeronde mails')),
-          h('label', { class: 'cb' }, h('input', { type: 'checkbox', checked: lsGet(KEEP_DONE_KEY, false), 'aria-label': t('Afgeronde mails'), onchange: e => { lsSet(KEEP_DONE_KEY, e.target.checked); if (!e.target.checked) schedulePurge(500); render(); } }),
-            t('Afgeronde mails bewaren in de add-in')),
-          h('span', { class: 'hint' }, t('Uit (aanbevolen): een afgeronde mail gaat uit de add-in en houdt in Outlook de categorie Afgerond. Dat bespaart opslag voor de synchronisatie.'))) : null,
-        h('div', { class: 'field' }, h('span', { class: 'lbl' }, t('Antwoord ontvangen')),
-          h('label', { class: 'cb' }, h('input', { type: 'checkbox', checked: lsGet(REPLY_ACT_KEY, true), 'aria-label': t('Antwoord ontvangen'), onchange: e => { lsSet(REPLY_ACT_KEY, e.target.checked); render(); } }),
-            t('Status automatisch naar "{s}" met deadline van 1 werkdag', { s: S(replyTarget()).label })),
-          h('span', { class: 'hint' }, t('Geldt voor statussen die wachten op een reactie, zoals Antwoord verwacht.'))),
-        MODE === 'read' ? h('div', { class: 'field' }, h('span', { class: 'lbl' }, t('Meerdere mails tegelijk')),
-          h('span', { class: 'hint' }, MULTI.state === 'ok' ? t('Werkt: selecteer meerdere mails en kies een status in het paneel.')
-            : t('Werkt nog niet ({r}). Installeer de add-in opnieuw met de nieuwste manifest.xml.', { r: MULTI.state }))) : null,
-        h('div', { class: 'field' }, h('span', { class: 'lbl' }, t('Synchroniseren via je mailbox')),
-          Sync.available() ? [
-            h('label', { class: 'cb' }, h('input', { type: 'checkbox', checked: Sync.enabled(), 'aria-label': t('Synchroniseren via je mailbox'),
-              onchange: e => { lsSet(SYNC_PREF, e.target.checked); if (e.target.checked) Sync.pull().then(() => { Sync.push().then(() => render()); }); render(); } }),
-              t('Overzicht ook in Outlook op het web en op andere pc\'s')),
-            Sync.enabled() ? h('span', { class: 'hint' },
-              Sync.info.error ? t('Synchroniseren mislukt: {e}', { e: Sync.info.error })
-                : Sync.info.last ? t('Laatst opgeslagen in je mailbox: {t} · {k} kB van 32 kB', { t: fmtTs(Sync.info.last), k: Math.round(Sync.info.size / 1024 * 10) / 10 })
-                : t('Nog niet gesynchroniseerd.'),
-              Sync.info.level ? [h('br'), t('Niet alles past: oude afgeronde mails en oudere logregels blijven alleen op deze pc.')] : null) : null,
-            h('span', { class: 'hint' }, t('Wijzigingen van een ander apparaat zie je zodra je het paneel opnieuw opent.'))]
-            : h('span', { class: 'hint' }, t('Niet beschikbaar in deze versie van Outlook.'))),
-        MODE === 'read' ? [h('div', { class: 'divider' }),
-          h('span', { class: 'lbl' }, t('Beheer')),
-          h('div', { class: 'setlinks' },
-            link('tag', t('Statussen beheren'), t('Statussen toevoegen, hernoemen en koppelen aan categorieën'), () => go('overzicht', 'statuses')),
-            link('shield', t('Back-up en herstel'), t('Back-up maken, terugzetten en exporteren naar Excel'), () => go('overzicht', 'backup')))] : null,
-        h('div', { class: 'meta', style: 'margin-top:8px' }, t('Versie {v}', { v: VERSION })))));
+        h('div', { class: 'grid2' },
+          h('div', { class: 'field' }, h('span', { class: 'lbl' }, t('Taal')),
+            dropdown({ label: t('Taal'), value: lang, cls: 'wide', options: [{ value: 'auto', label: t('Automatisch') }, { value: 'nl', label: 'Nederlands' }, { value: 'en', label: 'English' }],
+              onChange: v => { transition(() => { lsSet(LANG_KEY, v); detectLang(); document.documentElement.lang = LANG; lastKey = screenKey(); renderNow(); }); } })),
+          h('div', { class: 'field' }, h('span', { class: 'lbl' }, t('Thema')),
+            dropdown({ label: t('Thema'), value: theme, cls: 'wide', options: [{ value: 'auto', label: t('Automatisch') }, { value: 'light', label: t('Licht') }, { value: 'dark', label: t('Donker') }],
+              onChange: v => { transition(() => { lsSet(THEME_KEY, v); applyTheme(); lastKey = screenKey(); renderNow(); }); } }))),
+        h('div', { class: 'field setopts' }, h('span', { class: 'lbl' }, t('Opties')),
+          opt(AUTO_DL_KEY, false, t('Standaard deadline bij een nieuwe status')),
+          opt(REPLY_ACT_KEY, true, t('Na een antwoord status naar "{s}"', { s: S(replyTarget()).label })),
+          MODE === 'read' ? opt(AUTO_CAT_KEY, false, t('Mail met een status-categorie vanzelf toevoegen')) : null,
+          MODE === 'read' ? opt(KEEP_DONE_KEY, false, t('Afgeronde mails bewaren'), on => { if (!on) schedulePurge(500); }) : null,
+          Sync.available() ? opt(SYNC_PREF, true, t('Synchroniseren via je mailbox'), on => { if (on) Sync.pull().then(() => { Sync.push().then(() => render()); }); }) : null,
+          syncNote ? h('span', { class: 'hint' }, syncNote) : null),
+        MODE === 'read' && MULTI.state !== 'ok' && MULTI.state !== 'onbekend' ? h('div', { class: 'hint' },
+          t('Meerdere mails tegelijk werkt nog niet ({r}). Installeer de add-in opnieuw met de nieuwste manifest.xml.', { r: MULTI.state })) : null,
+        MODE === 'read' ? h('div', { class: 'setlinks' },
+          link('tag', t('Statussen beheren'), () => go('overzicht', 'statuses')),
+          link('shield', t('Back-up en herstel'), () => go('overzicht', 'backup'))) : null,
+        h('div', { class: 'meta' }, t('Versie {v}', { v: VERSION })))));
   }
 
   function backupView() {

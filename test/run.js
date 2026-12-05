@@ -21,6 +21,9 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
 
 (async () => {
   const browser = await chromium.launch();
+  /* De meeste tests gaan uit van standaard deadlines (sinds 1.14 standaard uit; test 19 controleert dat). */
+  const NEW_CTX = browser.newContext.bind(browser);
+  browser.newContext = async (o, autoDl = true) => { const c = await NEW_CTX(o); if (autoDl) await c.addInitScript(() => { if (localStorage.getItem('mijnOpvolging.autoDeadline') == null) localStorage.setItem('mijnOpvolging.autoDeadline', 'true'); }); return c; };
   const ctx = await browser.newContext({ reducedMotion: 'reduce', acceptDownloads: true, locale: 'nl-NL', deviceScaleFactor: Number(process.env.SCALE || 1), viewport: { width: 360, height: 820 } });
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
   await ctx.route('**/office.js', r => r.fulfill({ contentType: 'application/javascript', body: MOCK }));
@@ -389,7 +392,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await pick(p, 'Thema', 'dark');
   check(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'thema handmatig op donker');
   await pick(p, 'Thema', 'auto');
-  check(await p.locator('text=Versie 1.13.0').count() === 1, 'versienummer zichtbaar in Instellingen');
+  check(await p.locator('text=Versie 1.14.0').count() === 1, 'versienummer zichtbaar in Instellingen');
   /* taal */
   await pick(p, 'Taal', 'en');
   check(await p.locator('h3', { hasText: 'Settings' }).count() === 1 && await p.locator('button.dd[aria-label="Language"]').count() === 1, 'taal Engels: instellingen in het Engels');
@@ -646,7 +649,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
     await q.evaluate(d => { window.__SELECTED = d; window.__selectItem(null); }, [m1, m3]); await q.waitForTimeout(300);
     check(await q.locator('text=2 mails geselecteerd').count() === 1, 'ook zonder selectie-seintje: paneel ziet de meerdere mails');
     await q.click('button[aria-label="Instellingen"]'); await q.waitForTimeout(150);
-    check(await q.locator('text=Werkt: selecteer meerdere mails').count() === 1, 'Instellingen: "Meerdere mails tegelijk: werkt"');
+    check(await q.locator('text=Meerdere mails tegelijk werkt nog niet').count() === 0, 'Instellingen: geen waarschuwing als meerdere mails werkt');
     await q.click('button[aria-label="Instellingen"]'); await q.waitForTimeout(150);
     await q.evaluate(d => window.__selectMany(d), [m2]); await q.waitForTimeout(300);
     check(await q.locator('.curnote').count() === 1 && await ddVal(q, 'Status') === 'actie', 'terug naar één mail: gewone weergave');
@@ -715,6 +718,39 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
     check(/theme=dark/.test(u), 'groot venster opent in het donkere thema van Outlook');
     await q.evaluate(() => window.__fire('officeThemeChanged', { officeTheme: { bodyBackgroundColor: '#ffffff' } })); await q.waitForTimeout(100);
     check(await q.evaluate(() => (window.__CHILD || []).some(m => /"type":"theme".*"light"|"theme":"light"/.test(m))), 'thema-wissel in Outlook gaat direct door naar het open venster');
+    await c.close();
+  }
+
+  /* 19. Deadlines standaard uit, categorie verwijderen ---------------- */
+  console.log('19. Deadlines standaard uit, categorie verwijderen');
+  {
+    const c = await browser.newContext({ reducedMotion: 'reduce', locale: 'nl-NL', viewport: { width: 360, height: 820 } }, false);
+    await c.route('**/office.js', r => r.fulfill({ contentType: 'application/javascript', body: MOCK }));
+    const q = await c.newPage(); q.on('pageerror', e => errors.push(e.message)); q.on('dialog', d => d.accept());
+    const m = { itemId: 'rc-1', conversationId: 'crc-1', subject: 'Categorie weghalen', from: JAN, to: [ME], date: iso(-20) };
+    await q.addInitScript(cfg => { window.__MOCK = cfg; }, { me: ME.emailAddress, item: m, master: MASTER });
+    await q.goto(`${BASE}app.html?mode=read`); await q.waitForSelector('#app .topnav'); await q.waitForTimeout(200);
+    check(await q.locator('.qs small', { hasText: 'werkdag' }).count() === 0, 'statusknoppen tonen geen standaard deadline');
+    await mark(q, 'actie');
+    let it = (await items(q))[0];
+    check(it && it.type === 'actie' && !it.deadline, 'nieuwe status zonder deadline (standaard uit)');
+    check(await q.locator('button.dd[aria-label="Deadline"]').count() === 1, 'deadline is nog wel in te stellen');
+    await shot(q, '20-categorie-verwijderen.png');
+    await q.locator('button.dd[aria-label="Status"]').first().click(); await q.waitForTimeout(80);
+    check(await q.locator('.popover .ddo.danger', { hasText: 'Categorie verwijderen' }).count() === 1, 'keuzelijst heeft "Categorie verwijderen"');
+    await shot(q, '21-keuzelijst.png');
+    await q.locator('.popover .ddo.danger').click(); await q.waitForTimeout(150);
+    await okModal(q); await q.waitForTimeout(300);
+    check((await items(q)).length === 0, 'mail uit het overzicht na categorie verwijderen');
+    const cats = await q.evaluate(() => Office.context.mailbox.item.categories && new Promise(r => Office.context.mailbox.item.categories.getAsync(x => r((x.value || []).map(c => c.displayName)))));
+    check(Array.isArray(cats) && !cats.includes('Actie'), 'categorie Actie van de mail gehaald');
+    await q.click('button[aria-label="Instellingen"]'); await q.waitForTimeout(150);
+    check(await q.locator('input[aria-label="Standaard deadline bij een nieuwe status"]').isChecked() === false, 'instelling standaard deadline staat uit');
+    await shot(q, '22-instellingen.png');
+    await q.locator('input[aria-label="Standaard deadline bij een nieuwe status"]').check(); await q.waitForTimeout(100);
+    await q.click('button[aria-label="Instellingen"]'); await q.waitForTimeout(150);
+    await mark(q, 'actie');
+    check((await items(q))[0].deadline === workdays(3), 'aangezet: weer standaard deadline van 3 werkdagen');
     await c.close();
   }
 
