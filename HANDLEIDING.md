@@ -163,12 +163,11 @@ Open het overzicht en klik op het **schild-icoon** 🛡.
 
 | Wat | Hoe |
 |---|---|
-| **Back-up downloaden** | Slaat alles op in één bestand, bijvoorbeeld `mijn-opvolging-backup-2026-12-04.json`. **Bewaar het in je OneDrive-map**. |
+| **Back-up downloaden** | Slaat alles op in één bestand, bijvoorbeeld `mijn-opvolging-backup-2026-12-04.json`. **Bewaar het alleen in je werk-OneDrive**. |
 | **Kopiëren** | Lukt downloaden niet? Kopieer de back-up en plak hem in een mail aan jezelf. |
 | **Herinnering** | Is je laatste back-up ouder dan 7 dagen, dan zie je een oranje melding. |
 | **Herstellen** | Kies een back-upbestand of plak de tekst. Je ziet eerst wat erin staat. Kies dan **Vervangen** of **Samenvoegen**. Back-ups van versie 1.0 werken ook. |
 | **Automatische momentopnamen** | Elke dag een kopie (laatste 7 dagen), en vlak voor elk herstel en elke update. |
-| **Exporteren naar Excel** | Een `.csv` met al je mails, status, opmerking, gedelegeerd aan en logboek. |
 
 **Belangrijk:** je gegevens staan op **deze pc**. Voor een nieuwe pc heb je een back-upbestand nodig.
 
@@ -233,7 +232,13 @@ Open het overzicht en klik op het **schild-icoon** 🛡.
 ## Nieuw in v1.17.0 — extra beveiliging
 - **Slot op de add-in:** de add-in mag technisch alleen nog met zijn eigen website en met Microsoft (Office.js) praten. Ook als er ooit per ongeluk iets in de code zou komen, kan die geen gegevens naar een andere server sturen.
 - **Externe afbeeldingen worden nooit geladen** in het leesvenster (de knop "Toch tonen" is weg). Wil je ze zien, klik dan op **Openen in Outlook**. Afbeeldingen die in de mail zelf zitten, blijven gewoon zichtbaar.
-- **Waarschuwing bij back-up, kopiëren en Excel-export:** je krijgt eerst de melding dat het bestand bedrijfsgegevens bevat en alleen op je werk-OneDrive of werk-pc hoort.
+- **Waarschuwing bij back-up en kopiëren:** je krijgt eerst de melding dat het bestand bedrijfsgegevens bevat en alleen op je werk-OneDrive of werk-pc hoort.
 
 ## Nieuw in manifest 1.14
 - Als maker van de add-in staat nu "Mijn opvolging" in plaats van een persoonsnaam. Werkt alles al, dan hoef je niet opnieuw te installeren; doe je het toch, dan zie je de nieuwe naam bij de installatie.
+
+## Nieuw in v1.17.1 — na de veiligheidscontrole
+- **Excel-export verwijderd** (werd niet gebruikt). Daarmee kan ook een onderwerp van een vreemde mail geen formule meer worden in Excel.
+- **Links in het leesvenster:** alleen gewone webadressen (https/http), mail- en telefoonlinks werken. Links die een programma op je pc starten of verborgen code bevatten, zijn onklikbaar. Een website die je opent, ziet niet meer dat je van de add-in komt.
+- **Groot venster:** het paneel accepteert alleen nog berichten van de eigen site.
+- **Back-up terugzetten:** een bestand wordt eerst gecontroleerd. Kapotte of verdachte onderdelen worden overgeslagen en je krijgt daar een melding van.

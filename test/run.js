@@ -294,6 +294,12 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await p.click('.back');
   await p.click('button[title="Groot venster"]');
   check(/mode=dialog/.test(await p.evaluate(() => window.__DIALOG) || ''), 'groot venster wordt geopend');
+  await p.waitForFunction(() => window.__DLG_HANDLERS && window.__DLG_HANDLERS.dialogMessageReceived, null, { timeout: 3000 });
+  { const send = (origin, itemId) => p.evaluate(([o, id]) => { window.__OPENED = null; window.__DLG_HANDLERS.dialogMessageReceived({ message: JSON.stringify({ type: 'open', itemId: id }), origin: o }); }, [origin, itemId]);
+    await send('https://kwaadwillend.test', 'vreemd-1'); await p.waitForTimeout(100);
+    const vreemd = await p.evaluate(() => window.__OPENED);
+    await send(await p.evaluate(() => location.origin), 'eigen-1'); await p.waitForTimeout(100);
+    check(vreemd === null && await p.evaluate(() => window.__OPENED) === 'eigen-1', 'groot venster: berichten van een vreemde herkomst worden genegeerd, van de eigen site niet'); }
   await p.close();
 
   /* 7. Groot venster -------------------------------------------------- */
@@ -345,12 +351,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   check(!!(await data(p)).lastBackup, 'datum laatste back-up opgeslagen');
   await p.click('button:has-text("Kopiëren")'); await p.waitForTimeout(150); await okModal(p); await p.waitForTimeout(200);
   check((await p.evaluate(() => navigator.clipboard.readText())).includes('"app": "mijn-opvolging"'), 'back-up gekopieerd naar klembord');
-  await p.click('button:has-text("Exporteren (.csv)")'); await p.waitForTimeout(150);
-  check(await p.locator('.overlay:has-text("bedrijfsgegevens")').count() === 1, 'Excel-export: eerst waarschuwing over bedrijfsgegevens');
-  const [csv] = await Promise.all([p.waitForEvent('download'), okModal(p)]);
-  const cpath = path.join(require('os').tmpdir(), csv.suggestedFilename()); await csv.saveAs(cpath);
-  const csvText = fs.readFileSync(cpath, 'utf8');
-  check(csvText.startsWith('﻿Onderwerp;Status') && csvText.includes('Sanne akkoord') && csvText.includes('Kees (IT)'), 'Excel-export bevat opmerking en gedelegeerd aan');
+  check(await p.locator('button:has-text("Exporteren")').count() === 0 && !/Excel/.test(await p.locator('#app').innerText()), 'Excel-export is verwijderd');
   await shot(p, '06-backup.png');
   await p.waitForTimeout(1800);
   await p.evaluate(() => localStorage.removeItem('mijnOpvolging.v1'));
@@ -373,6 +374,19 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await p.fill('textarea.ta', JSON.stringify(backup)); await p.click('button:has-text("Controleren")');
   await p.click('button:has-text("Samenvoegen")'); await p.waitForTimeout(200);
   check((await items(p)).length === total, 'samenvoegen vult ontbrekende mail aan');
+  { /* Gemanipuleerd back-upbestand: gevaarlijke sleutel en kapotte onderdelen worden overgeslagen */
+    const bad = JSON.parse(JSON.stringify(backup));
+    const good = Object.values(bad.data.items)[0];
+    bad.data.items = JSON.parse('{"__proto__": {"id": "__proto__", "subject": "x", "polluted": true}}');
+    bad.data.items[good.id] = Object.assign({}, good, { log: 'geen lijst', contacts: 5, deadline: '<b>morgen</b>' });
+    bad.data.items['kapot'] = { id: 'anders', subject: 7 };
+    bad.data.statuses = [{ key: 'actie', label: 'Actie', cat: 'Actie', color: 'red;background:url(https://evil.test/x)', days: 999 }, { key: '<script>', label: 'x', cat: 'x' }];
+    if (!(await p.locator('textarea.ta').count())) { await p.click('button[title="Back-up en herstel"]').catch(() => {}); await p.waitForTimeout(100); }
+    await p.fill('textarea.ta', JSON.stringify(bad)); await p.click('button:has-text("Controleren")'); await p.waitForTimeout(200);
+    const preview = await p.locator('.preview').innerText().catch(() => '');
+    check(/1 mail/.test(preview) && await p.locator('.toast:has-text("overgeslagen")').count() === 1 && await p.evaluate(() => ({}).polluted === undefined), 'back-upcontrole: gevaarlijke en kapotte onderdelen overgeslagen, met melding');
+    await p.click('button:has-text("Annuleren")').catch(() => {}); await p.waitForTimeout(150);
+    if (await p.locator('.back').count()) { await p.click('.back'); await p.waitForTimeout(150); } }
   await p.click('button[title="Back-up en herstel"]');
   check(await p.locator('.snap').count() >= 1, 'momentopnamen zichtbaar');
   await p.fill('textarea.ta', '{"hallo":1}'); await p.click('button:has-text("Controleren")');
@@ -421,7 +435,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await pick(p, 'Thema', 'dark');
   check(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'thema handmatig op donker');
   await pick(p, 'Thema', 'auto');
-  check(await p.locator('text=Versie 1.17.0').count() === 1, 'versienummer zichtbaar in Instellingen');
+  check(await p.locator('text=Versie 1.17.1').count() === 1, 'versienummer zichtbaar in Instellingen');
   /* taal */
   await pick(p, 'Taal', 'en');
   check(await p.locator('h3', { hasText: 'Settings' }).count() === 1 && await p.locator('button.dd[aria-label="Language"]').count() === 1, 'taal Engels: instellingen in het Engels');
@@ -721,12 +735,15 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
       window.__MAILS = { 'm-p2': { itemId: 'm-p2', subject: 'Uit overzicht afronden', from: { displayName: 'Jan', emailAddress: 'j@x.nl' }, body: '<p>Logo: <img id="lg" src="cid:image001.png@01DB1234"></p>', attachments: [{ id: 'at1', name: 'image001.png', isInline: true, contentType: 'image/png' }] } }; });
     await q.reload(); await q.waitForSelector('#app .topnav');
     let pixelHits = 0; await q.route('**/track.example/**', r => { pixelHits++; r.fulfill({ status: 200, contentType: 'image/gif', body: '' }); });
-    await q.evaluate(() => { window.__MAILS = { 'm-p2': { itemId: 'm-p2', subject: 'Uit overzicht afronden', from: { displayName: 'Jan', emailAddress: 'j@x.nl' }, body: '<p>Logo: <img id="lg" src="cid:image001.png@01DB1234"><img id="lg2" src="cid:image001.png@01DB1234"><img id="lg3" src="cid:logo.png@01DB9"><img src="https://track.example/p.gif"></p><div style="background:url(https://track.example/bg.png)">x</div><table id="sig" style="background:#ffffff"><tr><td id="sigt" style="color:#000000">Groet</td></tr></table>', attachments: [{ id: 'at1', name: 'image001.png', isInline: true, contentType: 'image/png' }, { id: 'at2', name: 'logo.png', isInline: false, contentType: 'application/octet-stream' }] } }; });
+    await q.evaluate(() => { window.__MAILS = { 'm-p2': { itemId: 'm-p2', subject: 'Uit overzicht afronden', from: { displayName: 'Jan', emailAddress: 'j@x.nl' }, body: '<p>Logo: <img id="lg" src="cid:image001.png@01DB1234"><img id="lg2" src="cid:image001.png@01DB1234"><img id="lg3" src="cid:logo.png@01DB9"><img src="https://track.example/p.gif"></p><div style="background:url(https://track.example/bg.png)">x</div><table id="sig" style="background:#ffffff"><tr><td id="sigt" style="color:#000000">Groet</td></tr></table><a id="lk1" href="https://example.com/x" ping="https://track.example/ping">web</a><a id="lk2" href="javascript:alert(1)">js</a><a id="lk3" href="ms-msdt:/id x">prog</a><a id="lk4" href=" java&#9;script:alert(1)">verstopt</a><a id="lk5" href="mailto:a@b.nl">mail</a>', attachments: [{ id: 'at1', name: 'image001.png', isInline: true, contentType: 'image/png' }, { id: 'at2', name: 'logo.png', isInline: false, contentType: 'application/octet-stream' }] } }; });
     await q.click('.topnav .tab:has-text("Overzicht")'); await pick(q, 'Filter op map', ''); await q.waitForTimeout(150);
     await q.click('.it:has-text("Uit overzicht afronden")'); await q.waitForTimeout(500);
     check(/^data:image\/png;base64,/.test(await q.locator('iframe.mailframe').evaluate(f => f.contentDocument.getElementById('lg').getAttribute('src'))), 'leesvenster: afbeelding uit de mail zelf (cid) wordt getoond');
     check(await q.locator('iframe.mailframe').evaluate(f => ['lg2', 'lg3'].every(id => /^data:image\/png;base64,/.test(f.contentDocument.getElementById(id).getAttribute('src')))), 'leesvenster: zelfde plaatje twee keer en plaatje zonder afbeeldingstype worden ook getoond');
     check(pixelHits === 0 && await q.locator('.extbar').count() === 1, 'leesvenster: externe afbeeldingen standaard geblokkeerd, met melding');
+    { const L = await q.locator('iframe.mailframe').evaluate(f => { const d = f.contentDocument, g = id => d.getElementById(id); return { l1: g('lk1').getAttribute('href'), rel: g('lk1').getAttribute('rel'), ping: g('lk1').hasAttribute('ping'), l2: g('lk2').hasAttribute('href'), l3: g('lk3').hasAttribute('href'), l4: g('lk4').hasAttribute('href'), l5: g('lk5').getAttribute('href'), ref: !!d.querySelector('meta[name=referrer][content=no-referrer]') }; });
+      check(L.l1 === 'https://example.com/x' && /noreferrer/.test(L.rel) && !L.ping && L.l5 === 'mailto:a@b.nl' && L.ref, 'leesvenster: gewone links blijven werken, zonder herkomst en zonder ping');
+      check(!L.l2 && !L.l3 && !L.l4, 'leesvenster: javascript-, programma- en verstopte links worden onklikbaar'); }
     { const sig = await q.locator('iframe.mailframe').evaluate(f => { const d = f.contentDocument, cs = e => getComputedStyle(d.getElementById(e)); return { th: document.documentElement.dataset.theme, bg: cs('sig').backgroundColor, fg: cs('sigt').color, filt: getComputedStyle(d.documentElement).filter }; });
       const fgR = parseInt((sig.fg.match(/\d+/) || ['0'])[0], 10);
       if (sig.th === 'dark') check(sig.bg === 'rgba(0, 0, 0, 0)' && fgR > 180 && sig.filt === 'none', 'leesvenster donker: witte handtekening wordt niet zwart, donkere tekst wordt licht (' + JSON.stringify(sig) + ')');

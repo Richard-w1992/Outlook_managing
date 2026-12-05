@@ -15,7 +15,7 @@
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
   const AUTO_DL_KEY = 'mijnOpvolging.autoDeadline';   /* standaard deadline per status (standaard uit) */
-  const VERSION = '1.17.0';
+  const VERSION = '1.17.1';
   const CHUNK = 24000;
   const DATA_VERSION = 2;
   const MAX_AUTO_SNAPS = 7;
@@ -112,8 +112,7 @@
     'Automatische momentopnamen': 'Automatic snapshots',
     'Elke dag bewaart de add-in automatisch een kopie (laatste 7 dagen), en vlak voor elk herstel of elke update. Hiermee draai je een vergissing terug. Let op: deze kopieën staan op deze pc; maak voor een nieuwe pc een back-up hierboven.': 'Every day the add-in automatically keeps a copy (last 7 days), and just before every restore or update. Use these to undo a mistake. Note: these copies are stored on this PC; for a new PC, make a backup above.',
     '{a} mails · {c} opmerkingen': '{a} emails · {c} notes', 'Terugzetten…': 'Restore…', 'Nog geen momentopnamen. De eerste wordt morgen gemaakt.': 'No snapshots yet. The first one is made tomorrow.',
-    'Exporteren naar Excel': 'Export to Excel', 'Een overzicht van al je mails, opmerkingen en logboeken om te lezen, filteren of bewaren. Een Excel-bestand kun je niet gebruiken om te herstellen; gebruik daarvoor de back-up.': 'An overview of all your emails, notes and logs to read, filter or keep. You cannot restore from an Excel file; use the backup for that.',
-    'Exporteren (.csv)': 'Export (.csv)', 'Excel-bestand gedownload.': 'Excel file downloaded.', 'Downloaden lukt niet in deze versie van Outlook.': 'Downloading is not possible in this version of Outlook.',
+    'Downloaden lukt niet in deze versie van Outlook.': 'Downloading is not possible in this version of Outlook.',
     'In de back-up: ': 'In the backup: ', '{a} mails, {b} open, {c} opmerkingen': '{a} emails, {b} open, {c} notes', 'Bron: {s}': 'Source: {s}', 'Nu in je overzicht: ': 'Now in your overview: ', '{a} mails, {c} opmerkingen': '{a} emails, {c} notes',
     'Vervangen': 'Replace', ': je huidige gegevens worden vervangen door de back-up. ': ': your current data is replaced by the backup. ', 'Samenvoegen': 'Merge',
     ': wat ontbreekt wordt aangevuld, niets wordt verwijderd. In beide gevallen wordt eerst automatisch een momentopname gemaakt, zodat je dit kunt terugdraaien.': ': missing items are added, nothing is deleted. In both cases a snapshot is made first, so you can undo this.',
@@ -179,11 +178,8 @@
     'Categorie verwijderen': 'Remove category', 'De categorie van deze mail verwijderen?': 'Remove the category from this email?',
     'De mail gaat uit je overzicht, inclusief opmerking en logboek.': 'The email leaves your overview, including note and log.', 'Categorie verwijderd': 'Category removed',
     'Uit je overzicht gehaald. De categorie staat nog op de mail; haal hem daar weg in Outlook.': 'Removed from your overview. The category is still on the email; remove it there in Outlook.',
-    'Beheer': 'Manage', 'Versie {v}': 'Version {v}', 'Statussen toevoegen, hernoemen en koppelen aan categorieën': 'Add, rename and link statuses to categories', 'Back-up maken, terugzetten en exporteren naar Excel': 'Make a backup, restore and export to Excel',
+    'Beheer': 'Manage', 'Versie {v}': 'Version {v}', 'Statussen toevoegen, hernoemen en koppelen aan categorieën': 'Add, rename and link statuses to categories', 'Back-up maken en terugzetten': 'Make a backup and restore',
     'De knoppen in het lint volgen altijd de taal van Outlook.': 'The ribbon buttons always follow the Outlook language.', 'Taal: {l}': 'Language: {l}', 'Thema: {l}': 'Theme: {l}',
-    /* csv */
-    'Onderwerp': 'Subject', 'Met': 'With', 'Richting': 'Direction', 'Huidige opmerking': 'Current note', 'Datum/tijd': 'Date/time', 'Logboek-type': 'Log type', 'Tekst': 'Text',
-    'Eerdere opmerking': 'Earlier note', 'Antwoord ontvangen': 'Reply received', 'Nieuwe mail': 'New email', 'Heropend': 'Reopened', 'Status gewijzigd': 'Status changed', 'Gemarkeerd': 'Marked', 'Gedelegeerd': 'Delegated',
   };
   /* Logboekregels worden in het Nederlands bewaard en bij tonen vertaald */
   const EN_LOG = [
@@ -612,6 +608,8 @@
     },
   };
 
+  /* Alleen berichten van de eigen site accepteren (oudere Outlook-versies geven geen herkomst mee; die regelt Office zelf) */
+  const ownOrigin = a => !a || a.origin == null || a.origin === '' || a.origin === location.origin;
   /* Berichten tussen paneel en groot venster (dat heeft in de nieuwe Outlook eigen opslag). In stukken, i.v.m. maximale berichtgrootte. */
   function sendChunked(send, msg) {
     const text = JSON.stringify(msg); const id = uid(); const n = Math.max(1, Math.ceil(text.length / CHUNK));
@@ -721,14 +719,53 @@
   /* ------------------------------------------------------------------ */
   /* Back-up, herstel en export                                          */
   /* ------------------------------------------------------------------ */
+  /* Back-upbestand controleren voordat het teruggezet kan worden: alleen gewone gegevens, juiste soorten velden,
+     geen gevaarlijke sleutels (zoals __proto__). Wat niet klopt, wordt overgeslagen. */
+  const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+  function cleanBackupData(input) {
+    const deep = (v, depth) => {
+      if (depth > 8) return null;
+      if (Array.isArray(v)) return v.slice(0, 5000).map(x => deep(x, depth + 1));
+      if (v && typeof v === 'object') { const o = {}; for (const [k, x] of Object.entries(v)) if (!BAD_KEYS.has(k)) o[k] = deep(x, depth + 1); return o; }
+      if (typeof v === 'string') return v.slice(0, 20000);
+      return typeof v === 'number' && isFinite(v) || typeof v === 'boolean' || v === null ? v : null;
+    };
+    const d = deep(input, 0) || {};
+    const isStr = v => typeof v === 'string';
+    const items = {}; let dropped = 0;
+    for (const [k, it] of Object.entries(d.items || {})) {
+      if (!it || typeof it !== 'object' || Array.isArray(it) || !isStr(it.id) || it.id !== k || !isStr(it.subject)) { dropped++; continue; }
+      it.status = it.status === 'afgerond' ? 'afgerond' : 'open';
+      if (!isStr(it.type)) it.type = 'actie';
+      it.log = Array.isArray(it.log) ? it.log.filter(e => e && typeof e === 'object' && !Array.isArray(e) && isStr(e.ts) && !isNaN(Date.parse(e.ts)) && isStr(e.kind) && isStr(e.text)) : [];
+      it.contacts = Array.isArray(it.contacts) ? it.contacts.filter(c => c && typeof c === 'object').map(c => ({ name: isStr(c.name) ? c.name : '', email: isStr(c.email) ? c.email : '' })) : [];
+      it.itemIds = Array.isArray(it.itemIds) ? it.itemIds.filter(isStr) : [];
+      for (const f of ['mainItemId', 'replyItemId', 'conversationId', 'mailDate', 'doneAt', 'created', 'updated', 'direction', 'role', 'catSynced']) if (it[f] != null && !isStr(it[f])) it[f] = null;
+      if (!isStr(it.delegatedTo)) it.delegatedTo = '';
+      if (it.deadline != null && !(isStr(it.deadline) && /^\d{4}-\d{2}-\d{2}$/.test(it.deadline))) it.deadline = null;
+      if (it.note != null && !(typeof it.note === 'object' && !Array.isArray(it.note) && isStr(it.note.text))) it.note = null;
+      if (it.mailCats != null && (typeof it.mailCats !== 'object' || Array.isArray(it.mailCats))) it.mailCats = {};
+      items[k] = it;
+    }
+    d.items = items;
+    if (Array.isArray(d.statuses)) {
+      d.statuses = d.statuses.filter(st => st && typeof st === 'object' && isStr(st.key) && /^[a-z0-9_-]{1,40}$/i.test(st.key) && isStr(st.label) && isStr(st.cat))
+        .map(st => Object.assign(st, { color: /^Preset\d{1,2}$/.test(st.color) ? st.color : 'Preset12', days: typeof st.days === 'number' ? Math.max(0, Math.min(60, Math.round(st.days))) : 0 }));
+    } else delete d.statuses;
+    if (d.deleted != null) { const del = {}; if (typeof d.deleted === 'object' && !Array.isArray(d.deleted)) for (const [k, v] of Object.entries(d.deleted)) if (isStr(v)) del[k] = v; d.deleted = del; }
+    for (const f of ['lastBackup', 'lastSnapshot', 'updated', 'statusesUpdated']) if (d[f] != null && !isStr(d[f])) d[f] = null;
+    return { data: d, dropped };
+  }
   const Backup = {
     build() { return JSON.stringify({ app: 'mijn-opvolging', format: DATA_VERSION, exported: new Date().toISOString(), data: Store.data }, null, 1); },
     fileName() { return `mijn-opvolging-backup-${today()}.json`; },
     markDone() { Store.data.lastBackup = new Date().toISOString(); Store.write(); },
     parse(text) {
       let o; try { o = JSON.parse(text); } catch (e) { throw new Error(t('Dit is geen geldig back-upbestand (geen JSON).')); }
-      if (!o || o.app !== 'mijn-opvolging' || !o.data || typeof o.data.items !== 'object') throw new Error(t('Dit bestand is geen back-up van Mijn opvolging.'));
-      o.data = migrate(clone(o.data));
+      if (!o || o.app !== 'mijn-opvolging' || !o.data || typeof o.data !== 'object' || !o.data.items || typeof o.data.items !== 'object' || Array.isArray(o.data.items)) throw new Error(t('Dit bestand is geen back-up van Mijn opvolging.'));
+      const c = cleanBackupData(o.data);
+      o.data = migrate(c.data); o.dropped = c.dropped;
+      o.exported = typeof o.exported === 'string' && !isNaN(Date.parse(o.exported)) ? o.exported : null;
       return o;
     },
     summary(data) {
@@ -759,20 +796,9 @@
       }
       return Store.save();
     },
-    csv() {
-      const q = v => { const s = String(v == null ? '' : v); return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-      const rows = [[t('Onderwerp'), t('Status'), t('Deadline'), t('Met'), t('Gedelegeerd aan'), t('Richting'), t('Huidige opmerking'), t('Datum/tijd'), t('Logboek-type'), t('Tekst')]];
-      const KIND = { note: t('Eerdere opmerking'), sent: t('Verstuurd'), reply: t('Antwoord ontvangen'), mail: t('Nieuwe mail'), deadline: t('Deadline'), done: t('Afgerond'), reopen: t('Heropend'), type: t('Status gewijzigd'), created: t('Gemarkeerd'), delegate: t('Gedelegeerd') };
-      for (const it of sortItems(Store.items())) {
-        const base = [it.subject, itemLabel(it), it.deadline || '', contactText(it), it.delegatedTo || '', it.direction, noteText(it)];
-        const log = it.log && it.log.length ? it.log : [{ ts: it.created, kind: 'created', text: '' }];
-        for (const e of log) { const d = new Date(e.ts); rows.push([...base, `${toDateStr(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`, KIND[e.kind] || e.kind, e.kind === 'note' ? e.text : tLog(e.text)]); }
-      }
-      return '﻿' + rows.map(r => r.map(q).join(';')).join('\r\n');
-    },
   };
-  /* Waarschuwing voordat bedrijfsgegevens de add-in verlaten (back-up, kopiëren, Excel) */
-  const confirmSensitive = action => ask(h('div', null, h('p', null, h('b', null, t('Let op: bedrijfsgegevens'))), h('p', null, t('Dit bestand bevat bedrijfsgegevens: onderwerpen, namen, opmerkingen en logboeken. Bewaar het alleen op je werk-OneDrive of je werk-pc, nooit op een privé-locatie, usb-stick of in privé-mail.'))),
+  /* Waarschuwing voordat bedrijfsgegevens de add-in verlaten (back-up downloaden of kopiëren) */
+  const confirmSensitive = action => ask(h('div', null, h('p', null, h('b', null, t('Let op: bedrijfsgegevens'))), h('p', null, t('De back-up bevat bedrijfsgegevens: onderwerpen, namen, opmerkingen en logboeken. Bewaar het alleen op je werk-OneDrive of je werk-pc, nooit op een privé-locatie, usb-stick of in privé-mail.'))),
     { title: action, ok: t('Ik begrijp het, doorgaan') });
   function download(name, text, mime) {
     try {
@@ -897,7 +923,7 @@
     Office.context.ui.displayDialogAsync(url, { height: 85, width: 80, displayInIframe: false, promptBeforeOpen: false }, r => {
       if (r.status !== Office.AsyncResultStatus.Succeeded) { toast('Kon het grote venster niet openen.', true); if (onClose) onClose(); return; }
       const dlg = r.value; OPEN_DLG = dlg;
-      dlg.addEventHandler(Office.EventType.DialogMessageReceived, a => receiveChunked(a.message, msg => {
+      dlg.addEventHandler(Office.EventType.DialogMessageReceived, a => ownOrigin(a) && receiveChunked(a.message, msg => {
         if (msg.type === 'open') openMail(msg.itemId);
         if (msg.type === 'body' && msg.itemId && dlg.messageChild) {
           loadBody(msg.itemId).then(b => b, e => ({ error: String((e && e.message) || e) }))
@@ -1329,6 +1355,17 @@
     try { doc = new DOMParser().parseFromString(String(html || ''), 'text/html'); } catch (e) { return { head: '', body: String(html || '').replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]), ext: 0, missing: 0 }; }
     let ext = 0, missing = 0;
     doc.querySelectorAll('script,meta,base,link[rel~="prefetch"],link[rel~="preload"],link[rel~="dns-prefetch"],link[rel~="preconnect"]').forEach(n => n.remove());
+    /* Links: alleen gewone webadressen, mail en telefoon; geen herkomst meesturen. Andere soorten (javascript:, file:, programma-links) worden onklikbaar. */
+    let links = 0;
+    doc.querySelectorAll('a, area').forEach(a => {
+      ['href', 'xlink:href'].forEach(attr => {
+        if (!a.hasAttribute(attr)) return;
+        const raw = (a.getAttribute(attr) || '').replace(/[\u0000-\u0020\u007f-\u009f]/g, '');
+        if (/^(https?:\/\/|mailto:|tel:)/i.test(raw)) { a.setAttribute(attr, raw); return; }
+        a.removeAttribute(attr); a.setAttribute('data-mo-link', 'geblokkeerd'); links++;
+      });
+      a.removeAttribute('ping'); a.setAttribute('rel', 'noopener noreferrer'); a.setAttribute('referrerpolicy', 'no-referrer');
+    });
     doc.querySelectorAll('img').forEach(img => {
       const src = (img.getAttribute('src') || '').trim();
       if (/^(data|blob):/i.test(src)) return;
@@ -1353,7 +1390,7 @@
     const body = doc.body;
     const wrapStyle = [body.getAttribute('style') || '', body.getAttribute('bgcolor') ? 'background-color:' + body.getAttribute('bgcolor') : '', body.getAttribute('text') ? 'color:' + body.getAttribute('text') : ''].filter(Boolean).join(';');
     const head = Array.from(doc.head.querySelectorAll('style')).map(n => n.outerHTML).join('');
-    return { head, body: (wrapStyle ? '<div style="' + wrapStyle.replace(/"/g, '&quot;') + '">' : '<div>') + body.innerHTML + '</div>', ext, missing };
+    return { head, body: (wrapStyle ? '<div style="' + wrapStyle.replace(/"/g, '&quot;') + '">' : '<div>') + body.innerHTML + '</div>', ext, missing, links };
   }
   function mailReader(it, fill) {
     const ids = [['main', it.mainItemId, it.direction === 'verstuurd' ? t('Jouw mail') : t('Ontvangen mail')], ['reply', it.replyItemId, t('Antwoord')]].filter(x => x[1]);
@@ -1379,7 +1416,7 @@
         h('button', { class: 'b sub sm', type: 'button', onclick: () => openMail(id) }, t('Openen in Outlook')));
       const pageBg = dark ? (getComputedStyle(document.documentElement).getPropertyValue('--card').trim() || '#252525') : '#ffffff';
       const baseCss = 'html{background:' + pageBg + '}body{margin:0;padding:18px 22px;font:14px/1.55 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:' + (dark ? '#e6e6e6' : '#242424') + ';background:transparent;word-wrap:break-word}img{max-width:100%;height:auto}img[data-mo-blocked]{background:rgba(128,128,128,.14);outline:1px dashed rgba(128,128,128,.45);outline-offset:-1px}' + (dark ? 'a{color:#60a9e8}' : '');
-      frame.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + csp + '"><base target="_blank"><style>' + baseCss + '</style>' + pm.head + '</head><body>' + pm.body + '</body></html>';
+      frame.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + csp + '"><meta name="referrer" content="no-referrer"><base target="_blank"><style>' + baseCss + '</style>' + pm.head + '</head><body>' + pm.body + '</body></html>';
       if (!fill) frame.addEventListener('load', () => { try { frame.style.height = Math.min(4000, frame.contentDocument.documentElement.scrollHeight + 4) + 'px'; } catch (e) { /* */ } });
       body = h('div', { class: 'mailbox' }, frame);
     }
@@ -2155,18 +2192,11 @@
           snaps.length ? snaps.map(s => { const ss = Backup.summary(s.data); return h('div', { class: 'snap' },
             h('div', { class: 'm' }, `${fmtTs(s.ts)} — ${t(s.reason)}`, h('small', null, t('{a} mails · {c} opmerkingen', { a: ss.items, c: ss.notes }))),
             h('button', { class: 'b sm', type: 'button', onclick: () => { state.restore = { data: migrate(clone(s.data)), source: t('momentopname van {t}', { t: fmtTs(s.ts) }), summary: ss }; render(); } }, t('Terugzetten…'))); })
-            : h('div', { class: 'meta' }, t('Nog geen momentopnamen. De eerste wordt morgen gemaakt.'))),
-        h('div', { class: 'card' },
-          h('h3', null, t('Exporteren naar Excel')),
-          h('div', { class: 'hint' }, t('Een overzicht van al je mails, opmerkingen en logboeken om te lezen, filteren of bewaren. Een Excel-bestand kun je niet gebruiken om te herstellen; gebruik daarvoor de back-up.')),
-          h('div', { class: 'row' }, h('button', { class: 'b', type: 'button', onclick: async () => {
-            if (!(await confirmSensitive(t('Exporteren (.csv)')))) return;
-            if (download(`mijn-opvolging-${today()}.csv`, Backup.csv(), 'text/csv;charset=utf-8')) toast('Excel-bestand gedownload.');
-            else toast('Downloaden lukt niet in deze versie van Outlook.', true);
-          } }, icon('sheet'), t('Exporteren (.csv)')))))));
+            : h('div', { class: 'meta' }, t('Nog geen momentopnamen. De eerste wordt morgen gemaakt.'))))));
   }
   function checkRestore(text, source) {
-    try { const o = Backup.parse(text); state.restore = { data: o.data, source: t('{s} (gemaakt {t})', { s: t(source), t: fmtTs(o.exported) }), summary: Backup.summary(o.data) }; render(); }
+    try { const o = Backup.parse(text); state.restore = { data: o.data, source: o.exported ? t('{s} (gemaakt {t})', { s: t(source), t: fmtTs(o.exported) }) : t(source), summary: Backup.summary(o.data) }; render();
+      if (o.dropped) toast(t('{n} onderdeel/onderdelen uit de back-up overgeslagen, omdat ze niet klopten.', { n: o.dropped }), true); }
     catch (e) { toast(e.message, true); }
   }
   function restorePreview(r) {
@@ -2321,7 +2351,7 @@
       if (msg.type === 'theme' && (msg.theme === 'dark' || msg.theme === 'light')) { document.documentElement.dataset.theme = msg.theme; render(); }
     };
     try {
-      Office.context.ui.addHandlerAsync(Office.EventType.DialogParentMessageReceived, a => receiveChunked(a.message, onMsg), () => {
+      Office.context.ui.addHandlerAsync(Office.EventType.DialogParentMessageReceived, a => ownOrigin(a) && receiveChunked(a.message, onMsg), () => {
         Office.context.ui.messageParent(JSON.stringify({ type: 'hello' }));
       });
     } catch (e) { console.warn(e); }

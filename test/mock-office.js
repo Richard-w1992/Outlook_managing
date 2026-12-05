@@ -68,7 +68,7 @@
           saveAsync: cb => { localStorage.setItem('__mockRoam', JSON.stringify(rs)); window.__ROAM = Object.assign({}, rs); log.push(['roam', Object.keys(rs)]); ok(cb); } };
       })(),
       ui: {
-        displayDialogAsync: (url, opts, cb) => { log.push(['dialog', url]); window.__DIALOG = url; ok(cb, { addEventHandler() {}, messageChild: m => { (window.__CHILD = window.__CHILD || []).push(m); } }); },
+        displayDialogAsync: (url, opts, cb) => { log.push(['dialog', url]); window.__DIALOG = url; ok(cb, { addEventHandler(type, fn) { (window.__DLG_HANDLERS = window.__DLG_HANDLERS || {})[type] = fn; }, messageChild: m => { (window.__CHILD = window.__CHILD || []).push(m); } }); },
         /* Groot venster: net als in de nieuwe Outlook heeft het geen toegang tot de opslag van het paneel.
            Deze nabootsing speelt "paneel": antwoordt op hello met de gegevens en bewaart wat terugkomt. */
         messageParent: msg => {
