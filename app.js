@@ -15,7 +15,7 @@
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
   const AUTO_DL_KEY = 'mijnOpvolging.autoDeadline';   /* standaard deadline per status (standaard uit) */
-  const VERSION = '1.15.1';
+  const VERSION = '1.16.0';
   const CHUNK = 24000;
   const DATA_VERSION = 2;
   const MAX_AUTO_SNAPS = 7;
@@ -25,7 +25,6 @@
   /* Statussen = jouw Outlook-categorieën. Kleur alleen gebruikt als de categorie nog niet bestaat. */
   /* Standaardlijst; je eigen lijst staat in Store.data.statuses (aan te passen via Statussen beheren). */
   const DEFAULT_STATUSES = [
-    { key: 'opmerking',   label: 'Opmerking',         cat: 'Opmerking',         color: 'Preset8', days: 0 },
     { key: 'actie',       label: 'Actie',             cat: 'Actie',             color: 'Preset0', days: 3 },
     { key: 'gedelegeerd', label: 'Gedelegeerd',       cat: 'Gedelegeerd',       color: 'Preset7', days: 3, waits: true, delegate: true },
     { key: 'antwoord',    label: 'Antwoord verwacht', cat: 'Antwoord verwacht', color: 'Preset1', days: 3, waits: true },
@@ -42,8 +41,8 @@
   const autoDeadline = () => lsGet(AUTO_DL_KEY, false) === true;
   const defaultDeadline = k => (autoDeadline() && S(k).days ? addWorkdays(S(k).days) : null);
   const visibleStatuses = cur => Object.values(STATUS).filter(st => !st.hidden || st.key === cur);
-  const LEGACY_CATS = { 'Wacht op info': 'antwoord', '⏳ Wacht op antwoord': 'antwoord', '📥 Zelf doen': 'actie', '📝 Opmerking': 'opmerking' };
-  const TYPE_MIGRATE = { wachtinfo: 'antwoord', wacht: 'antwoord', zelf: 'actie', notitie: 'opmerking' };
+  const LEGACY_CATS = { 'Wacht op info': 'antwoord', '⏳ Wacht op antwoord': 'antwoord', '📥 Zelf doen': 'actie', '📝 Opmerking': 'actie' };
+  const TYPE_MIGRATE = { opmerking: 'actie', wachtinfo: 'antwoord', wacht: 'antwoord', zelf: 'actie', notitie: 'actie' };
   /* Outlook-categoriekleuren Preset0 … Preset24 */
   const PRESET_HEX = ['#e74856', '#f7630c', '#b4693d', '#f2c811', '#13a10e', '#00b7c3', '#8a8a3a', '#2f80ed', '#8764b8', '#c30052',
     '#69797e', '#4a5459', '#a0a0a0', '#6e6e6e', '#3b3a39', '#a4262c', '#ca5010', '#7a4f2a', '#c19c00', '#107c10',
@@ -63,7 +62,7 @@
   /* Engelse vertalingen; sleutel = Nederlandse tekst, {x} = invulwaarde */
   const EN = {
     'Deze mail': 'This email', 'Overzicht': 'Overview', 'Opvolgen': 'Follow up', 'Mijn opvolging — overzicht': 'My follow-up — overview',
-    'Met opmerking': 'With note', 'Alleen mails met een opmerking': 'Only emails with a note', 'open': 'open', 'te laat': 'overdue', 'wacht op antwoord': 'awaiting reply', 'Verzonden': 'Sent', 'Alles': 'All', 'Alle': 'All', 'Geen': 'None', '3 werkdg': '3 workdays', 'over {n} dg': 'in {n} d', '{n} dg te laat': '{n} d overdue', '{n} dg': '{n} d', 'over {n} dag': 'in {n} day', 'over {n} dagen': 'in {n} days', '{n} dag te laat': '{n} day overdue', '{n} dagen te laat': '{n} days overdue', 'afgerond': 'done', 'Logboek': 'Log', 'Alles tonen': 'Show all', 'Inklappen': 'Collapse', '{n} opmerking': '{n} note', '{n} opmerkingen': '{n} notes', 'Opgeslagen': 'Saved', 'wordt automatisch bewaard': 'saved automatically', 'Opmerking toevoegen…': 'Add a note…', 'klik om uit te klappen': 'click to expand', 'Open in Outlook': 'Open in Outlook', '+1 dag': '+1 day', '+1 week': '+1 week', 'Laatste back-up: nooit': 'Last backup: never', 'Back-up maken': 'Make backup', 'Zoeken…': 'Search…', 'Zoeken in onderwerp, afzender…': 'Search subject, sender…', 'Geef een status — de mail komt direct in je overzicht.': 'Pick a status — the email goes straight into your overview.', 'Deadline, opmerking en "aan wie" vul je daarna in.': 'Deadline, note and "to whom" can be filled in afterwards.', 'Opgeslagen — je kunt verzenden': 'Saved — you can send', 'alleen voor jou': 'only for you', 'Opgeslagen — vorige opmerking staat in het logboek': 'Saved — previous note is in the log', 'Van': 'From', 'Aan': 'To', 'verstuurd': 'sent', 'ontvangen': 'received', 'Verzonden items': 'Sent Items',
+    'Weet je het zeker? {n} mails uit je overzicht verwijderen.': 'Are you sure? Remove {n} emails from your overview.', 'Opmerking, deadline en logboek gaan weg en de statuscategorie gaat van de mail af. De mails zelf blijven gewoon in Outlook staan.': 'Note, deadline and log are removed and the status category is taken off. The emails themselves stay in Outlook.', '{n} verwijderd uit je overzicht': '{n} removed from your overview', 'Alleen mails met een opmerking': 'Only emails with a note', 'open': 'open', 'te laat': 'overdue', 'wacht op antwoord': 'awaiting reply', 'Verzonden': 'Sent', 'Alles': 'All', 'Alle': 'All', 'Geen': 'None', '3 werkdg': '3 workdays', 'over {n} dg': 'in {n} d', '{n} dg te laat': '{n} d overdue', '{n} dg': '{n} d', 'over {n} dag': 'in {n} day', 'over {n} dagen': 'in {n} days', '{n} dag te laat': '{n} day overdue', '{n} dagen te laat': '{n} days overdue', 'afgerond': 'done', 'Logboek': 'Log', 'Alles tonen': 'Show all', 'Inklappen': 'Collapse', '{n} opmerking': '{n} note', '{n} opmerkingen': '{n} notes', 'Opgeslagen': 'Saved', 'wordt automatisch bewaard': 'saved automatically', 'Opmerking toevoegen…': 'Add a note…', 'klik om uit te klappen': 'click to expand', 'Open in Outlook': 'Open in Outlook', '+1 dag': '+1 day', '+1 week': '+1 week', 'Laatste back-up: nooit': 'Last backup: never', 'Back-up maken': 'Make backup', 'Zoeken…': 'Search…', 'Zoeken in onderwerp, afzender…': 'Search subject, sender…', 'Geef een status — de mail komt direct in je overzicht.': 'Pick a status — the email goes straight into your overview.', 'Deadline, opmerking en "aan wie" vul je daarna in.': 'Deadline, note and "to whom" can be filled in afterwards.', 'Opgeslagen — je kunt verzenden': 'Saved — you can send', 'alleen voor jou': 'only for you', 'Opgeslagen — vorige opmerking staat in het logboek': 'Saved — previous note is in the log', 'Van': 'From', 'Aan': 'To', 'verstuurd': 'sent', 'ontvangen': 'received', 'Verzonden items': 'Sent Items',
     'Open': 'Open', 'Te laat': 'Overdue', 'Afgerond': 'Done', 'Vandaag': 'Today', 'Komende 7 dagen': 'Next 7 days', 'Later': 'Later', 'Zonder deadline': 'No deadline',
     'Morgen': 'Tomorrow', '3 werkdagen': '3 working days', '1 week': '1 week', '2 weken': '2 weeks', 'Geen': 'None',
     'Status': 'Status', 'Deadline': 'Deadline', 'Opmerking': 'Note', 'Opslaan': 'Save', 'Bijwerken': 'Update', 'Annuleren': 'Cancel', 'OK': 'OK', 'Bevestigen': 'Confirm',
@@ -530,6 +529,16 @@
       d.statusesUpdated = now; n++;
     }
     for (const it of Object.values(d.items || {})) if (it.type === 'wachtinfo') { it.type = 'antwoord'; it.updated = now; n++; }
+    /* v1.16: status "Opmerking" vervalt (filter op opmerkingen vervangt hem); die mails worden Actie */
+    const j = list.findIndex(st => st.key === 'opmerking');
+    if (j >= 0) {
+      const o = list.splice(j, 1)[0];
+      const act = list.find(st => st.key === 'actie') || (list.splice(0, 0, clone(DEFAULT_STATUSES.find(st => st.key === 'actie'))), list[0]);
+      act.oldCats = [...new Set([...(act.oldCats || []), o.cat, ...(o.oldCats || [])])].filter(c => c && c !== act.cat);
+      d.dropCats = [...new Set([...(d.dropCats || []), o.cat])];
+      d.statusesUpdated = now; n++;
+    }
+    for (const it of Object.values(d.items || {})) if (it.type === 'opmerking') { it.type = 'actie'; it.catFix = true; it.updated = now; n++; }
     return n;
   }
   function migrate(data) {
@@ -540,7 +549,7 @@
     if ((data.version || 1) >= DATA_VERSION) return data;
     for (const it of Object.values(data.items)) {
       it.type = TYPE_MIGRATE[it.type] || it.type;
-      if (!DEFAULT_STATUSES.some(d => d.key === it.type)) it.type = 'opmerking';
+      if (!DEFAULT_STATUSES.some(d => d.key === it.type)) it.type = 'actie';
       it.log = it.log || [];
       if (!('note' in it)) {
         const i = it.log.findIndex(e => e.kind === 'note');
@@ -559,7 +568,7 @@
       catch (e) { console.error(e); this.data = this.empty(); }
       if (!this.data.items) this.data.items = {};
       const before = this.data.version || 1;
-      const hadWacht = (this.data.statuses || []).some(st => st.key === 'wachtinfo') || Object.values(this.data.items).some(it => it.type === 'wachtinfo');
+      const hadWacht = (this.data.statuses || []).some(st => st.key === 'wachtinfo' || st.key === 'opmerking') || Object.values(this.data.items).some(it => it.type === 'wachtinfo' || it.type === 'opmerking');
       migrate(this.data); rebuildStatus();
       if (hadWacht && before >= DATA_VERSION) this.write();
       if (before < DATA_VERSION && Object.keys(this.data.items).length) {
@@ -969,6 +978,19 @@
   /* Op de achtergrond: lege onderwerpen/namen aanvullen door de mail zelf even te laden */
   async function repairItems() {
     const m = mb(); if (!m || typeof m.loadItemByIdAsync !== 'function' || !hasSet('1.15')) return;
+    /* mails die van Opmerking naar Actie gingen: categorie op de mail meeveranderen */
+    for (const it of Store.items().filter(i => i.catFix).slice(0, 30)) {
+      const ids = [...new Set([it.mainItemId, ...Object.keys(it.mailCats || {})].filter(Boolean))];
+      let ok = true; for (const id of ids) if (!(await setCatOnMail(id, itemKey(it)))) ok = false;
+      const cur = Store.get(it.id); if (cur) { delete cur.catFix; Store.put(cur); }
+      void ok;
+    }
+    /* vervallen categorie ("Opmerking") uit je Outlook-categorielijst halen */
+    const drop = (Store.data.dropCats || []).filter(c => !Object.values(STATUS).some(st => st.cat === c) && c !== DONE.cat);
+    if (drop.length && m.masterCategories && m.masterCategories.removeAsync && !Store.items().some(i => i.catFix)) {
+      try { await pa(cb => m.masterCategories.removeAsync(drop, cb)); } catch (e) { console.warn('categorie verwijderen', e); }
+      Store.data.dropCats = []; Store.save(); loadCategoryColors().catch(() => {});
+    }
     const todo = Store.items().filter(i => i.mainItemId && (NO_SUBJ(i.subject) || !(i.contacts || []).length)).slice(0, 20);
     let n = 0;
     for (const it of todo) {
@@ -1313,7 +1335,9 @@
   /* v1.14: compacte weergave (onderwerp boven, alleen de naam, deadline */
   /* als datum, opmerking slaat zichzelf op, logboek ingeklapt)          */
   /* ------------------------------------------------------------------ */
-  const ORDER = ['antwoord', 'actie', 'gedelegeerd', 'opmerking'];
+  const ORDER = ['antwoord', 'actie', 'gedelegeerd'];
+  const CHIP_ORDER = ['actie', 'antwoord', 'gedelegeerd'];
+  const byChip = (a, b) => { const x = CHIP_ORDER.indexOf(a.key), y = CHIP_ORDER.indexOf(b.key); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); };
   const byOrder = (a, b) => { const x = ORDER.indexOf(a.key), y = ORDER.indexOf(b.key); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); };
   const shortName = n => { const s = String(n || '').trim(); const p = s.split(/\s+[|·–—-]\s+|\s*\|\s*/)[0].trim(); return p || s; };
   const contactShort = it => (it.contacts || []).map(c => shortName(c.name || c.email)).join(', ') || '—';
@@ -1600,7 +1624,7 @@
       }
       let it = findById(sel.itemId, ctx.conversationId);
       if (k === 'done') {
-        if (!it) { it = newItem(ctx, pickDefault('opmerking')); addLog(it, 'created', `Gemarkeerd als ${DONE.label} (meerdere mails tegelijk)`); added++; }
+        if (!it) { it = newItem(ctx, pickDefault('actie')); addLog(it, 'created', `Gemarkeerd als ${DONE.label} (meerdere mails tegelijk)`); added++; }
         else if (it.status !== 'afgerond') { addLog(it, 'done', 'Afgerond'); changed++; }
         it.status = 'afgerond'; it.doneAt = it.doneAt || new Date().toISOString();
       } else if (it) {
@@ -1626,6 +1650,24 @@
     state.busy = null; render(); if (k === 'done') schedulePurge(1000);
     toast(t('{a} toegevoegd, {c} gewijzigd: {s}', { a: added, c: changed, s: k === 'done' ? DONE.label : S(k).label }) + (catsSet < list.length ? ' · ' + t('categorie volgt als je de mail opent') : ''));
   }
+  /* Meerdere mails: uit je overzicht halen én de status-categorie eraf. De mails zelf blijven in Outlook. */
+  async function bulkRemove() {
+    const list = (state.multi || []).slice(); if (!list.length) return;
+    const ok = await ask(h('div', null, h('p', null, t('Weet je het zeker? {n} mails uit je overzicht verwijderen.', { n: list.length })),
+      h('p', { class: 'hint' }, t('Opmerking, deadline en logboek gaan weg en de statuscategorie gaat van de mail af. De mails zelf blijven gewoon in Outlook staan.'))),
+      { title: t('Verwijderen'), ok: t('Verwijderen'), danger: true });
+    if (!ok) return;
+    let removed = 0, cats = 0;
+    state.busy = { done: 0, total: list.length }; render();
+    for (const sel of list) {
+      const it = findById(sel.itemId, sel.conversationId);
+      if (it) { Store.remove(it.id); removed++; }
+      if (await setCatOnMail(sel.itemId, null)) cats++;
+      state.busy.done++; render();
+    }
+    state.busy = null; render();
+    toast(t('{n} verwijderd uit je overzicht', { n: removed }) + (cats < list.length ? ' · ' + t('bij {n} mail(s) staat de categorie er nog; haal die in Outlook weg', { n: list.length - cats }) : ''), cats < list.length);
+  }
   function multiView() {
     const list = state.multi;
     const known = list.map(x => findById(x.itemId, x.conversationId));
@@ -1637,6 +1679,7 @@
       h('div', { class: 'hint' }, t('Klik op een status: alle geselecteerde mails krijgen die status en de categorie.')),
       h('div', { class: 'qsgrid' }, [...visibleStatuses().map(st => h('button', { class: 'qs', type: 'button', 'data-status': st.key, onclick: () => bulkMark(st.key) },
         swatch(statusHex(st.key)), h('span', { class: 'ql' }, st.label), (autoDeadline() ? h('small', null, st.days ? tn(st.days, '{n} werkdag', '{n} werkdagen') : t('geen deadline')) : null))),
+        h('button', { class: 'qs del', type: 'button', 'data-status': 'del', onclick: () => bulkRemove() }, icon('trash'), h('span', { class: 'ql' }, t('Verwijderen'))),
         h('button', { class: 'qs done', type: 'button', 'data-status': 'done', onclick: () => bulkMark('done') },
           swatch(statusHex('done')), h('span', { class: 'ql' }, DONE.label), h('small', null, t('meteen afgerond')))]),
       h('div', { class: 'mlist' }, list.slice(0, 12).map((x, i) => h('div', { class: 'mrow' }, known[i] ? swatch(statusHex(itemKey(known[i]))) : h('span', { class: 'nodot' }),
@@ -1659,7 +1702,7 @@
     /* Nog niet gemarkeerd: één klik op een status en de mail staat in je overzicht */
     const fc = statusFromCats(state.ctxCats || []); const fromCat = fc && fc !== 'done' && STATUS[fc] ? fc : null;
     const mark = k => {
-      const done = k === 'done'; const type = done ? pickDefault('opmerking') : k;
+      const done = k === 'done'; const type = done ? pickDefault('actie') : k;
       const n = newItem(ctx, type);
       addLog(n, 'created', `Gemarkeerd als ${done ? DONE.label : S(k).label}` + (ctx.isSent ? ' (vanuit Verzonden items)' : ''));
       if (done) { n.status = 'afgerond'; n.doneAt = new Date().toISOString(); }
@@ -1734,23 +1777,24 @@
   }
   /* Map als tabbladen */
   function folderSegs() {
-    const cur = state.filter === 'afgerond' ? 'done' : (state.folder === 'to' || state.folder === 'cc') ? 'in' : (state.folder || '');
+    if (state.filter === 'afgerond') state.filter = 'open';
+    const cur = (state.folder === 'to' || state.folder === 'cc') ? 'in' : (state.folder || '');
     const seg = (v, l) => h('button', { class: 'sg' + (cur === v ? ' on' : '') + (v === 'done' ? ' filter' : ''), type: 'button', role: 'tab', 'aria-selected': String(cur === v), 'data-value': v,
       onclick: () => { if (v === 'done') { state.filter = 'afgerond'; state.folder = ''; } else { state.folder = v; if (state.filter === 'afgerond') state.filter = 'open'; } render(); } }, t(l));
-    return h('div', { class: 'segs', role: 'tablist', 'aria-label': t('Filter op map'), 'data-value': cur }, seg('in', 'Postvak IN'), seg('sent', 'Verzonden'), seg('', 'Alles'), seg('done', 'Afgerond'));
+    return h('div', { class: 'segs', role: 'tablist', 'aria-label': t('Filter op map'), 'data-value': cur }, seg('in', 'Postvak IN'), seg('sent', 'Verzonden'), seg('', 'Alles'));
   }
   /* Statusfilter als chips met aantallen */
   const hasNote = it => !!noteText(it) || (it.log || []).some(e => e.kind === 'note');
   function statusBar(base) {
     const cur = state.statusFilter || '';
     const nf = h('button', { class: 'chf note' + (state.noteFilter ? ' on' : ''), type: 'button', 'data-value': 'note', title: t('Alleen mails met een opmerking'),
-      onclick: () => { state.noteFilter = !state.noteFilter; render(); } }, icon('pen', 'sm'), t('Met opmerking'), ' ', h('em', null, String(base.filter(hasNote).length)));
-    const list = Object.values(STATUS).filter(st => !st.hidden || base.some(i => i.type === st.key)).sort(byOrder);
-    const lbl = st => { if (state.wide) return st.label; const w = st.label.split(' ')[0]; return w.length > 9 ? w.slice(0, 5) + '.' : w; };
+      onclick: () => { state.noteFilter = !state.noteFilter; render(); } }, icon('pen', 'sm'), t('Opmerking'), ' ', h('em', null, String(base.filter(hasNote).length)));
+    const list = Object.values(STATUS).filter(st => !st.hidden || base.some(i => i.type === st.key)).sort(byChip);
+    const lbl = st => { const w = st.label.split(' ')[0]; return w.length > 9 ? w.slice(0, 5) + '.' : w; };
     const chip = (v, label, n, hex, full) => h('button', { class: 'chf' + (cur === v ? ' on' : ''), type: 'button', 'data-value': v, title: full || label,
       onclick: () => { state.statusFilter = cur === v ? '' : v; render(); } }, hex ? h('i', { style: `background:${hex}` }) : null, label, ' ', h('em', null, String(n)));
     return h('div', { class: 'chips', role: 'group', 'aria-label': t('Filter op status'), 'data-value': cur },
-      chip('', t('Alle'), base.length), nf, h('span', { class: 'chsep' }), list.map(st => chip(st.key, lbl(st), base.filter(i => i.type === st.key).length, statusHex(st.key), st.label)));
+      chip('', t('Alle'), base.length), nf, h('span', { class: 'chsep' }), h('div', { class: 'chscroll' }, list.map(st => chip(st.key, lbl(st), base.filter(i => i.type === st.key).length, statusHex(st.key), st.label))));
   }
   function overviewList() {
     const all = Store.items();

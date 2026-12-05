@@ -204,3 +204,10 @@ Open het overzicht en klik op het **schild-icoon** 🛡.
 - Passen de statuschips niet naast elkaar, dan verschijnt er een horizontale scrollbalk.
 - Bij verzonden mail staat de naam van de ontvanger (zonder bedrijfsnaam). Mails die zonder onderwerp of ontvanger waren opgeslagen, worden vanzelf aangevuld vanuit de verzonden mail.
 - Chip **Met opmerking**: toont alle mails met een opmerking (huidige of eerdere), los van de status. Je kunt hem combineren met een statuschip.
+
+## v1.16.0
+- **Status Opmerking vervalt.** Mails met die status zijn omgezet naar **Actie** (zonder deadline erbij); hun opmerking en logboek blijven. De categorie "Opmerking" gaat van die mails af en wordt uit je Outlook-categorielijst verwijderd.
+- Filteren op opmerkingen doe je met de chip **Opmerking** (alle mails met een huidige of eerdere opmerking, los van de status).
+- Volgorde van de chips: Alle · Opmerking | Actie · Antwoord · Gedel. Passen ze niet op één regel, dan lopen ze door op de volgende regel.
+- Tabblad **Afgerond** is weg: afgeronde mails gaan uit de add-in en houden in Outlook de categorie Afgerond.
+- Meerdere mails geselecteerd: rode knop **Verwijderen** onder Afgerond (met bevestiging). De mails gaan uit je overzicht en de statuscategorie gaat eraf; de mails zelf blijven in Outlook staan.

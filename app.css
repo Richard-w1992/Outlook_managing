@@ -585,3 +585,18 @@ input[type=checkbox]:checked:after{content:"";width:8px;height:4px;border:2px so
 .chf.note svg{color:var(--t3)}
 .chf.note.on svg{color:var(--t1)}
 .chsep{flex:none;width:1px;align-self:stretch;background:var(--st2);margin:3px 2px}
+
+.qs.del{grid-column:1/-1;flex-direction:row;justify-content:center;align-items:center;gap:8px;background:#a4262c;border-color:#c4314b;color:#fff;order:99}
+.qs.del .ql{flex:none}
+.qs.del:hover{background:#b52e35}
+.qsgrid .qs.done{order:98}
+.qsgrid>.qs:not(.done):not(.del):nth-child(odd):nth-last-child(2),.qsgrid>.qs:not(.done):not(.del):nth-child(odd):nth-last-child(3){grid-column:1/-1}
+/* Alle + Opmerking vast, alleen de statussen schuiven */
+.ovtools .chips,.ovtools.wide .chips{overflow:visible;flex-wrap:nowrap;margin:0;padding:0;align-items:flex-start}
+.chscroll{flex:1;min-width:0;display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;scrollbar-width:thin;scrollbar-color:var(--st2) transparent}
+.chscroll::-webkit-scrollbar{height:6px}.chscroll::-webkit-scrollbar-thumb{background:var(--st2);border-radius:3px}.chscroll::-webkit-scrollbar-track{background:transparent}
+.chips>.chsep{height:24px;align-self:flex-start;margin:2px 2px 0}
+/* v1.16: chips lopen door op een volgende regel (geen scrollbalk) */
+.ovtools .chips,.ovtools.wide .chips{flex-wrap:wrap;row-gap:6px;overflow:visible}
+.chscroll{display:contents}
+.chips>.chsep{height:24px}
