@@ -88,6 +88,8 @@
       },
     },
   };
+  /* Test-hulp: categorie aanmaken zoals de gebruiker dat in Outlook doet */
+  window.__addMasterCat = (displayName, color) => { master.push({ displayName, color: color || 'preset7' }); };
   /* Test-hulp: selecteer een andere mail in het "leesvenster". */
   window.__selectItem = def => {
     Office.context.mailbox.item = makeItem(def);

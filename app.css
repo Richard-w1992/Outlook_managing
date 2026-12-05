@@ -338,3 +338,27 @@ input[type=checkbox]:checked:after{content:"";width:8px;height:4px;border:2px so
 .ovfilters.wide{grid-template-columns:1.4fr 1fr 1fr}
 .ovfilters.wide .search{grid-column:auto}
 .ovfilters .dd{min-width:0;width:100%}
+
+/* v1.9: één klik op een status */
+.qsgrid{display:flex;flex-direction:column;gap:4px}
+.qs .sw{width:10px;height:10px;border-radius:2px;flex:none;opacity:.8}
+.qs{display:flex;align-items:center;gap:10px;padding:7px 12px;min-height:36px;border:1px solid var(--st2);border-radius:6px;background:var(--bg);color:var(--t1);cursor:pointer;text-align:left;font:inherit;transition:background .15s var(--ease),border-color .15s var(--ease)}
+.qs:hover{background:var(--hover);border-color:var(--st2)}
+.qs:active{background:var(--press)}
+.qs:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.qs .ql{flex:1;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qs small{color:var(--t4);font-size:11px;white-space:nowrap}
+/* snelle knoppen in de lijst */
+.it{position:relative}
+.it .qa{position:absolute;right:10px;top:50%;transform:translateY(-50%);display:flex;gap:2px;padding:2px;border-radius:6px;background:var(--bg);box-shadow:0 0 0 1px var(--st),0 2px 6px rgba(0,0,0,.08);opacity:0;pointer-events:none;transition:opacity .15s var(--ease)}
+.it:hover .qa,.it:focus-within .qa{opacity:1;pointer-events:auto}
+.qab{border:0;background:transparent;color:var(--t2);font:inherit;font-size:12px;font-weight:600;min-width:30px;height:26px;padding:0 6px;border-radius:4px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.qab:hover{background:var(--hover)}
+.qab:active{background:var(--press)}
+.qab.ok{color:var(--green)}
+@media (hover:none){.it .qa{position:static;transform:none;opacity:1;pointer-events:auto;box-shadow:none;align-self:center}}
+/* teller op het tabblad */
+.tab .latecnt{color:var(--red);font-weight:600}
+/* knop in melding */
+.toast{display:flex;align-items:center;gap:14px}
+.toast .tact{border:0;background:transparent;color:inherit;font:inherit;font-weight:600;text-decoration:underline;cursor:pointer;padding:0}
