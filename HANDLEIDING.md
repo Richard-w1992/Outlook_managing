@@ -1,4 +1,4 @@
-# Mijn opvolging – handleiding (versie 1.6)
+# Mijn opvolging – handleiding (versie 1.7)
 
 Met deze add-in voor de **nieuwe Outlook** geef je mails een **status**, schrijf je er een **opmerking** bij, zet je een **deadline**, en zie je alles in één overzicht. Per mail houdt een **logboek** bij wat er gebeurd is.
 
@@ -115,6 +115,15 @@ Tabblad **Overzicht** in het paneel:
 - Klik op een mail voor de details. Met ⤢ open je het **grote venster** met lijst en details naast elkaar. Dat venster haalt de gegevens op uit het paneel; laat het paneel dus open zolang het grote venster open is. Back-ups maak je in het paneel.
 
 ---
+
+### Filter op map
+In het overzicht kies je met **Filter op map** wat je ziet: *Alle mappen*, *Postvak IN (aan mij)*, *CC* of *Verzonden items*. De add-in kan de echte Outlook-map niet uitlezen. Daarom kijkt hij naar de mail zelf: heb jij hem verstuurd, staat jouw adres bij *Aan* of staat het bij *CC*?
+
+### Synchroniseren (Outlook op het web en andere pc's)
+- **Statussen** staan als Outlook-categorie op de mail zelf. Die zie je overal, ook in Outlook op het web en op je telefoon.
+- **Opmerkingen, deadlines en het logboek** bewaart de add-in in je mailbox (Instellingen → *Synchroniseren via je mailbox*, staat standaard aan). Daar is 32 kB ruimte. Is dat te weinig, dan blijven oude afgeronde mails en oudere logregels alleen op de pc waar je ze maakte.
+- Wijzigingen van een ander apparaat zie je zodra je het paneel daar opnieuw opent.
+- Raak je de gegevens op deze pc kwijt, dan haalt de add-in ze bij het openen terug uit je mailbox.
 
 ## 3. Back-up en herstel
 

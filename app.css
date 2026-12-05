@@ -333,3 +333,8 @@ input[type=checkbox]:checked:after{content:"";width:8px;height:4px;border:2px so
 .setlink .chev{transform:rotate(-90deg);color:var(--t3)}
 .setlink>svg:first-child{color:var(--t2)}
 .iconbtn.on{background:var(--hover)}
+.ovfilters{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ovfilters .search{grid-column:1/-1}
+.ovfilters.wide{grid-template-columns:1.4fr 1fr 1fr}
+.ovfilters.wide .search{grid-column:auto}
+.ovfilters .dd{min-width:0;width:100%}
