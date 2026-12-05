@@ -15,7 +15,7 @@
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
   const AUTO_DL_KEY = 'mijnOpvolging.autoDeadline';   /* standaard deadline per status (standaard uit) */
-  const VERSION = '1.16.2';
+  const VERSION = '1.16.3';
   const CHUNK = 24000;
   const DATA_VERSION = 2;
   const MAX_AUTO_SNAPS = 7;

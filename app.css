@@ -604,3 +604,161 @@ input[type=checkbox]:checked:after{content:"";width:8px;height:4px;border:2px so
 .extbar{display:flex;align-items:center;gap:8px;padding:6px 12px;font-size:12px;color:var(--t2);background:var(--bg3);border-bottom:1px solid var(--st)}
 .extbar span{flex:1;min-width:0}
 .reader.fill .extbar{border:1px solid var(--st);border-radius:6px;margin-bottom:6px}
+
+/* =====================================================================
+   UI refresh – Fluent 2 verfijning voor nieuwe Outlook
+   Alleen presentatie: geen wijzigingen aan Office.js, opslag of gedrag.
+   ===================================================================== */
+:root{
+  --accent:#0f6cbd;
+  --accent-h:#115ea3;
+  --accent-fg:#ffffff;
+  --link:#0f6cbd;
+  --sel-bg:#ebf3fc;
+  --sel-st:#0f6cbd;
+  --row-sel:#f0f6fc;
+  --ease:cubic-bezier(.2,0,0,1);
+  --ease-out:cubic-bezier(.1,.9,.2,1);
+  --shadow:0 12px 28px rgba(0,0,0,.16),0 2px 6px rgba(0,0,0,.08);
+  --shadow4:0 2px 6px rgba(0,0,0,.10);
+}
+[data-theme=dark]{
+  --bg:#202020;
+  --bg2:#252525;
+  --bg3:#2b2b2b;
+  --inp:#1b1b1b;
+  --t1:#f5f5f5;
+  --t2:#d6d6d6;
+  --t3:#a9a9a9;
+  --t4:#858585;
+  --st:#383838;
+  --st2:#505050;
+  --st-strong:#777777;
+  --accent:#0f6cbd;
+  --accent-h:#115ea3;
+  --accent-fg:#ffffff;
+  --link:#60a9e8;
+  --sel-bg:#102d45;
+  --sel-st:#297fc3;
+  --sel-fg:#8bc8ff;
+  --row-sel:#263b4d;
+  --red:#f0a29b;
+  --red-bg:#402825;
+  --red-st:#85443e;
+  --orange:#e7b66f;
+  --orange-bg:#3d3020;
+  --orange-st:#79572d;
+  --green:#8bcf91;
+  --green-bg:#203727;
+  --green-st:#397747;
+  --note:#b7b7b7;
+  --note-bg:#292929;
+  --note-st:#444444;
+  --shadow:0 14px 32px rgba(0,0,0,.34),0 2px 8px rgba(0,0,0,.22);
+  --shadow4:0 2px 7px rgba(0,0,0,.24);
+  --toast:#f0f0f0;
+  --hover:#303030;
+  --press:#383838;
+  --focus:#8bc8ff;
+  --card:#252525;
+  --seg:#2b2b2b;
+  --segon:#3a3a3a;
+  --line2:#333333;
+  --pri:#176b35;
+  --pri-st:#238348;
+  --pri-fg:#ffffff;
+  --chipon:rgba(41,127,195,.20);
+  --kpi:#2b2b2b;
+  --okbar:#1e3827;
+  --okbar-st:#397747;
+  --okbar-fg:#a1d9a6;
+  --tog:#17334b;
+  --tog-st:#32658e;
+}
+
+/* Consistente bediening en rustigere oppervlakken */
+.topnav{
+  min-height:48px;
+  padding-inline:14px;
+  gap:6px;
+}
+.topnav .tab{
+  padding:13px 10px 11px;
+  border-radius:6px 6px 0 0;
+}
+.iconbtn{border-radius:6px}
+.b{border-radius:6px;min-height:34px}
+.b.sm{min-height:28px}
+.inp,.ta,.search,.dd{border-radius:6px}
+.chf,.pl{border-radius:999px}
+.kpi{border-radius:8px}
+.card,.popover,.overlay .modal{border-radius:10px}
+.it{transition:background-color .14s var(--ease),box-shadow .14s var(--ease)}
+.it.sel{box-shadow:inset 0 0 0 1px var(--sel-st);border-radius:5px}
+.it .bar4{border-radius:999px}
+.grp{padding-top:14px}
+.dp .dhead h2{font-size:16px;letter-spacing:-.01em}
+.dwh{padding:18px 24px 14px}
+.dwh h2{letter-spacing:-.015em}
+.dwm{padding:18px 24px}
+.logbox{border-color:var(--st)}
+.logbox.line{border-radius:6px;padding:7px 8px;margin-top:8px}
+.logbox.line:hover{background:var(--hover)}
+.curnote.nw{border-radius:8px}
+.curnote .ta.note1{border-radius:8px}
+.qs{border-radius:8px}
+.qs.done{border-radius:8px}
+.btns .b,.btns .iconbtn,.ctl2 .dd,.dd.full{border-radius:8px}
+
+/* Focus blijft duidelijk, ook bij toetsenbordbediening */
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+button:disabled{cursor:not-allowed}
+
+/* Smal Outlook-taakvenster: ruimte besparen zonder inhoud af te kappen */
+@media (max-width:420px){
+  .topnav{min-height:44px;padding-inline:10px;gap:2px}
+  .topnav .tab{padding:11px 7px 9px;font-size:13px}
+  .topnav .title{font-size:14px}
+  .pad{padding:12px}
+  .ovtools{padding:8px 10px;gap:8px}
+  .ovtools .chips{margin-inline:-10px;padding-inline:10px}
+  .it{grid-template-columns:4px minmax(0,1fr) auto;gap:0 9px;padding:9px 10px 9px 8px}
+  .it .s{font-size:13px}
+  .it .c{font-size:12px}
+  .due b{font-size:12px}
+  .due span{font-size:10.5px}
+  .kpis{gap:5px}
+  .kpi{padding:6px 7px;gap:4px;font-size:11px}
+  .kpi b{font-size:17px}
+  .ctl2{grid-template-columns:minmax(0,1fr)}
+  .qstrip{gap:4px}
+  .qstrip .chip{font-size:11px}
+  .dp{gap:10px}
+  .dwh{padding:14px 14px 12px}
+  .dwm{padding:12px 14px}
+}
+
+/* Breder gesleept taakvenster: gebruik de extra ruimte voor bediening */
+@media (min-width:520px){
+  .dp .ctl2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .dp .dhead h2{font-size:16px}
+}
+
+/* Groot overzicht/dialoog: lijst en detail blijven naast elkaar,
+   met een flexibele lijstkolom in plaats van een starre breedte. */
+@media (min-width:760px){
+  .split .listcol{width:clamp(320px,40%,500px);min-width:300px;max-width:500px}
+  .split .detcol{min-width:0}
+}
+@media (max-width:759px){
+  .split{flex-direction:column;overflow:auto}
+  .split .listcol{width:100%;min-width:0;max-width:none;max-height:46%;border-right:0;border-bottom:1px solid var(--st)}
+  .split .detcol{min-height:420px;flex:none}
+  .dwh{padding:14px 16px 12px}
+  .dwm{padding:12px 16px}
+}
+
+/* Verminder visuele beweging wanneer de gebruiker dat heeft ingesteld */
+@media (prefers-reduced-motion:reduce){
+  .it,.topnav .tab:after{transition:none!important}
+}
