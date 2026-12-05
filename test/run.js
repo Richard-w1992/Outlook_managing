@@ -57,7 +57,9 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   check(await p.locator('button.dd[aria-label="Status"] .sw').evaluate(e => getComputedStyle(e).backgroundColor) === 'rgb(135, 100, 184)', 'statuskleur uit jouw Outlook-categorie (Antwoord verwacht = paars)');
   await p.fill('textarea', 'Offerte nodig vóór MT-overleg van donderdag.');
   await shot(p, '01-schrijven.png');
-  await p.click('button:has-text("Opslaan")'); await p.waitForTimeout(300);
+  check(await p.locator('button:has-text("Opslaan")').count() === 0, 'geen Opslaan-knop meer nodig');
+  const t0 = Date.now(); await p.waitForSelector('.csaved.ok', { timeout: 4000 }).catch(() => {}); console.log('    (opslaan duurde ' + (Date.now() - t0) + ' ms extra)');
+  check(await p.locator('.csaved.ok').count() === 1, 'automatisch opgeslagen (groene melding)');
   let its = await items(p);
   check(its.length === 1 && its[0].type === 'antwoord', 'item "Antwoord verwacht" aangemaakt');
   check(its[0].deadline === workdays(3), 'deadline = 3 werkdagen (' + its[0].deadline + ')');
@@ -346,16 +348,16 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   /* 9. Vinkje uitzetten ---------------------------------------------- */
   console.log('9. Vinkje uitzetten');
   p = await open('compose', { compose: true, subject: 'Test zonder antwoord', to: [JAN], conversationId: 'conv-t' });
-  await p.click('button:has-text("Opslaan")'); await p.waitForTimeout(200);
-  check((await items(p)).some(i => i.subject === 'Test zonder antwoord'), 'markering aangemaakt');
-  await p.click('.check'); await p.click('button:has-text("Opslaan")'); await okModal(p); await p.waitForTimeout(600);
+  await p.waitForTimeout(900);
+  check((await items(p)).some(i => i.subject === 'Test zonder antwoord'), 'markering automatisch aangemaakt');
+  await p.click('.check'); await p.waitForTimeout(600);
   check(!(await items(p)).some(i => i.subject === 'Test zonder antwoord'), 'vinkje uit verwijdert de markering');
   await p.close();
 
   /* 10. Antwoord herkennen op onderwerp ------------------------------- */
   console.log('10. Antwoord herkennen op onderwerp');
   p = await open('compose', { compose: true, subject: 'Vraag over levertijd', to: [JAN] });
-  await p.click('button:has-text("Opslaan")'); await p.waitForTimeout(200); await p.close();
+  await p.waitForTimeout(900); await p.close();
   p = await open('read', { itemId: 'r-77', conversationId: 'conv-77', subject: 'Antw: Vraag over levertijd', from: JAN, to: [ME], date: iso(10) });
   await p.click('.topnav .tab:has-text("Deze mail")'); await p.waitForTimeout(100);
   check(await p.locator('.bar.ok').count() === 1, 'antwoord herkend op onderwerp + afzender');
@@ -385,7 +387,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await pick(p, 'Thema', 'dark');
   check(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'thema handmatig op donker');
   await pick(p, 'Thema', 'auto');
-  check(await p.locator('text=Versie 1.12.1').count() === 1, 'versienummer zichtbaar in Instellingen');
+  check(await p.locator('text=Versie 1.12.2').count() === 1, 'versienummer zichtbaar in Instellingen');
   /* taal */
   await pick(p, 'Taal', 'en');
   check(await p.locator('h3', { hasText: 'Settings' }).count() === 1 && await p.locator('button.dd[aria-label="Language"]').count() === 1, 'taal Engels: instellingen in het Engels');
@@ -701,13 +703,16 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
     const c = await browser.newContext({ locale: 'nl-NL' });
     await c.route('**/office.js', r => r.fulfill({ contentType: 'application/javascript', body: MOCK }));
     const q = await c.newPage(); q.on('pageerror', e => errors.push(e.message));
-    await q.addInitScript(cfg => { window.__MOCK = cfg; }, { me: ME.emailAddress, item: { itemId: 'cmd-1', subject: 'In Verzonden', from: ME, to: [JAN], date: iso(-5) }, master: MASTER });
+    await q.addInitScript(cfg => { window.__MOCK = cfg; }, { me: ME.emailAddress, item: { itemId: 'cmd-1', subject: 'In Verzonden', from: ME, to: [JAN], date: iso(-5) }, master: MASTER, theme: 'dark' });
     await q.goto(`${BASE}commands.html`); await q.waitForTimeout(300);
     let completed = false; await q.exposeFunction('__done', () => { completed = true; });
     await q.evaluate(() => window.openOverview({ completed: () => window.__done() })); await q.waitForTimeout(400);
     const u = await q.evaluate(() => window.__DIALOG || '');
     check(/app\.html\?mode=dialog/.test(u) && /folder=sent/.test(u), 'lintknop opent het grote venster direct (map Verzonden items), zonder paneel');
     check(await q.locator('#app').count() === 0, 'geen zijpaneel geopend');
+    check(/theme=dark/.test(u), 'groot venster opent in het donkere thema van Outlook');
+    await q.evaluate(() => window.__fire('officeThemeChanged', { officeTheme: { bodyBackgroundColor: '#ffffff' } })); await q.waitForTimeout(100);
+    check(await q.evaluate(() => (window.__CHILD || []).some(m => /"type":"theme".*"light"|"theme":"light"/.test(m))), 'thema-wissel in Outlook gaat direct door naar het open venster');
     await c.close();
   }
 
