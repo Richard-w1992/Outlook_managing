@@ -14,7 +14,7 @@
   const COLOR_KEY = 'mijnOpvolging.catColors';
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
-  const VERSION = '1.12.1';
+  const VERSION = '1.12.2';
   const CHUNK = 24000;
   const DATA_VERSION = 2;
   const MAX_AUTO_SNAPS = 7;
@@ -168,6 +168,7 @@
     'Selecteer een mail en klik op een status.': 'Select an email and click a status.', 'Afgeronde mails': 'Completed emails', 'Afgeronde mails bewaren in de add-in': 'Keep completed emails in the add-in',
     'Uit (aanbevolen): een afgeronde mail gaat uit de add-in en houdt in Outlook de categorie Afgerond. Dat bespaart opslag voor de synchronisatie.': 'Off (recommended): a completed email leaves the add-in and keeps the Completed category in Outlook. This saves storage for syncing.',
     'Kleur van "{c}" aangepast in Outlook': 'Colour of "{c}" changed in Outlook', 'Kon de kleur niet aanpassen. Wijzig hem in Outlook (Categoriseren → Categorieën beheren).': 'Could not change the colour. Change it in Outlook (Categorize → Manage categories).',
+    'Opgeslagen — na verzenden staat deze mail in je overzicht': 'Saved — after sending this email is in your overview', 'Wordt opgeslagen…': 'Saving…', 'Opgeslagen — niet opvolgen': 'Saved — not following up', 'De opmerking wordt niet meegestuurd.': 'The note is not sent along.',
     /* instellingen */
     'Taal': 'Language', 'Automatisch (taal van Outlook)': 'Automatic (Outlook language)', 'Thema': 'Theme', 'Automatisch (volgt Outlook)': 'Automatic (follows Outlook)', 'Licht': 'Light', 'Donker': 'Dark',
     'Beheer': 'Manage', 'Versie {v}': 'Version {v}', 'Statussen toevoegen, hernoemen en koppelen aan categorieën': 'Add, rename and link statuses to categories', 'Back-up maken, terugzetten en exporteren naar Excel': 'Make a backup, restore and export to Excel',
@@ -491,8 +492,12 @@
       if (dark === null && t && t.bodyBackgroundColor) dark = isDarkHex(t.bodyBackgroundColor);
     } catch (e) { /* niet beschikbaar */ }
     if (dark === null && window.matchMedia) dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    const theme = dark ? 'dark' : 'light';
+    document.documentElement.dataset.theme = theme;
+    /* groot venster loopt mee met het thema van Outlook */
+    if (OPEN_DLG && OPEN_DLG.messageChild) { try { OPEN_DLG.messageChild(JSON.stringify({ type: 'theme', theme })); } catch (e) { /* venster dicht */ } }
   }
+  let OPEN_DLG = null;
 
   /* ------------------------------------------------------------------ */
   /* Opslag                                                              */
@@ -843,7 +848,7 @@
     const url = location.origin + location.pathname.replace(/[^/]*$/, 'app.html') + '?mode=dialog&theme=' + (document.documentElement.dataset.theme || 'light') + '&lang=' + LANG + '&folder=' + folderOfCtx(state.ctx);
     Office.context.ui.displayDialogAsync(url, { height: 85, width: 80, displayInIframe: false, promptBeforeOpen: false }, r => {
       if (r.status !== Office.AsyncResultStatus.Succeeded) { toast('Kon het grote venster niet openen.', true); if (onClose) onClose(); return; }
-      const dlg = r.value;
+      const dlg = r.value; OPEN_DLG = dlg;
       dlg.addEventHandler(Office.EventType.DialogMessageReceived, a => receiveChunked(a.message, msg => {
         if (msg.type === 'open') openMail(msg.itemId);
         if (msg.type === 'body' && msg.itemId && dlg.messageChild) {
@@ -860,7 +865,7 @@
           Store.data = Object.assign(msg.data, keep); rebuildStatus(); Store.save(); render(); schedulePurge(3000);
         }
       }));
-      dlg.addEventHandler(Office.EventType.DialogEventReceived, () => { Store.load(); render(); if (onClose) onClose(); });
+      dlg.addEventHandler(Office.EventType.DialogEventReceived, () => { OPEN_DLG = null; Store.load(); render(); if (onClose) onClose(); });
     });
   }
 
@@ -1285,39 +1290,46 @@
       };
     }
     const c = state.compose;
-    const pickType = k => { c.type = k; if (!c.deadlineTouched) c.deadline = defaultDeadline(k); render(); };
+    if (!existing && c.on && !c.autoStarted) { c.autoStarted = true; scheduleCompose(300); }      /* vinkje staat aan = meteen opgeslagen */
+    const pickType = k => { c.type = k; if (!c.deadlineTouched) c.deadline = defaultDeadline(k); render(); scheduleCompose(); };
     return h('div', { class: 'scroll' }, h('div', { class: 'pad stack' },
       h('div', { class: 'check' + (c.on ? ' on' : ''), role: 'checkbox', 'aria-checked': String(c.on), tabindex: 0,
-        onclick: () => { c.on = !c.on; render(); }, onkeydown: e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); c.on = !c.on; render(); } } },
+        onclick: () => { c.on = !c.on; render(); scheduleCompose(0); }, onkeydown: e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); c.on = !c.on; render(); scheduleCompose(0); } } },
         h('span', { class: 'box' }, c.on ? icon('check', 'sm') : null), t('Opvolgen na verzenden')),
       c.on ? [
         h('div', { class: 'field' }, h('span', { class: 'lbl' }, t('Status')), statusChips(c.type, pickType)),
-        S(c.type).delegate ? delegatedField(c.delegatedTo, v => { c.delegatedTo = v; }) : null,
-        h('div', { class: 'field' }, h('span', { class: 'lbl' }, t('Deadline')), deadlinePicker(c.deadline, d => { c.deadline = d; c.deadlineTouched = true; render(); }, { allowNone: true })),
+        S(c.type).delegate ? delegatedField(c.delegatedTo, v => { c.delegatedTo = v; scheduleCompose(); }) : null,
+        h('div', { class: 'field' }, h('span', { class: 'lbl' }, t('Deadline')), deadlinePicker(c.deadline, d => { c.deadline = d; c.deadlineTouched = true; render(); scheduleCompose(); }, { allowNone: true })),
         h('div', { class: 'field' }, h('span', { class: 'lbl' }, t('Opmerking (alleen voor jou)')),
-          h('textarea', { class: 'ta', placeholder: t('Bijvoorbeeld: offerte nodig vóór vrijdag'), value: c.note, oninput: e => { c.note = e.target.value; } })),
-        h('div', { class: 'hint' }, t('De opmerking wordt niet meegestuurd. Na verzenden staat deze mail in je overzicht.'))] :
+          h('textarea', { class: 'ta', placeholder: t('Bijvoorbeeld: offerte nodig vóór vrijdag'), value: c.note, oninput: e => { c.note = e.target.value; scheduleCompose(900); } })),
+        h('div', { class: 'hint' }, t('De opmerking wordt niet meegestuurd.'))] :
         h('div', { class: 'hint' }, t('Deze mail wordt niet opgevolgd.')),
-      h('div', { class: 'row' }, h('button', { class: 'b p', type: 'button', onclick: saveCompose }, t('Opslaan'))),
+      h('div', { class: 'csaved' + (c.savedAt ? ' ok' : '') }, c.on ? (c.savedAt ? [icon('check', 'sm'), t('Opgeslagen — na verzenden staat deze mail in je overzicht')] : t('Wordt opgeslagen…')) : (c.savedAt ? [icon('check', 'sm'), t('Opgeslagen — niet opvolgen')] : null)),
       existing && existing.log && existing.log.length ? h('div', { class: 'stack', style: 'gap:8px;margin-top:6px' },
         h('div', { class: 'divider' }), h('div', { class: 'loghead' }, h('b', null, t('Eerder in dit gesprek')), h('span', { class: 'cnt' }, String(existing.log.length))),
         h('div', { class: 'tl' }, existing.log.slice(0, 5).map(e => h('div', { class: 'ev ' + (e.kind === 'note' ? 'note' : 'sys') },
           h('span', { class: 'dot' }, icon(EV_ICON[e.kind] || 'note', 'sm')), h('div', { class: 'when' }, fmtTs(e.ts)), h('div', { class: 'tx' }, e.kind === 'note' ? e.text : tLog(e.text)))))) : null));
   }
-  async function saveCompose() {
-    const c = state.compose;
+  let composeTimer = null;
+  function scheduleCompose(ms) {
+    clearTimeout(composeTimer);
+    composeTimer = setTimeout(() => saveCompose(true).catch(e => console.warn('opslaan', e)), ms == null ? 400 : ms);
+  }
+  async function saveCompose(auto) {
+    const c = state.compose; if (!c) return;
     state.ctx = await readContext();             // onderwerp/ontvangers kunnen intussen gewijzigd zijn
     const ctx = state.ctx;
     let it = findForMail(ctx);
     if (!c.on) {
       if (it) {
-        if (!(await ask(t('Deze mail verdwijnt uit je overzicht, inclusief opmerking en logboek.'), { title: t('Niet meer opvolgen?'), ok: t('Niet opvolgen'), danger: true }))) return;
+        const mine = c.createdId === it.id;                       /* net bij dit concept aangemaakt: zonder vragen weg */
+        if (!mine && !(await ask(t('Deze mail verdwijnt uit je overzicht, inclusief opmerking en logboek.'), { title: t('Niet meer opvolgen?'), ok: t('Niet opvolgen'), danger: true }))) { c.on = true; render(); return; }
         Store.remove(it.id);
       }
-      await tagCompose(null, null); toast('Opgeslagen'); render(); return;
+      await tagCompose(null, null); c.savedAt = Date.now(); composeSaved(auto); return;
     }
     const isNew = !it;
-    if (isNew) { it = newItem(ctx, c.type); addLog(it, 'sent', `Gemarkeerd bij schrijven: ${S(c.type).label}`); }
+    if (isNew) { it = newItem(ctx, c.type); addLog(it, 'sent', `Gemarkeerd bij schrijven: ${S(c.type).label}`); c.createdId = it.id; }
     else {
       it.subject = ctx.subject || it.subject;
       if (ctx.to && ctx.to.length) it.contacts = newItem(ctx, c.type).contacts;
@@ -1335,7 +1347,14 @@
     if (!Store.put(it)) return;
     const msg = t('{s}{d}. Na verzenden staat deze mail in je overzicht.', { s: S(it.type).label, d: it.deadline ? t(' — deadline {d}', { d: fmtDate(it.deadline) }) : '' });
     await tagCompose(it, msg);
-    toast('Opgeslagen'); render();
+    c.savedAt = Date.now(); composeSaved(auto);
+  }
+  /* Niet alles opnieuw tekenen tijdens het typen: alleen de regel "Opgeslagen" bijwerken */
+  function composeSaved(auto) {
+    const el = document.querySelector('.csaved');
+    const typing = document.activeElement && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName);
+    if (auto && typing && el) { el.className = 'csaved ok'; el.innerHTML = ''; el.append(icon('check', 'sm'), t(state.compose.on ? 'Opgeslagen — na verzenden staat deze mail in je overzicht' : 'Opgeslagen — niet opvolgen')); return; }
+    render();
   }
   /* Koppel het concept aan het item (eigen eigenschap), zet categorie en melding. */
   async function tagCompose(it, message) {
@@ -1864,7 +1883,8 @@
     const run = async event => {
       let finished = false; const done = () => { if (finished) return; finished = true; try { event.completed(); } catch (e) { /* */ } };
       try {
-        Store.load(); rebuildStatus();
+        Store.load(); rebuildStatus(); applyTheme();
+        try { const m = mb(); if (m && Office.EventType.OfficeThemeChanged) m.addHandlerAsync(Office.EventType.OfficeThemeChanged, e => applyTheme(e && e.officeTheme)); } catch (e) { /* */ }
         if (Sync.enabled()) { try { await Sync.pull(); } catch (e) { console.warn(e); } }
         try { state.ctx = await readContext(); } catch (e) { state.ctx = null; }
         await loadCategoryColors().catch(() => null);
@@ -1925,6 +1945,7 @@
     const onMsg = msg => {
       if (msg.type === 'data' && msg.data) { got = true; Store.data = migrate(msg.data); rebuildStatus(); render(); }
       if (msg.type === 'body' && msg.itemId) { BODIES[msg.itemId] = msg.body || { error: 'leeg' }; render(); }
+      if (msg.type === 'theme' && (msg.theme === 'dark' || msg.theme === 'light')) { document.documentElement.dataset.theme = msg.theme; render(); }
     };
     try {
       Office.context.ui.addHandlerAsync(Office.EventType.DialogParentMessageReceived, a => receiveChunked(a.message, onMsg), () => {

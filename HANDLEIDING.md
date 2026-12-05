@@ -79,10 +79,10 @@ De knop **Groot overzicht** opent het paneel op het tabblad Overzicht en direct 
 1. Klik op **Antwoord verwacht**.
 2. **Opvolgen na verzenden** staat aan, met status **Antwoord verwacht** en een deadline over 3 werkdagen. Je kunt een andere status kiezen, bijvoorbeeld **Gedelegeerd**; dan staan de ontvangers al bij "aan wie".
 3. Typ eventueel een opmerking. Die wordt **niet** meegestuurd.
-4. Klik op **Opslaan**. Boven je mail verschijnt een melding als bevestiging.
+4. Je hoeft niets op te slaan: alles wordt automatisch bewaard. Onderin het paneel staat **Opgeslagen ✓** en boven je mail verschijnt een melding. Wacht tot je die ziet voordat je op Verzenden klikt.
 5. Verstuur je mail zoals altijd.
 
-Bedenk je je, zet het vinkje dan uit en klik op **Opslaan**.
+Bedenk je je, zet het vinkje dan uit. De markering verdwijnt direct.
 
 ### Bij een mail in je Postvak IN of Verzonden items
 1. Open de mail en klik op **Mijn opvolging** (of laat het paneel vastgepind openstaan).

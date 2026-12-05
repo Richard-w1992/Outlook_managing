@@ -68,7 +68,7 @@
           saveAsync: cb => { localStorage.setItem('__mockRoam', JSON.stringify(rs)); window.__ROAM = Object.assign({}, rs); log.push(['roam', Object.keys(rs)]); ok(cb); } };
       })(),
       ui: {
-        displayDialogAsync: (url, opts, cb) => { log.push(['dialog', url]); window.__DIALOG = url; ok(cb, { addEventHandler() {} }); },
+        displayDialogAsync: (url, opts, cb) => { log.push(['dialog', url]); window.__DIALOG = url; ok(cb, { addEventHandler() {}, messageChild: m => { (window.__CHILD = window.__CHILD || []).push(m); } }); },
         /* Groot venster: net als in de nieuwe Outlook heeft het geen toegang tot de opslag van het paneel.
            Deze nabootsing speelt "paneel": antwoordt op hello met de gegevens en bewaart wat terugkomt. */
         messageParent: msg => {
@@ -103,6 +103,8 @@
       },
     },
   };
+  /* Test-hulp: Outlook-thema wisselen */
+  window.__fire = (type, arg) => { const fn = handlers[type]; if (fn) fn(arg); };
   /* Test-hulp: categorie aanmaken zoals de gebruiker dat in Outlook doet */
   window.__addMasterCat = (displayName, color) => { master.push({ displayName, color: color || 'preset7' }); };
   /* Test-hulp: meerdere mails selecteren */
