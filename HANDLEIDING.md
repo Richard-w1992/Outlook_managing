@@ -211,3 +211,6 @@ Open het overzicht en klik op het **schild-icoon** 🛡.
 - Volgorde van de chips: Alle · Opmerking | Actie · Antwoord · Gedel. Passen ze niet op één regel, dan lopen ze door op de volgende regel.
 - Tabblad **Afgerond** is weg: afgeronde mails gaan uit de add-in en houden in Outlook de categorie Afgerond.
 - Meerdere mails geselecteerd: rode knop **Verwijderen** onder Afgerond (met bevestiging). De mails gaan uit je overzicht en de statuscategorie gaat eraf; de mails zelf blijven in Outlook staan.
+
+## Nieuw in v1.16.2
+- **Privacy in het leesvenster:** afbeeldingen die van internet komen (zoals onzichtbare trackingpixels in nieuwsbrieven) worden standaard geblokkeerd. Zo ziet een afzender niet dat je de mail in het overzicht hebt bekeken. Afbeeldingen die in de mail zelf zitten (logo's, handtekening, schermafbeeldingen) blijven gewoon zichtbaar. Wil je de externe afbeeldingen van een mail toch zien, klik dan op **Toch tonen** in de grijze balk boven de mail.

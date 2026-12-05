@@ -15,7 +15,7 @@
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
   const AUTO_DL_KEY = 'mijnOpvolging.autoDeadline';   /* standaard deadline per status (standaard uit) */
-  const VERSION = '1.16.1';
+  const VERSION = '1.16.2';
   const CHUNK = 24000;
   const DATA_VERSION = 2;
   const MAX_AUTO_SNAPS = 7;
@@ -226,7 +226,7 @@
   const state = {
     tab: MODE === 'dialog' ? 'overzicht' : (params.get('tab') || savedTab || 'mail'),
     ctx: null, ctxCats: [], filter: 'open', search: '', selectedId: null, onlyNotes: (() => { try { return localStorage.getItem('mijnOpvolging.onlyNotes') !== 'false'; } catch (e) { return true; } })(),
-    view: 'list', editingNote: null, restore: null, wide: MODE === 'dialog',
+    view: 'list', extImgs: {}, editingNote: null, restore: null, wide: MODE === 'dialog',
     compose: null, form: null, statusFilter: '', folder: MODE === 'dialog' ? (params.get('folder') || '') : '', editStatus: null,
   };
 
@@ -1271,6 +1271,7 @@
     if (MODE === 'dialog') { try { Office.context.ui.messageParent(JSON.stringify({ type: 'body', itemId })); } catch (e) { BODIES[itemId] = { error: String(e) }; } return; }
     loadBody(itemId).then(b => { BODIES[itemId] = b; }, e => { BODIES[itemId] = { error: String((e && e.message) || e) }; }).then(() => render());
   }
+  const EXT_RE = /(?:src|srcset|background|poster)\s*=\s*["']?\s*(?:https?:)?\/\/|url\(\s*["']?\s*(?:https?:)?\/\/|@import/i;
   function mailReader(it, fill) {
     const ids = [['main', it.mainItemId, it.direction === 'verstuurd' ? t('Jouw mail') : t('Ontvangen mail')], ['reply', it.replyItemId, t('Antwoord')]].filter(x => x[1]);
     if (!ids.length) return h('div', { class: 'reader' + (fill ? ' fill' : '') }, h('div', { class: 'hint' }, t('Deze mail is nog niet gekoppeld. Open hem één keer vanuit Outlook met het paneel, dan kun je hem hier lezen.')));
@@ -1279,7 +1280,7 @@
     requestBody(id);
     const b = BODIES[id] || { loading: true };
     const seg = ids.length > 1 ? h('div', { class: 'seg' }, ids.map(([k, , l]) => h('button', { type: 'button', class: 'segb' + (k === pickKey ? ' on' : ''), onclick: () => { state.readerFor = it.id; state.readerPick = k; render(); } }, l))) : null;
-    let body;
+    let body, extBar = null;
     if (b.loading) body = h('div', { class: 'hint' }, t('Mail laden…'));
     else if (b.error) body = h('div', { class: 'hint readerr' }, t('Deze mail kan hier niet getoond worden (je Outlook-versie staat het niet toe, of de mail is verplaatst).'));
     else {
@@ -1287,7 +1288,13 @@
       const dark = document.documentElement.dataset.theme === 'dark';
       /* donker thema: kleuren omkeren zoals Outlook dat doet, foto's en logo's blijven zoals ze zijn */
       const darkCss = dark ? 'html{filter:invert(1) hue-rotate(180deg);background:#d6d6d6}img,picture,video,svg,[style*="background-image"]{filter:invert(1) hue-rotate(180deg)}' : '';
-      frame.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><base target="_blank"><style>html{background:#fff}body{margin:0;padding:18px 22px;font:14px/1.55 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:#242424;background:transparent;word-wrap:break-word}img{max-width:100%;height:auto}' + darkCss + '</style></head><body>' + (b.html || '') + '</body></html>';
+      /* Privacy: externe afbeeldingen (trackingpixels) en andere externe inhoud standaard blokkeren; alleen wat in de mail zelf zit (data:) mag */
+      const showExt = !!state.extImgs[id], hasExt = EXT_RE.test(b.html || '');
+      const csp = showExt ? "default-src 'none'; img-src * data: blob:; style-src 'unsafe-inline' *; font-src * data:; media-src *"
+        : "default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:";
+      if (hasExt && !showExt) extBar = h('div', { class: 'extbar' }, icon('eyeoff', 'sm'), h('span', null, t('Externe afbeeldingen zijn geblokkeerd voor je privacy.')),
+        h('button', { class: 'b sub sm', type: 'button', onclick: () => { state.extImgs[id] = true; render(); } }, t('Toch tonen')));
+      frame.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + csp + '"><base target="_blank"><style>html{background:#fff}body{margin:0;padding:18px 22px;font:14px/1.55 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:#242424;background:transparent;word-wrap:break-word}img{max-width:100%;height:auto}' + darkCss + '</style></head><body>' + (b.html || '') + '</body></html>';
       if (!fill) frame.addEventListener('load', () => { try { frame.style.height = Math.min(4000, frame.contentDocument.documentElement.scrollHeight + 4) + 'px'; } catch (e) { /* */ } });
       body = h('div', { class: 'mailbox' }, frame);
     }
@@ -1296,7 +1303,7 @@
       fill ? null : h('div', { class: 'loghead' }, h('b', null, t('E-mail')), h('span', { style: 'flex:1' }),
         h('button', { class: 'b sub', type: 'button', onclick: () => openMail(id) }, icon('open'), t('Openen in Outlook'))),
       h('div', { class: 'mailmeta' }, h('b', null, from), seg, h('span', { style: 'flex:1' }), b && b.date ? h('span', null, tsPlain(b.date)) : null),
-      body);
+      extBar, body);
   }
 
   const EV_ICON = { note: 'note', sent: 'send', reply: 'inbox', mail: 'inbox', deadline: 'cal', done: 'check', reopen: 'undo', type: 'tag', created: 'tag', delegate: 'user' };
