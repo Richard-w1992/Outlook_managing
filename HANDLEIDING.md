@@ -39,7 +39,6 @@ Zie je ze niet direct in het lint, kijk dan onder **Apps** of onder **…** (mee
 |---|---|
 | **Opmerking** | geen |
 | **Actie** | 3 werkdagen |
-| **Wacht op info** | 3 werkdagen |
 | **Gedelegeerd** (met veld "aan wie") | 3 werkdagen |
 | **Antwoord verwacht** | 3 werkdagen |
 | **Afgerond** | — |
@@ -116,7 +115,7 @@ Zet je een mail op **Afgerond**, dan zet de add-in de categorie **Afgerond** op 
 Standaard zie je in het logboek **alleen je opmerkingen**. Haal het vinkje *Alleen opmerkingen* weg om ook statuswijzigingen, deadlines en antwoorden te zien. Je keuze wordt onthouden.
 
 ### Antwoord ontvangen
-Open je een antwoord op een mail met status **Antwoord verwacht**, **Wacht op info** of **Gedelegeerd**, dan zie je **"Dit is het antwoord waarop je wachtte"**. De bal ligt nu bij jou: de status gaat automatisch naar **Actie** met een deadline van 1 werkdag, en in het overzicht staat de mail bovenaan in de groep **Antwoord binnen** (ook bij het filter Postvak IN). Zodra je iets met de mail doet (opmerking, deadline, status of afronden), verdwijnt hij uit die groep. Klaar? Klik op **Afgerond**.
+Open je een antwoord op een mail met status **Antwoord verwacht** of **Gedelegeerd**, dan zie je **"Dit is het antwoord waarop je wachtte"**. De bal ligt nu bij jou: de status gaat automatisch naar **Actie** met een deadline van 1 werkdag, en in het overzicht staat de mail bovenaan in de groep **Antwoord binnen** (ook bij het filter Postvak IN). Zodra je iets met de mail doet (opmerking, deadline, status of afronden), verdwijnt hij uit die groep. Klaar? Klik op **Afgerond**.
 
 Wil je dit niet? Zet het uit in **Instellingen → Antwoord ontvangen**.
 
@@ -182,3 +181,7 @@ Open het overzicht en klik op het **schild-icoon** 🛡.
 - **Open mail werkt niet meer?** Dan is de mail verplaatst of verwijderd. Zoek hem op onderwerp.
 - **Windows-app en web** hebben aparte gegevens. Gebruik bij voorkeur de Windows-app.
 - **Verwijderen:** **aka.ms/olksideload → Mijn add-ins → Mijn opvolging → … → Verwijderen**. Maak eerst een back-up.
+
+## Wacht op info → Antwoord verwacht (v1.13)
+
+**Wacht op info** is samengevoegd met **Antwoord verwacht**, voor ontvangen en verzonden mail. Mails die al op Wacht op info stonden, staan nu automatisch op Antwoord verwacht (deadline en logboek blijven). Open je een mail die in Outlook nog de categorie *Wacht op info* heeft, dan krijgt hij de categorie *Antwoord verwacht*. De oude categorie *Wacht op info* kun je daarna zelf uit je Outlook-categorielijst verwijderen.
