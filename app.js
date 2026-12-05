@@ -15,7 +15,7 @@
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
   const AUTO_DL_KEY = 'mijnOpvolging.autoDeadline';   /* standaard deadline per status (standaard uit) */
-  const VERSION = '1.16.4';
+  const VERSION = '1.16.5';
   const CHUNK = 24000;
   const DATA_VERSION = 2;
   const MAX_AUTO_SNAPS = 7;
@@ -1236,34 +1236,45 @@
       }
       try {
         let html = String(await pa(cb => it.body.getAsync((Office.CoercionType && Office.CoercionType.Html) || 'html', cb)) || '');
-        if (/src=["']?cid:/i.test(html)) html = await inlineImages(it, html);
+        const diag = { atts: [], failed: [], missing: [] };
+        if (/src\s*=\s*["']?cid:/i.test(html)) html = await inlineImages(it, html, diag);
         const from = it.from || it.sender || {};
         const d = it.dateTimeCreated instanceof Date ? it.dateTimeCreated : new Date(it.dateTimeCreated || Date.now());
-        return { html: String(html || ''), from: from.displayName || from.emailAddress || '', date: d.toISOString(), subject: it.subject || '' };
+        return { diag, html: String(html || ''), from: from.displayName || from.emailAddress || '', date: d.toISOString(), subject: it.subject || '' };
       } finally { if (loaded && it.unloadAsync) { try { await pa(cb => it.unloadAsync(cb)); } catch (e) { /* */ } } }
     };
     const p = loadChain.then(run, run); loadChain = p.catch(() => {}); return p;
   }
   /* Afbeeldingen die in de mail zelf zitten (logo's, handtekening, schermafbeeldingen) staan als "cid:" in de mail. */
-  async function inlineImages(it, html) {
-    const atts = (it.attachments || []).filter(a => a.isInline || /^image\//i.test(a.contentType || ''));
-    if (!atts.length || typeof it.getAttachmentContentAsync !== 'function') return html;
+  async function inlineImages(it, html, diag) {
+    const isImg = a => /^image\//i.test(a.contentType || '') || /\.(png|jpe?g|gif|bmp|webp|svg)$/i.test(a.name || '');
+    const atts = (it.attachments || []).filter(a => a.isInline || isImg(a));
+    diag.atts = atts.map(a => (a.name || '?') + (a.isInline ? '' : ' (bijlage)'));
+    if (!atts.length || typeof it.getAttachmentContentAsync !== 'function') { diag.why = atts.length ? 'niet ondersteund' : 'geen bijlagen'; return html; }
     const data = {}; let total = 0;
     for (const a of atts) {
-      if (total > 6e6) break;
-      try {
-        const c = await pa(cb => it.getAttachmentContentAsync(a.id, cb));
-        if (c && /base64/i.test(c.format || '') && c.content) { data[a.id] = `data:${a.contentType || 'image/png'};base64,${c.content}`; total += c.content.length; }
-      } catch (e) { /* overslaan */ }
+      if (total > 20e6) { diag.failed.push((a.name || '?') + ' (te groot)'); continue; }
+      let c = null;
+      for (let tries = 0; tries < 2 && !c; tries++) { try { c = await pa(cb => it.getAttachmentContentAsync(a.id, cb)); } catch (e) { c = null; } }
+      if (c && /base64/i.test(c.format || '') && c.content) {
+        const type = /^image\//i.test(a.contentType || '') ? a.contentType : 'image/' + (((a.name || '').match(/\.(\w+)$/) || [])[1] || 'png').toLowerCase().replace('jpg', 'jpeg');
+        data[a.id] = `data:${type};base64,${c.content}`; total += c.content.length;
+      } else diag.failed.push((a.name || '?') + (c ? ' (' + (c.format || 'onbekend') + ')' : ' (ophalen mislukt)'));
     }
-    const used = new Set(); let seq = 0;
+    const used = new Set(), seen = {}; let seq = 0;
+    const norm = x => String(x || '').toLowerCase().replace(/[<>]/g, '').trim();
     const byCid = cid => {
-      const c = decodeURIComponent(cid).toLowerCase(), base = c.split('@')[0];
-      const hit = atts.find(a => data[a.id] && ((a.contentId || '').toLowerCase().replace(/[<>]/g, '') === c || (a.name || '').toLowerCase() === base || (a.name || '').toLowerCase() === c));
-      if (hit) { used.add(hit.id); return data[hit.id]; }
-      while (seq < atts.length && (!data[atts[seq].id] || used.has(atts[seq].id))) seq++;      // anders: in volgorde
-      if (seq < atts.length) { used.add(atts[seq].id); return data[atts[seq++].id]; }
-      return null;
+      const c = norm(decodeURIComponent(cid)); if (seen[c] !== undefined) return seen[c];      // zelfde plaatje twee keer in de mail
+      const base = c.split('@')[0], stem = base.replace(/\.\w+$/, '');
+      const hit = atts.find(a => data[a.id] && (norm(a.contentId) === c || norm(a.contentId) === base || norm(a.name) === base || norm(a.name) === c || norm(a.name).replace(/\.\w+$/, '') === stem));
+      let r = null;
+      if (hit) { used.add(hit.id); r = data[hit.id]; }
+      else {
+        while (seq < atts.length && (!data[atts[seq].id] || used.has(atts[seq].id))) seq++;      // anders: in volgorde
+        if (seq < atts.length) { used.add(atts[seq].id); r = data[atts[seq++].id]; }
+      }
+      if (!r) diag.missing.push(base);
+      return (seen[c] = r);
     };
     return html.replace(/(src\s*=\s*["']?)cid:([^"'\s>]+)/gi, (m0, pre, cid) => { const d = byCid(cid); return d ? pre + d : m0; });
   }
@@ -1309,6 +1320,7 @@
   }
   const BLANK_IMG = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
   const EXT_CSS = /url\(\s*["']?\s*(?:https?:)?\/\/|@import/i;
+  const diagText = d => !d ? '' : [d.missing && d.missing.length ? 'Niet gevonden: ' + d.missing.join(', ') : '', d.failed && d.failed.length ? 'Niet opgehaald: ' + d.failed.join(', ') : '', d.why ? 'Reden: ' + d.why : '', 'Bijlagen: ' + ((d.atts || []).join(', ') || 'geen')].filter(Boolean).join('\n');
   function prepMail(html, dark, showExt) {
     let doc;
     try { doc = new DOMParser().parseFromString(String(html || ''), 'text/html'); } catch (e) { return { head: '', body: String(html || '').replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]), ext: 0, missing: 0 }; }
@@ -1363,7 +1375,7 @@
       if (pm.ext && !showExt) extBar = h('div', { class: 'extbar' }, icon('eyeoff', 'sm'),
         h('span', null, t('{n} externe afbeelding(en) geblokkeerd voor je privacy.', { n: pm.ext })),
         h('button', { class: 'b sub sm', type: 'button', onclick: () => { state.extImgs[id] = true; render(); } }, t('Toch tonen')));
-      else if (pm.missing) extBar = h('div', { class: 'extbar' }, icon('eyeoff', 'sm'), h('span', null, t('{n} afbeelding(en) uit de mail konden hier niet geladen worden. Open de mail in Outlook om ze te zien.', { n: pm.missing })));
+      else if (pm.missing) extBar = h('div', { class: 'extbar', title: diagText(b.diag) }, icon('eyeoff', 'sm'), h('span', null, t('{n} afbeelding(en) uit de mail konden hier niet geladen worden. Open de mail in Outlook om ze te zien.', { n: pm.missing })));
       const pageBg = dark ? (getComputedStyle(document.documentElement).getPropertyValue('--card').trim() || '#252525') : '#ffffff';
       const baseCss = 'html{background:' + pageBg + '}body{margin:0;padding:18px 22px;font:14px/1.55 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:' + (dark ? '#e6e6e6' : '#242424') + ';background:transparent;word-wrap:break-word}img{max-width:100%;height:auto}img[data-mo-blocked]{background:rgba(128,128,128,.14);outline:1px dashed rgba(128,128,128,.45);outline-offset:-1px}' + (dark ? 'a{color:#60a9e8}' : '');
       frame.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + csp + '"><base target="_blank"><style>' + baseCss + '</style>' + pm.head + '</head><body>' + pm.body + '</body></html>';

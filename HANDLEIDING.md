@@ -222,3 +222,6 @@ Open het overzicht en klik op het **schild-icoon** 🛡.
 - **Donker thema in het leesvenster:** de mail wordt niet meer omgekeerd (daardoor werd een witte handtekening een zwart vlak). Lichte achtergronden worden nu donker en donkere tekst wordt licht, zoals Outlook zelf doet. Afbeeldingen blijven zoals ze zijn. Wissel je van thema, dan wordt de mail meteen opnieuw gekleurd.
 - **Geblokkeerde afbeeldingen** zie je als een rustig grijs vlak in plaats van een kapot plaatje. De grijze balk zegt hoeveel er geblokkeerd zijn; met **Toch tonen** laad je ze alleen voor deze keer (er wordt niets opgeslagen).
 - **Rode knop Verwijderen ook bij één mail**, onder Afgerond, net als bij meerdere mails. Met "Weet je het zeker?". De mail gaat uit je overzicht en de statuscategorie gaat eraf; de mail zelf blijft in Outlook staan.
+
+## Nieuw in v1.16.5
+- **Afbeeldingen uit de mail zelf** worden beter gevonden: ook als hetzelfde plaatje meerdere keren in de mail staat, als een plaatje als gewone bijlage is meegestuurd, of als het ophalen de eerste keer mislukt. Lukt het toch niet, ga dan met de muis op de grijze melding staan: je ziet welke afbeelding niet gevonden is en welke bijlagen de mail heeft.

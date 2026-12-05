@@ -417,7 +417,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await pick(p, 'Thema', 'dark');
   check(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'thema handmatig op donker');
   await pick(p, 'Thema', 'auto');
-  check(await p.locator('text=Versie 1.16.4').count() === 1, 'versienummer zichtbaar in Instellingen');
+  check(await p.locator('text=Versie 1.16.5').count() === 1, 'versienummer zichtbaar in Instellingen');
   /* taal */
   await pick(p, 'Taal', 'en');
   check(await p.locator('h3', { hasText: 'Settings' }).count() === 1 && await p.locator('button.dd[aria-label="Language"]').count() === 1, 'taal Engels: instellingen in het Engels');
@@ -717,10 +717,11 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
       window.__MAILS = { 'm-p2': { itemId: 'm-p2', subject: 'Uit overzicht afronden', from: { displayName: 'Jan', emailAddress: 'j@x.nl' }, body: '<p>Logo: <img id="lg" src="cid:image001.png@01DB1234"></p>', attachments: [{ id: 'at1', name: 'image001.png', isInline: true, contentType: 'image/png' }] } }; });
     await q.reload(); await q.waitForSelector('#app .topnav');
     let pixelHits = 0; await q.route('**/track.example/**', r => { pixelHits++; r.fulfill({ status: 200, contentType: 'image/gif', body: '' }); });
-    await q.evaluate(() => { window.__MAILS = { 'm-p2': { itemId: 'm-p2', subject: 'Uit overzicht afronden', from: { displayName: 'Jan', emailAddress: 'j@x.nl' }, body: '<p>Logo: <img id="lg" src="cid:image001.png@01DB1234"><img src="https://track.example/p.gif"></p><div style="background:url(https://track.example/bg.png)">x</div><table id="sig" style="background:#ffffff"><tr><td id="sigt" style="color:#000000">Groet</td></tr></table>', attachments: [{ id: 'at1', name: 'image001.png', isInline: true, contentType: 'image/png' }] } }; });
+    await q.evaluate(() => { window.__MAILS = { 'm-p2': { itemId: 'm-p2', subject: 'Uit overzicht afronden', from: { displayName: 'Jan', emailAddress: 'j@x.nl' }, body: '<p>Logo: <img id="lg" src="cid:image001.png@01DB1234"><img id="lg2" src="cid:image001.png@01DB1234"><img id="lg3" src="cid:logo.png@01DB9"><img src="https://track.example/p.gif"></p><div style="background:url(https://track.example/bg.png)">x</div><table id="sig" style="background:#ffffff"><tr><td id="sigt" style="color:#000000">Groet</td></tr></table>', attachments: [{ id: 'at1', name: 'image001.png', isInline: true, contentType: 'image/png' }, { id: 'at2', name: 'logo.png', isInline: false, contentType: 'application/octet-stream' }] } }; });
     await q.click('.topnav .tab:has-text("Overzicht")'); await pick(q, 'Filter op map', ''); await q.waitForTimeout(150);
     await q.click('.it:has-text("Uit overzicht afronden")'); await q.waitForTimeout(500);
     check(/^data:image\/png;base64,/.test(await q.locator('iframe.mailframe').evaluate(f => f.contentDocument.getElementById('lg').getAttribute('src'))), 'leesvenster: afbeelding uit de mail zelf (cid) wordt getoond');
+    check(await q.locator('iframe.mailframe').evaluate(f => ['lg2', 'lg3'].every(id => /^data:image\/png;base64,/.test(f.contentDocument.getElementById(id).getAttribute('src')))), 'leesvenster: zelfde plaatje twee keer en plaatje zonder afbeeldingstype worden ook getoond');
     check(pixelHits === 0 && await q.locator('.extbar').count() === 1, 'leesvenster: externe afbeeldingen standaard geblokkeerd, met melding');
     { const sig = await q.locator('iframe.mailframe').evaluate(f => { const d = f.contentDocument, cs = e => getComputedStyle(d.getElementById(e)); return { th: document.documentElement.dataset.theme, bg: cs('sig').backgroundColor, fg: cs('sigt').color, filt: getComputedStyle(d.documentElement).filter }; });
       const fgR = parseInt((sig.fg.match(/\d+/) || ['0'])[0], 10);
