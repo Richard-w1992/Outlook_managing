@@ -14,7 +14,7 @@
     const propKey = def.itemId || 'draft';
     const item = {
       itemId: def.itemId, conversationId: def.conversationId || null, subject: def.subject,
-      from: def.from, sender: def.from, to: def.to || [], dateTimeCreated: def.date ? new Date(def.date) : new Date(),
+      from: def.from, sender: def.from, to: def.to || [], cc: def.cc || [], dateTimeCreated: def.date ? new Date(def.date) : new Date(),
       categories: {
         getAsync: cb => ok(cb, cats.map(n => ({ displayName: n, color: 'preset0' }))),
         addAsync: (names, cb) => { names.forEach(n => cats.includes(n) || cats.push(n)); log.push(['cat+', names]); ok(cb); },
@@ -55,6 +55,12 @@
     context: {
       officeTheme: M.theme === 'dark' ? { bodyBackgroundColor: '#292929' } : { bodyBackgroundColor: '#ffffff' },
       requirements: { isSetSupported: () => true },
+      /* Instellingen in de mailbox: reizen mee naar Outlook op het web en andere pc's */
+      roamingSettings: (() => {
+        const rs = JSON.parse(localStorage.getItem('__mockRoam') || 'null') || Object.assign({}, M.roaming || {});
+        return { get: k => rs[k], set: (k, v) => { rs[k] = v; }, remove: k => { delete rs[k]; },
+          saveAsync: cb => { localStorage.setItem('__mockRoam', JSON.stringify(rs)); window.__ROAM = Object.assign({}, rs); log.push(['roam', Object.keys(rs)]); ok(cb); } };
+      })(),
       ui: {
         displayDialogAsync: (url, opts, cb) => { log.push(['dialog', url]); window.__DIALOG = url; ok(cb, { addEventHandler() {} }); },
         /* Groot venster: net als in de nieuwe Outlook heeft het geen toegang tot de opslag van het paneel.

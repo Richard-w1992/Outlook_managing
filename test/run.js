@@ -250,7 +250,11 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   const csvText = fs.readFileSync(cpath, 'utf8');
   check(csvText.startsWith('﻿Onderwerp;Status') && csvText.includes('Sanne akkoord') && csvText.includes('Kees (IT)'), 'Excel-export bevat opmerking en gedelegeerd aan');
   await shot(p, '06-backup.png');
-  await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('mijnOpvolging.v1')); d.items = {}; localStorage.setItem('mijnOpvolging.v1', JSON.stringify(d)); });
+  await p.waitForTimeout(1800);
+  await p.evaluate(() => localStorage.removeItem('mijnOpvolging.v1'));
+  await p.reload(); await p.waitForSelector('#app .topnav'); await p.waitForTimeout(400);
+  check((await items(p)).length === total, 'opslag van deze pc kwijt: overzicht komt terug uit je mailbox');
+  await p.evaluate(() => { localStorage.removeItem('__mockRoam'); const d = JSON.parse(localStorage.getItem('mijnOpvolging.v1')); d.items = {}; localStorage.setItem('mijnOpvolging.v1', JSON.stringify(d)); });
   await p.reload(); await p.waitForSelector('.it, .empty');
   check(await p.locator('.it').count() === 0, 'gegevens kwijt (gesimuleerd)');
   await p.click('button[title="Back-up en herstel"]');
@@ -315,7 +319,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await pick(p, 'Thema', 'dark');
   check(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'thema handmatig op donker');
   await pick(p, 'Thema', 'auto');
-  check(await p.locator('text=Versie 1.6.0').count() === 1, 'versienummer zichtbaar in Instellingen');
+  check(await p.locator('text=Versie 1.7.0').count() === 1, 'versienummer zichtbaar in Instellingen');
   /* taal */
   await pick(p, 'Taal', 'en');
   check(await p.locator('h3', { hasText: 'Settings' }).count() === 1 && await p.locator('button.dd[aria-label="Language"]').count() === 1, 'taal Engels: instellingen in het Engels');
@@ -422,6 +426,68 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
     check(await ap.locator('.topnav .tab.on', { hasText: 'Overzicht' }).count() === 1, 'tabwissel met overgang werkt');
     check(aerr.length === 0, 'geen fouten met animaties aan' + (aerr.length ? ': ' + aerr.join(' | ') : ''));
     await actx.close();
+  }
+
+  /* 15. Mapfilter en synchronisatie tussen apparaten ---------------- */
+  console.log('15. Mapfilter en synchroniseren via de mailbox');
+  {
+    const dev = async () => { const c = await browser.newContext({ reducedMotion: 'reduce', locale: 'nl-NL', viewport: { width: 900, height: 820 } });
+      await c.route('**/office.js', r => r.fulfill({ contentType: 'application/javascript', body: MOCK })); return c; };
+    const openOn = async (c, item, more) => { const pg = await c.newPage(); pg.on('pageerror', e => errors.push(e.message));
+      await pg.addInitScript(cfg => { window.__MOCK = cfg; }, Object.assign({ me: ME.emailAddress, item, master: MASTER }, more || {}));
+      await pg.goto(`${BASE}app.html?mode=read`); await pg.waitForSelector('#app .topnav'); await pg.waitForTimeout(200); return pg; };
+    const A = await dev();
+    let a = await openOn(A, { itemId: 'cc-1', conversationId: 'c-cc', subject: 'Ter info: budget', from: SANNE, to: [JAN], cc: [ME], date: iso(-90) });
+    await pick(a, 'Status', 'actie'); await a.click('button.b.p:has-text("Opslaan")'); await a.waitForTimeout(200);
+    await a.evaluate(d => window.__selectItem(d), { itemId: 'to-1', conversationId: 'c-to', subject: 'Vraag over factuur', from: JAN, to: [ME], date: iso(-80) });
+    await a.waitForTimeout(200); await a.click('button.b.p:has-text("Opslaan")'); await a.waitForTimeout(200);
+    await a.evaluate(d => window.__selectItem(d), { itemId: 'snt-1', conversationId: 'c-snt', subject: 'Contract verlenging', from: ME, to: [JAN], date: iso(-70), categories: ['Antwoord verwacht'] });
+    await a.waitForTimeout(200); await a.click('button.b.p:has-text("Opslaan")'); await a.waitForTimeout(200);
+    const roles = Object.fromEntries((await items(a)).map(i => [i.subject, i.role]));
+    check(roles['Ter info: budget'] === 'cc' && roles['Vraag over factuur'] === 'to' && roles['Contract verlenging'] === 'sent', 'map herkend: CC, Postvak IN, Verzonden (' + JSON.stringify(roles) + ')');
+    await a.click('.topnav .tab:has-text("Overzicht")'); await a.waitForTimeout(200);
+    const rows = () => a.locator('.ovlist .row, .list .row, [data-id]').count();
+    const all = await a.locator('.ovrow, .row').count();
+    await pick(a, 'Filter op map', 'cc');
+    check(await a.locator('text=Ter info: budget').count() === 1 && await a.locator('text=Vraag over factuur').count() === 0, 'filter CC toont alleen CC-mail');
+    await pick(a, 'Filter op map', 'sent');
+    check(await a.locator('text=Contract verlenging').count() === 1 && await a.locator('text=Ter info: budget').count() === 0, 'filter Verzonden items toont verzonden mail');
+    await shot(a, '15-mapfilter.png');
+    await pick(a, 'Filter op map', '');
+    check(await a.locator('text=Vraag over factuur').count() === 1 && await a.locator('text=Contract verlenging').count() === 1, 'Alle mappen toont alles weer');
+    await a.waitForTimeout(1900);
+    const roam = await a.evaluate(() => window.__ROAM);
+    check(roam && typeof roam['mo.sync'] === 'string' && roam['mo.sync'].length < 32000, 'overzicht opgeslagen in je mailbox (' + (roam && roam['mo.sync'] ? roam['mo.sync'].length : 0) + ' tekens)');
+    await a.click('.topnav button[title="Instellingen"]'); await a.waitForTimeout(200);
+    check(await a.locator('text=Laatst opgeslagen in je mailbox').count() === 1, 'synchronisatiestatus zichtbaar in Instellingen');
+    await shot(a, '16-sync-instellingen.png');
+
+    /* Apparaat B (bijv. Outlook op het web): lege opslag, zelfde mailbox */
+    const B = await dev();
+    const b = await openOn(B, null, { roaming: roam });
+    await b.waitForTimeout(400);
+    const bi = await items(b);
+    check(bi.length === 3 && bi.some(i => i.subject === 'Ter info: budget' && i.type === 'actie'), 'ander apparaat krijgt het overzicht (' + bi.length + ' items)');
+    /* B wijzigt een opmerking, A krijgt die bij opnieuw openen */
+    const id = bi.find(i => i.subject === 'Vraag over factuur').id;
+    await b.evaluate(id => { const d = JSON.parse(localStorage.getItem('mijnOpvolging.v1')); const it = d.items[id]; it.note = { id: 'nb1', text: 'Op web bijgewerkt', ts: new Date().toISOString() }; it.updated = new Date().toISOString(); localStorage.setItem('mijnOpvolging.v1', JSON.stringify(d)); }, id);
+    await b.reload(); await b.waitForSelector('#app .topnav'); await b.waitForTimeout(200);
+    await b.evaluate(() => window.MO_SYNC.push()); const roam2 = await b.evaluate(() => window.__ROAM);
+    /* verwijderen op B gaat ook mee */
+    const delId = bi.find(i => i.subject === 'Contract verlenging').id;
+    await b.evaluate(id => { const d = JSON.parse(localStorage.getItem('mijnOpvolging.v1')); delete d.items[id]; (d.deleted = d.deleted || {})[id] = new Date().toISOString(); localStorage.setItem('mijnOpvolging.v1', JSON.stringify(d)); }, delId);
+    await b.reload(); await b.waitForSelector('#app .topnav'); await b.waitForTimeout(200);
+    await b.evaluate(() => window.MO_SYNC.push()); const roam3 = await b.evaluate(() => window.__ROAM);
+    await a.close(); await A.close();
+    const A2 = await dev();
+    const a2 = await openOn(A2, null, { roaming: roam3 });
+    await a2.waitForTimeout(300);
+    await a2.evaluate(() => 0);
+    const ai = await items(a2);
+    check(ai.some(i => i.id === id && i.note && i.note.text === 'Op web bijgewerkt'), 'wijziging van het andere apparaat komt binnen');
+    check(!ai.some(i => i.id === delId), 'verwijderen op het andere apparaat gaat mee');
+    void roam2; void rows; void all;
+    await A2.close(); await B.close();
   }
 
   const unit = await (await open('read', null)).evaluate(() => {

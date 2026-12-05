@@ -14,7 +14,7 @@
   const COLOR_KEY = 'mijnOpvolging.catColors';
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
-  const VERSION = '1.6.0';
+  const VERSION = '1.7.0';
   const CHUNK = 24000;
   const DATA_VERSION = 2;
   const MAX_AUTO_SNAPS = 7;
@@ -131,6 +131,11 @@
     'wordt aangemaakt': 'will be created', 'Nieuwe categorie "{s}"': 'New category "{s}"', '{n} werkdag': '{n} working day', '{n} werkdagen': '{n} working days',
     'categorie {c}': 'category {c}', 'verborgen': 'hidden', '{n} mail': '{n} email', '{n} mails': '{n} emails', '{n} mail met deze status': '{n} email with this status', '{n} mails met deze status': '{n} emails with this status',
     'Nog niet in gebruik': 'Not used yet', ' · categorie wordt aangemaakt bij eerste gebruik': ' · category is created on first use', 'Kleur': 'Colour',
+    'Filter op map': 'Filter by folder', 'Alle mappen': 'All folders', 'Postvak IN (aan mij)': 'Inbox (to me)', 'CC': 'CC', 'Verzonden items': 'Sent Items', '{n} open': '{n} open',
+    'Synchroniseren via je mailbox': 'Sync via your mailbox', "Overzicht ook in Outlook op het web en op andere pc's": 'Overview also in Outlook on the web and on other PCs',
+    'Synchroniseren mislukt: {e}': 'Sync failed: {e}', 'Laatst opgeslagen in je mailbox: {t} · {k} kB van 32 kB': 'Last saved to your mailbox: {t} · {k} kB of 32 kB', 'Nog niet gesynchroniseerd.': 'Not synced yet.',
+    'Niet alles past: oude afgeronde mails en oudere logregels blijven alleen op deze pc.': 'Not everything fits: old completed emails and older log entries stay on this PC only.',
+    'Wijzigingen van een ander apparaat zie je zodra je het paneel opnieuw opent.': 'Changes from another device appear when you reopen the pane.', 'Niet beschikbaar in deze versie van Outlook.': 'Not available in this version of Outlook.',
     /* instellingen */
     'Taal': 'Language', 'Automatisch (taal van Outlook)': 'Automatic (Outlook language)', 'Thema': 'Theme', 'Automatisch (volgt Outlook)': 'Automatic (follows Outlook)', 'Licht': 'Light', 'Donker': 'Dark',
     'Beheer': 'Manage', 'Versie {v}': 'Version {v}', 'Statussen toevoegen, hernoemen en koppelen aan categorieën': 'Add, rename and link statuses to categories', 'Back-up maken, terugzetten en exporteren naar Excel': 'Make a backup, restore and export to Excel',
@@ -180,7 +185,7 @@
     tab: MODE === 'dialog' ? 'overzicht' : (params.get('tab') || savedTab || 'mail'),
     ctx: null, ctxCats: [], filter: 'open', search: '', selectedId: null, onlyNotes: false,
     view: 'list', editingNote: null, restore: null, wide: MODE === 'dialog',
-    compose: null, form: null, statusFilter: '', editStatus: null,
+    compose: null, form: null, statusFilter: '', folder: '', editStatus: null,
   };
 
   /* ------------------------------------------------------------------ */
@@ -486,14 +491,14 @@
     write() {
       this.data.updated = new Date().toISOString();
       if (MODE === 'dialog') return true;                 // het paneel bewaart; zie notifyChanged
-      try { localStorage.setItem(STORE_KEY, JSON.stringify(this.data)); return true; }
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(this.data)); if (window.MO_SYNC) window.MO_SYNC.schedule(); return true; }
       catch (e) { toast('Opslaan mislukt: de opslag is vol. Maak een back-up en verwijder oude afgeronde items.', true); return false; }
     },
     save() { const ok = this.write(); if (ok) notifyChanged(); return ok; },
     items() { return Object.values(this.data.items); },
     get(id) { return this.data.items[id]; },
     put(it) { it.updated = new Date().toISOString(); this.data.items[it.id] = it; return this.save(); },
-    remove(id) { delete this.data.items[id]; return this.save(); },
+    remove(id) { delete this.data.items[id]; (this.data.deleted = this.data.deleted || {})[id] = new Date().toISOString(); return this.save(); },
     sizeKB() { return Math.round(((localStorage.getItem(STORE_KEY) || '').length + (localStorage.getItem(SNAP_KEY) || '').length) * 2 / 1024); },
     snapshots() { return lsGet(SNAP_KEY, []); },
     writeSnapshots(arr) {
@@ -534,6 +539,92 @@
   function notifyChanged() {
     if (MODE === 'dialog') sendChunked(m => Office.context.ui.messageParent(m), { type: 'data', data: Store.data });
   }
+
+
+  /* ------------------------------------------------------------------ */
+  /* Synchronisatie via je mailbox (roamingSettings, max. 32 kB)          */
+  /* Zo staat je overzicht ook in Outlook op het web en op andere pc's.   */
+  /* ------------------------------------------------------------------ */
+  const SYNC_KEY = 'mo.sync', SYNC_PREF = 'mijnOpvolging.sync', SYNC_LIMIT = 30000;
+  const Sync = {
+    info: lsGet('mijnOpvolging.syncInfo', { last: null, size: 0, level: 0, error: null }),
+    timer: null, busy: false,
+    rs() { try { return (window.Office && Office.context && Office.context.roamingSettings) || null; } catch (e) { return null; } },
+    available() { return MODE !== 'dialog' && !!this.rs(); },
+    enabled() { return this.available() && lsGet(SYNC_PREF, true) !== false; },
+    async pack(obj) {
+      const json = JSON.stringify(obj);
+      if (!window.CompressionStream) return 'j:' + json;
+      const buf = new Uint8Array(await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+      let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+      return 'z:' + btoa(bin);
+    },
+    async unpack(str) {
+      if (!str || typeof str !== 'string') return null;
+      if (str.startsWith('j:')) return JSON.parse(str.slice(2));
+      if (!str.startsWith('z:') || !window.DecompressionStream) return null;
+      const bin = atob(str.slice(2)); const buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+      return JSON.parse(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text());
+    },
+    /* Hoe hoger het niveau, hoe minder er meegaat (alles blijft wel op deze pc) */
+    compact(level) {
+      const month = Date.now() - 30 * 86400000;
+      const logN = [40, 12, 4, 0][level];
+      const items = {};
+      for (const it of Store.items()) {
+        if (it.status === 'afgerond' && level >= 1 && new Date(it.doneAt || it.updated || 0).getTime() < month) continue;
+        if (it.status === 'afgerond' && level >= 2) continue;
+        const c = Object.assign({}, it);
+        c.log = (it.log || []).slice(0, logN);
+        c.itemIds = [...new Set([it.mainItemId, it.replyItemId, ...(it.itemIds || []).slice(-3)].filter(Boolean))];
+        items[it.id] = c;
+      }
+      const del = {}; const cutoff = Date.now() - 90 * 86400000;
+      for (const [id, ts] of Object.entries(Store.data.deleted || {})) if (new Date(ts).getTime() > cutoff) del[id] = ts;
+      return { v: 1, ts: new Date().toISOString(), statuses: Store.data.statuses, statusesUpdated: Store.data.statusesUpdated || null, del, items };
+    },
+    schedule() { if (!this.enabled()) return; clearTimeout(this.timer); this.timer = setTimeout(() => this.push(), 1500); },
+    async push() {
+      if (!this.enabled() || this.busy) return; this.busy = true;
+      try {
+        let str = '', level = 0;
+        for (; level <= 3; level++) { str = await this.pack(this.compact(level)); if (str.length <= SYNC_LIMIT) break; }
+        if (str.length > SYNC_LIMIT) throw new Error('te groot');
+        const rs = this.rs(); rs.set(SYNC_KEY, str);
+        await pa(cb => rs.saveAsync(cb));
+        this.info = { last: new Date().toISOString(), size: str.length, level, error: null };
+      } catch (e) { console.warn('sync', e); this.info = Object.assign({}, this.info, { error: String((e && e.message) || e) }); }
+      lsSet('mijnOpvolging.syncInfo', this.info); this.busy = false;
+    },
+    /* Gegevens uit je mailbox samenvoegen met deze pc */
+    async pull() {
+      if (!this.enabled()) return 0;
+      let remote; try { remote = await this.unpack(this.rs().get(SYNC_KEY)); } catch (e) { console.warn('sync lezen', e); return 0; }
+      if (!remote || !remote.items) return 0;
+      const d = Store.data; let changed = 0;
+      d.deleted = Object.assign({}, remote.del || {}, d.deleted || {});
+      for (const [id, ts] of Object.entries(d.deleted)) { const it = d.items[id]; if (it && (it.updated || '') <= ts) { delete d.items[id]; changed++; } }
+      if (remote.statuses && (remote.statusesUpdated || '') > (d.statusesUpdated || '')) { d.statuses = remote.statuses; d.statusesUpdated = remote.statusesUpdated; changed++; }
+      for (const r of Object.values(remote.items)) {
+        if (d.deleted[r.id] && d.deleted[r.id] >= (r.updated || '')) continue;
+        const cur = d.items[r.id];
+        if (!cur) { d.items[r.id] = r; changed++; continue; }
+        if ((r.updated || '') === (cur.updated || '') && (r.log || []).every(e => (cur.log || []).some(x => x.id === e.id))) continue;
+        const newer = (r.updated || '') > (cur.updated || '') ? r : cur, other = newer === r ? cur : r;
+        const ids = new Set(); const log = [];
+        for (const e of [...(cur.log || []), ...(r.log || [])]) if (!ids.has(e.id)) { ids.add(e.id); log.push(e); }
+        if (other.note && other.note.text && (!newer.note || newer.note.id !== other.note.id) && !ids.has(other.note.id)) log.push(Object.assign({ kind: 'note' }, other.note));
+        log.sort((a, b) => b.ts.localeCompare(a.ts));
+        const m = Object.assign({}, newer, { log, itemIds: [...new Set([...(cur.itemIds || []), ...(r.itemIds || [])])] });
+        if (JSON.stringify(m) !== JSON.stringify(cur)) { d.items[r.id] = m; changed++; }
+      }
+      if (changed) { migrate(d); rebuildStatus(); localStorage.setItem(STORE_KEY, JSON.stringify(d)); }
+      this.info = Object.assign({}, this.info, { pulled: new Date().toISOString() }); lsSet('mijnOpvolging.syncInfo', this.info);
+      this.schedule();
+      return changed;
+    },
+  };
+  window.MO_SYNC = Sync;
 
   /* ------------------------------------------------------------------ */
   /* Back-up, herstel en export                                          */
@@ -675,7 +766,7 @@
     const created = item.dateTimeCreated instanceof Date ? item.dateTimeCreated : new Date(item.dateTimeCreated || Date.now());
     return {
       compose: false, itemId: item.itemId, conversationId: item.conversationId || null, subject: item.subject || '',
-      from, to: item.to || [], date: created.toISOString(), isSent: (from.emailAddress || '').toLowerCase() === me, key, me,
+      from, to: item.to || [], cc: item.cc || [], date: created.toISOString(), isSent: (from.emailAddress || '').toLowerCase() === me, key, me,
     };
   }
   function openMail(itemId) {
@@ -716,9 +807,19 @@
       id: uid(), type, status: 'open', subject: ctx.subject || '(geen onderwerp)', direction: sent ? 'verstuurd' : 'ontvangen',
       contacts, mailDate: ctx.date || new Date().toISOString(), deadline: null, conversationId: ctx.conversationId || null,
       itemIds: ctx.itemId ? [ctx.itemId] : [], mainItemId: ctx.itemId || null, replyItemId: null, note: null, delegatedTo: '',
-      log: [], created: new Date().toISOString(), updated: null, doneAt: null,
+      role: roleOf(ctx), log: [], created: new Date().toISOString(), updated: null, doneAt: null,
     };
   }
+  /* Map-soort: verzonden, aan mij (Postvak IN) of CC */
+  function roleOf(ctx) {
+    if (ctx.compose || ctx.isSent) return 'sent';
+    const me = ctx.me || '';
+    const inList = l => (l || []).some(c => (c.emailAddress || '').toLowerCase() === me);
+    if (inList(ctx.to)) return 'to';
+    if (inList(ctx.cc)) return 'cc';
+    return 'to';
+  }
+  const roleOfItem = it => it.role || (it.direction === 'verstuurd' ? 'sent' : 'to');
   function addLog(it, kind, text, extra) { it.log = it.log || []; it.log.unshift(Object.assign({ id: uid(), ts: new Date().toISOString(), kind, text }, extra || {})); }
   const sortLog = it => it.log.sort((a, b) => b.ts.localeCompare(a.ts));
 
@@ -748,6 +849,7 @@
     state.ctxCats = await currentCats();
     const it = findForMail(ctx); if (!it) return null;
     let changed = false;
+    if (!ctx.isSent && it.direction === 'ontvangen' && (!it.role || ctx.itemId === it.mainItemId)) { const r = roleOf(ctx); if (it.role !== r) { it.role = r; changed = true; } }
     if (ctx.conversationId && !it.conversationId) { it.conversationId = ctx.conversationId; changed = true; }
     if (ctx.itemId && !(it.itemIds || []).includes(ctx.itemId)) { it.itemIds = [...(it.itemIds || []), ctx.itemId]; changed = true; }
     if (ctx.itemId && !it.mainItemId && ((ctx.isSent && it.direction === 'verstuurd') || (!ctx.isSent && it.direction === 'ontvangen'))) { it.mainItemId = ctx.itemId; changed = true; }
@@ -1076,6 +1178,7 @@
   }
   function matchFilter(it, f) {
     if (state.statusFilter && it.type !== state.statusFilter) return false;
+    if (state.folder && roleOfItem(it) !== state.folder) return false;
     if (f === 'afgerond') return it.status === 'afgerond';
     if (it.status === 'afgerond') return false;
     if (f === 'telaat') return bucket(it) === 'telaat';
@@ -1101,6 +1204,9 @@
       oninput: e => { state.search = e.target.value; const pos = e.target.selectionStart; render(); const el = document.querySelector('.search input'); if (el) { el.focus(); el.setSelectionRange(pos, pos); } } });
     const stSel = dropdown({ label: t('Filter op status'), value: state.statusFilter || '', onChange: v => { state.statusFilter = v; render(); },
       options: [{ value: '', label: t('Alle statussen') }, ...Object.values(STATUS).filter(st => !st.hidden || Store.items().some(i => i.type === st.key)).map(st => ({ value: st.key, label: st.label, hex: statusHex(st.key) }))] });
+    const folders = [['', 'Alle mappen', 'inbox'], ['to', 'Postvak IN (aan mij)', 'inbox'], ['cc', 'CC', 'inbox'], ['sent', 'Verzonden items', 'send']];
+    const fSel = dropdown({ label: t('Filter op map'), value: state.folder || '', onChange: v => { state.folder = v; render(); },
+      options: folders.map(([v, l]) => ({ value: v, label: t(l), hint: v ? tn(all.filter(i => roleOfItem(i) === v && i.status !== 'afgerond').length, '{n} open', '{n} open') : null })) });
     return h('div', { style: 'display:flex;flex-direction:column;min-height:0;flex:1' },
       h('div', { class: 'ovtools' },
         h('div', { class: 'filters', role: 'tablist' }, tabs.map(([k, l]) => h('button', {
@@ -1109,7 +1215,7 @@
           h('span', { style: 'flex:1' }),
           !state.wide && MODE !== 'dialog' ? h('button', { class: 'iconbtn', title: t('Groot venster'), 'aria-label': t('Open in groot venster'), type: 'button', onclick: openDialog }, icon('expand')) : null,
           MODE !== 'dialog' ? h('button', { class: 'iconbtn', title: t('Back-up en herstel'), 'aria-label': t('Back-up en herstel'), type: 'button', onclick: () => { state.view = 'backup'; render(); } }, icon('shield')) : null),
-        h('div', { class: 'row', style: 'flex-wrap:nowrap' }, h('label', { class: 'search' }, icon('search'), searchInput), stSel)),
+        h('div', { class: 'ovfilters' + (state.wide ? ' wide' : '') }, h('label', { class: 'search' }, icon('search'), searchInput), fSel, stSel)),
       h('div', { class: 'scroll' },
         groups.length ? groups.map(([k, label, list]) => [
           h('div', { class: 'grp' + (k === 'telaat' ? ' late' : '') }, t(label), h('span', { class: 'n' }, String(list.length))),
@@ -1162,7 +1268,7 @@
   /* Weergave: Statussen beheren                                         */
   /* ------------------------------------------------------------------ */
   const PALETTE = [0, 1, 3, 4, 5, 7, 8, 9, 10, 12];
-  function saveStatuses(msg) { rebuildStatus(); if (Store.save() && msg) toast(msg); render(); }
+  function saveStatuses(msg) { Store.data.statusesUpdated = new Date().toISOString(); rebuildStatus(); if (Store.save() && msg) toast(msg); render(); }
   function statusRow(st, idx, list) {
     const known = Object.keys(lsGet(COLOR_KEY, {}));
     const exists = known.includes(st.cat);
@@ -1260,6 +1366,18 @@
         h('div', { class: 'field' }, h('span', { class: 'lbl' }, t('Thema')),
           dropdown({ label: t('Thema'), value: theme, cls: 'wide', options: [{ value: 'auto', label: t('Automatisch (volgt Outlook)') }, { value: 'light', label: t('Licht') }, { value: 'dark', label: t('Donker') }],
             onChange: v => { transition(() => { lsSet(THEME_KEY, v); applyTheme(); lastKey = screenKey(); renderNow(); }); } })),
+        h('div', { class: 'field' }, h('span', { class: 'lbl' }, t('Synchroniseren via je mailbox')),
+          Sync.available() ? [
+            h('label', { class: 'cb' }, h('input', { type: 'checkbox', checked: Sync.enabled(), 'aria-label': t('Synchroniseren via je mailbox'),
+              onchange: e => { lsSet(SYNC_PREF, e.target.checked); if (e.target.checked) Sync.pull().then(() => { Sync.push().then(() => render()); }); render(); } }),
+              t('Overzicht ook in Outlook op het web en op andere pc\'s')),
+            Sync.enabled() ? h('span', { class: 'hint' },
+              Sync.info.error ? t('Synchroniseren mislukt: {e}', { e: Sync.info.error })
+                : Sync.info.last ? t('Laatst opgeslagen in je mailbox: {t} · {k} kB van 32 kB', { t: fmtTs(Sync.info.last), k: Math.round(Sync.info.size / 1024 * 10) / 10 })
+                : t('Nog niet gesynchroniseerd.'),
+              Sync.info.level ? [h('br'), t('Niet alles past: oude afgeronde mails en oudere logregels blijven alleen op deze pc.')] : null) : null,
+            h('span', { class: 'hint' }, t('Wijzigingen van een ander apparaat zie je zodra je het paneel opnieuw opent.'))]
+            : h('span', { class: 'hint' }, t('Niet beschikbaar in deze versie van Outlook.'))),
         MODE === 'read' ? [h('div', { class: 'divider' }),
           h('span', { class: 'lbl' }, t('Beheer')),
           h('div', { class: 'setlinks' },
@@ -1338,7 +1456,7 @@
   /* ------------------------------------------------------------------ */
   /* Wisselen van scherm: oude inhoud fade uit, nieuwe fade in (View Transitions, anders CSS) */
   let lastKey = null;
-  const screenKey = () => [LANG, state.tab, state.view, state.selectedId, state.filter, state.statusFilter, state.editStatus, state.ctx && state.ctx.itemId, !!state.restore, state.onlyNotes, document.documentElement.dataset.theme].join('|');
+  const screenKey = () => [LANG, state.tab, state.view, state.selectedId, state.filter, state.statusFilter, state.folder, state.editStatus, state.ctx && state.ctx.itemId, !!state.restore, state.onlyNotes, document.documentElement.dataset.theme].join('|');
   function transition(fn) {
     if (reducedMotion() || !document.startViewTransition || document.hidden) { fn(); return; }
     try { document.startViewTransition(fn); } catch (e) { fn(); }
@@ -1390,6 +1508,9 @@
     window.addEventListener('storage', e => { if (e.key === STORE_KEY) { Store.load(); render(); } });
     if (window.matchMedia) { const mq = window.matchMedia('(prefers-color-scheme: dark)'); if (mq.addEventListener) mq.addEventListener('change', () => applyTheme()); }
     const m = mb();
+    if (MODE !== 'dialog' && Sync.enabled()) {
+      Sync.pull().then(n => { if (n) { render(); } }).catch(e => console.warn(e));
+    }
     if (MODE !== 'dialog' && m) {
       try { if (Office.EventType.OfficeThemeChanged) m.addHandlerAsync(Office.EventType.OfficeThemeChanged, e => applyTheme(e && e.officeTheme)); } catch (e) { /* niet ondersteund */ }
       if (m.addHandlerAsync && Office.EventType.ItemChanged && MODE === 'read') m.addHandlerAsync(Office.EventType.ItemChanged, refreshContext);
@@ -1420,7 +1541,7 @@
     }, 5000);
   }
 
-  window.MijnOpvolging = { Store, Backup, state, render, _test: { isoWeek, normSubj, addWorkdays, deadlineInfo, bucket, migrate, statusFromCats } };
+  window.MijnOpvolging = { Store, Backup, state, render, _test: { Sync, isoWeek, normSubj, addWorkdays, deadlineInfo, bucket, migrate, statusFromCats } };
 
   if (window.Office && Office.onReady) Office.onReady(start);
   else document.addEventListener('DOMContentLoaded', start);
