@@ -39,8 +39,12 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
     return page;
   }
   /* keuzelijst (eigen onderdeel) kiezen */
-  const pick = async (scope, label, value) => { await scope.locator(`button.dd[aria-label="${label}"]`).first().click(); await (scope.page ? scope.page() : scope).locator(`.popover [role=option][data-value="${value}"]`).click(); await (scope.page ? scope.page() : scope).waitForTimeout(80); };
-  const ddVal = (p, label) => p.locator(`button.dd[aria-label="${label}"]`).first().getAttribute('data-value');
+  const pick = async (scope, label, value) => {
+    const pg = scope.page ? scope.page() : scope;
+    if (await scope.locator(`[role=tablist][aria-label="${label}"], [role=group][aria-label="${label}"], [role=radiogroup][aria-label="${label}"]`).count()) {
+      await scope.locator(`[aria-label="${label}"] [data-value="${value}"]`).first().click(); await pg.waitForTimeout(80); return; }
+    await scope.locator(`button.dd[aria-label="${label}"]`).first().click(); await pg.locator(`.popover [role=option][data-value="${value}"]`).click(); await pg.waitForTimeout(80); };
+  const ddVal = async (p, label) => { const g = p.locator(`[role=tablist][aria-label="${label}"], [role=group][aria-label="${label}"], [role=radiogroup][aria-label="${label}"]`); if (await g.count()) return g.first().getAttribute('data-value'); return p.locator(`button.dd[aria-label="${label}"]`).first().getAttribute('data-value'); };
   const mark = async (pg, key) => { await pg.click(`.qs[data-status="${key}"]`); await pg.waitForTimeout(250); };
   const plusDays = (str, n) => { const d = new Date(str + 'T12:00:00'); d.setDate(d.getDate() + n); const q = x => String(x).padStart(2, '0'); return `${d.getFullYear()}-${q(d.getMonth() + 1)}-${q(d.getDate())}`; };
   const okModal = async p => { await p.locator('.overlay [data-ok]').click(); await p.waitForTimeout(120); };
@@ -53,8 +57,8 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   let p = await open('compose', { compose: true, subject: 'Offerte project Zonnepark', to: [JAN] });
   check(await p.locator('.check.on').count() === 1, 'vinkje "Opvolgen" staat standaard aan');
   check(await ddVal(p, 'Status') === 'antwoord', 'standaardstatus is Antwoord verwacht');
-  check(await p.locator('.chip.on', { hasText: '3 werkdagen' }).count() === 1, 'standaard deadline is 3 werkdagen');
-  check(await p.locator('button.dd[aria-label="Status"] .sw').evaluate(e => getComputedStyle(e).backgroundColor) === 'rgb(135, 100, 184)', 'statuskleur uit jouw Outlook-categorie (Antwoord verwacht = paars)');
+  check(await p.locator('.chip.on', { hasText: '3 werkdg' }).count() === 1, 'standaard deadline is 3 werkdagen');
+  check(await p.locator('.pills .pl.on i').evaluate(e => getComputedStyle(e).backgroundColor) === 'rgb(135, 100, 184)', 'statuskleur uit jouw Outlook-categorie (Antwoord verwacht = paars)');
   await p.fill('textarea', 'Offerte nodig vóór MT-overleg van donderdag.');
   await shot(p, '01-schrijven.png');
   check(await p.locator('button:has-text("Opslaan")').count() === 0, 'geen Opslaan-knop meer nodig');
@@ -94,18 +98,25 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   check(await p.locator('.bar.ok', { hasText: 'Status is nu Actie' }).count() === 1, 'melding noemt de nieuwe status');
   check((await p.evaluate(() => window.__CALLS)).some(c => c[0] === 'cat+' && c[1][0] === 'Actie'), 'antwoordmail krijgt categorie Actie');
   await p.click('.topnav .tab:has-text("Overzicht")'); await p.waitForTimeout(150);
-  check(/Antwoord binnen/.test((await p.locator('.grp').allInnerTexts())[0] || '') && await p.locator('.it:has-text("Offerte project Zonnepark")').count() === 1, 'overzicht: groep "Antwoord binnen" bovenaan (ook in Postvak IN)');
+  check(/Antwoord binnen/i.test((await p.locator('.grp').allInnerTexts())[0] || '') && await p.locator('.it:has-text("Offerte project Zonnepark")').count() === 1, 'overzicht: groep "Antwoord binnen" bovenaan (ook in Postvak IN)');
   await shot(p, '17-antwoord-binnen.png');
   await p.click('.topnav .tab:has-text("Deze mail")'); await p.waitForTimeout(150);
-  check(await p.locator('.curnote button:has-text("Bijwerken")').isDisabled(), 'Bijwerken pas actief na wijziging');
+  check(await p.locator('.curnote button').count() === 0, 'geen knop Bijwerken meer: opmerking slaat zichzelf op');
   await p.fill('.curnote textarea', 'Prijs is 8% hoger dan vorig jaar — navragen bij inkoop.');
-  await p.click('.curnote button:has-text("Bijwerken")'); await p.waitForTimeout(150);
+  await p.waitForTimeout(1300);
+  check(await p.locator('.nsaved.ok').count() === 1, 'opmerking automatisch opgeslagen (groen vinkje)');
+  await p.locator('.curnote textarea').blur(); await p.waitForTimeout(500);
+  await p.fill('.curnote textarea', 'Sanne akkoord, besteld');
+  await p.waitForTimeout(1300);
   await p.fill('.curnote textarea', 'Sanne akkoord, besteld bij Jan.');
   await p.keyboard.press('Control+Enter'); await p.waitForTimeout(150);
+  await p.locator('.curnote textarea').blur(); await p.waitForTimeout(500);
   its = await items(p);
   check(its[0].note.text === 'Sanne akkoord, besteld bij Jan.', 'opmerkingenveld bevat de nieuwste opmerking');
-  check(its[0].log.filter(e => e.kind === 'note').length === 2 && its[0].log.some(e => e.kind === 'note' && e.text.startsWith('Offerte nodig')), 'vorige opmerkingen staan in het logboek');
+  check(its[0].log.filter(e => e.kind === 'note').length === 2 && its[0].log.some(e => e.kind === 'note' && e.text.startsWith('Offerte nodig')) && !its[0].log.some(e => e.text === 'Sanne akkoord, besteld'), 'vorige opmerkingen staan in het logboek (geen tussenstanden)');
+  check(await p.locator('.logbox .lev').count() === 1 && await p.locator('.ev.note').count() === 0, 'logboek ingeklapt: alleen de laatste opmerking');
   await shot(p, '02-antwoord-ontvangen.png');
+  await p.click('.logbox .lx:has-text("Alles tonen")'); await p.waitForTimeout(150);
   await p.locator('.ev.note .acts button[title="Bewerken"]').first().click();
   await p.locator('.ev textarea').fill('Prijs is 8% hoger (bevestigd).');
   await p.click('.ev button:has-text("Opslaan")'); await p.waitForTimeout(100);
@@ -122,14 +133,14 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   console.log('4. Nieuwe mail in Postvak IN markeren');
   await p.evaluate(d => window.__selectItem(d), { itemId: 'in-2', conversationId: 'conv-2', subject: 'Planning Q1', from: SANNE, to: [ME], date: iso(-60) });
   await p.waitForTimeout(200);
-  check(await p.locator('text=Nog niet in je overzicht').count() === 1, 'niet-gemarkeerde mail toont statusknoppen');
+  check(await p.locator('text=Geef een status').count() === 1, 'niet-gemarkeerde mail toont statusknoppen');
   check(await p.locator('.qs').count() === 5 && await p.locator('.qs[data-status="done"]').count() === 1 && await p.locator('button:has-text("Opslaan")').count() === 0, 'vier statusknoppen + Afgerond, geen Opslaan nodig');
   await shot(p, '03-nieuwe-mail.png');
   await mark(p, 'opmerking');
   let pl = (await items(p)).find(i => i.subject === 'Planning Q1');
   check(pl && pl.type === 'opmerking' && !pl.deadline, 'één klik: mail staat als "Opmerking" in overzicht');
   check(await p.locator('.toast .tact', { hasText: 'Ongedaan maken' }).count() === 1, 'melding met Ongedaan maken');
-  await p.fill('.curnote textarea', 'Feedback geven op versie 1.'); await p.click('.curnote button:has-text("Opslaan")'); await p.waitForTimeout(150);
+  await p.fill('.curnote textarea', 'Feedback geven op versie 1.'); await p.locator('.curnote textarea').blur(); await p.waitForTimeout(500);
   pl = (await items(p)).find(i => i.subject === 'Planning Q1');
   check(pl.note && pl.note.text === 'Feedback geven op versie 1.', 'opmerking daarna toegevoegd');
   check((await p.evaluate(() => window.__CALLS)).some(c => c[0] === 'cat+' && c[1][0] === 'Opmerking'), 'categorie "Opmerking" gezet');
@@ -179,7 +190,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   /* categorie kiezen terwijl de mail al open staat: paneel pakt het op zonder opnieuw te klikken */
   await p.evaluate(d => window.__selectItem(d), { itemId: 'in-5', subject: 'Verhuizing archief', from: SANNE, to: [ME], date: iso(-10) });
   await p.waitForTimeout(200);
-  check(await p.locator('text=Nog niet in je overzicht').count() === 1, 'mail zonder categorie: nog niet in het overzicht');
+  check(await p.locator('text=Geef een status').count() === 1, 'mail zonder categorie: nog niet in het overzicht');
   await p.evaluate(() => Office.context.mailbox.item._cats.push('Actie'));
   await p.waitForTimeout(3500);
   const arch = (await items(p)).find(i => i.subject === 'Verhuizing archief');
@@ -231,9 +242,10 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   check(await p.locator('.it').count() === 9, 'alle 9 open mails in de lijst');
   check((await items(p)).find(i => i.subject === 'Factuur 2026-118').type === 'antwoord' && !(await data(p)).statuses.some(x => x.key === 'wachtinfo'), 'oude status "Wacht op info" omgezet naar Antwoord verwacht');
   check(await p.locator('.it .ln', { hasText: 'Bellen als er niks komt' }).count() === 1, 'huidige opmerking zichtbaar in de lijst');
-  check(await p.locator('.it:has-text("Contract leverancier") .days.r').innerText() === '−3 dagen', 'dagenteller rood en negatief bij te laat (−3 dagen)');
-  check(await p.locator('.it:has-text("Jaarplanning 2027") .days.r').innerText() === '0 dagen', 'dagenteller rood bij deadline vandaag');
-  check(await p.locator('.it:has-text("Kerstpakketten") .days.g').count() === 1, 'dagenteller groen bij ruim op tijd');
+  check(await p.locator('.it:has-text("Contract leverancier") .due.late span').innerText() === '3 dg te laat', 'deadline rood met "3 dg te laat"');
+  check(await p.locator('.it:has-text("Jaarplanning 2027") .due.today b').innerText() === 'Vandaag', 'deadline vandaag oranje: "Vandaag"');
+  check(/^over \d+ dg$/.test(await p.locator('.it:has-text("Kerstpakketten") .due span').innerText()), 'ruim op tijd: "over 6 dg"');
+  check(await p.locator('.it:has-text("Jaarplanning 2027") .c').innerText() === 'Directie → Sanne', 'rij: alleen de naam, gedelegeerd met pijl');
   await p.evaluate(d => window.__selectItem(d), { itemId: 'm-x1', conversationId: 'c-x1', subject: 'Contract leverancier', from: ME, to: [{ displayName: 'Piet Jansen', emailAddress: 'p.jansen@x.nl' }], date: new Date().toISOString() });
   await p.waitForTimeout(250);
   check(await p.locator('.topnav .tab.on', { hasText: 'Deze mail' }).count() === 1 && await p.locator('.curnote textarea').inputValue() === 'Bellen als er niks komt', 'paneel springt mee naar de gekozen mail');
@@ -287,11 +299,14 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   check(/reply-1/.test(await fr()), 'leesvenster toont de mail (standaard het antwoord)');
   await p.click('.detcol .segb:has-text("Jouw mail")'); await p.waitForTimeout(300);
   check(/sent-1/.test(await fr()), 'wisselen naar je eigen verzonden mail');
-  const yNote = await p.locator('.detcol .curnote').evaluate(e => e.getBoundingClientRect().top), yRead = await p.locator('.detcol .reader').evaluate(e => e.getBoundingClientRect().top), yLog = await p.locator('.detcol .loghead').first().evaluate(e => e.getBoundingClientRect().top);
+  const yNote = await p.locator('.detcol .curnote').evaluate(e => e.getBoundingClientRect().top), yRead = await p.locator('.detcol .reader').evaluate(e => e.getBoundingClientRect().top), yLog = await p.locator('.detcol .logbox').first().evaluate(e => e.getBoundingClientRect().top);
   check(yNote < yLog && yLog < yRead, 'opmerking, status en logboek bovenaan, leesvenster onderaan');
+  check(await p.locator('.dlgnav .kpibar .k').count() === 4 && await p.locator('.dlgnav .search').count() === 1, 'groot venster: tellers en zoekbalk in de bovenbalk');
+  check(await p.locator('.dwh .tb button:has-text("+1 dag")').count() === 1 && await p.locator('.logbox.line').count() === 1, 'alles op één regel, logboek ingeklapt');
+  check((await p.locator('.it:has-text("Offerte project Zonnepark") .c').innerText()).startsWith('Jan de Vries'), 'rij toont alleen de naam');
   await p.locator('.detcol .reader').scrollIntoViewIfNeeded(); await shot(p, '20-leesvenster.png');
   await shot(p, '05-overzicht-groot.png');
-  await p.click('.detcol button:has-text("Open mail")');
+  await p.click('.detcol button:has-text("Open in Outlook")');
   const mp = (await p.evaluate(() => window.__CALLS)).filter(c => c[0] === 'messageParent').map(c => JSON.parse(c[1]));
   check(mp.some(m => m.type === 'open' && m.itemId === 'sent-1'), 'Open mail vanuit groot venster gaat via Outlook');
   await p.click('.detcol button.b.done:has-text("Afgerond")'); await p.waitForTimeout(150);
@@ -389,7 +404,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await pick(p, 'Thema', 'dark');
   check(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'thema handmatig op donker');
   await pick(p, 'Thema', 'auto');
-  check(await p.locator('text=Versie 1.13.0').count() === 1, 'versienummer zichtbaar in Instellingen');
+  check(await p.locator('text=Versie 1.14.0').count() === 1, 'versienummer zichtbaar in Instellingen');
   /* taal */
   await pick(p, 'Taal', 'en');
   check(await p.locator('h3', { hasText: 'Settings' }).count() === 1 && await p.locator('button.dd[aria-label="Language"]').count() === 1, 'taal Engels: instellingen in het Engels');
@@ -401,6 +416,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await p.reload(); await p.waitForSelector('#app .topnav'); await p.waitForTimeout(150);
   check(await p.locator('.filter', { hasText: 'Overdue' }).count() === 1 && await p.locator('.grp', { hasText: 'No deadline' }).count() === 1, 'overzicht in het Engels');
   await p.click('.it:has-text("English test")'); await p.waitForTimeout(100);
+  await p.click('.logbox .lx'); await p.waitForTimeout(100);
   await p.locator('.loghead input[type=checkbox]').uncheck(); await p.waitForTimeout(100);
   check(await p.locator('.ev .tx', { hasText: 'Deadline set: Wed 9 Dec' }).count() === 1, 'oude logregel wordt in het Engels getoond');
   check(await p.locator('.it, h2', { hasText: 'English test' }).count() >= 1 && await p.locator('button:has-text("Done")').count() >= 1, 'knoppen in het Engels, eigen tekst ongewijzigd');
@@ -461,7 +477,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await shot(p, '08-statussen.png');
   /* overzicht toont nieuwe naam */
   await p.click('.back'); await p.waitForTimeout(100);
-  check(await p.locator('.it:has-text("Offerte kozijnen") .c', { hasText: 'Actie nodig' }).count() === 1, 'overzicht toont de nieuwe naam bij bestaande mail');
+  check(await p.locator('.it:has-text("Offerte kozijnen") .bar4[title="Actie nodig"]').count() === 1, 'overzicht toont de nieuwe naam bij bestaande mail');
   /* mail met oude categorie openen: categorie gaat mee */
   await p.evaluate(d => window.__selectItem(d), { itemId: 'st-1', conversationId: 'conv-st1', subject: 'Offerte kozijnen', from: SANNE, to: [ME], date: iso(-5), categories: ['Actie'] });
   await p.waitForTimeout(300);
@@ -557,8 +573,6 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
     check(/folder=in/.test(durl), 'groot venster opent ook in Postvak IN (' + durl.split('?')[1] + ')');
     const rows = () => a.locator('.ovlist .row, .list .row, [data-id]').count();
     const all = await a.locator('.ovrow, .row').count();
-    await pick(a, 'Filter op map', 'cc');
-    check(await a.locator('text=Ter info: budget').count() === 1 && await a.locator('text=Vraag over factuur').count() === 0, 'filter CC toont alleen CC-mail');
     await pick(a, 'Filter op map', 'sent');
     check(await a.locator('text=Contract verlenging').count() === 1 && await a.locator('text=Ter info: budget').count() === 0, 'filter Verzonden items toont verzonden mail');
     await shot(a, '15-mapfilter.png');
