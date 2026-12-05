@@ -362,3 +362,14 @@ input[type=checkbox]:checked:after{content:"";width:8px;height:4px;border:2px so
 /* knop in melding */
 .toast{display:flex;align-items:center;gap:14px}
 .toast .tact{border:0;background:transparent;color:inherit;font:inherit;font-weight:600;text-decoration:underline;cursor:pointer;padding:0}
+
+/* meerdere mails tegelijk */
+.mlist{display:flex;flex-direction:column;border-top:1px solid var(--st);margin-top:4px}
+.mrow{display:flex;align-items:center;gap:8px;padding:6px 2px;border-bottom:1px solid var(--st);font-size:12px;min-width:0}
+.mrow .sw{width:8px;height:8px;border-radius:2px;flex:none;opacity:.8}
+.mrow .nodot{width:8px;height:8px;border-radius:2px;flex:none;border:1px solid var(--st2);box-sizing:border-box}
+.mrow .ms{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mrow small{color:var(--t4);white-space:nowrap}
+.prog{height:4px;border-radius:2px;background:var(--bg3);overflow:hidden}
+.prog span{display:block;height:100%;background:var(--accent,#0f6cbd);transition:width .2s var(--ease)}
+.toast{width:max-content;max-width:calc(100% - 32px);box-sizing:border-box}

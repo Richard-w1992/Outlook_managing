@@ -358,7 +358,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await pick(p, 'Thema', 'dark');
   check(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'thema handmatig op donker');
   await pick(p, 'Thema', 'auto');
-  check(await p.locator('text=Versie 1.9.0').count() === 1, 'versienummer zichtbaar in Instellingen');
+  check(await p.locator('text=Versie 1.10.0').count() === 1, 'versienummer zichtbaar in Instellingen');
   /* taal */
   await pick(p, 'Taal', 'en');
   check(await p.locator('h3', { hasText: 'Settings' }).count() === 1 && await p.locator('button.dd[aria-label="Language"]').count() === 1, 'taal Engels: instellingen in het Engels');
@@ -398,16 +398,9 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await actieRow.locator('input.inp').fill('Actie nodig'); await actieRow.locator('input.inp').press('Tab'); await p.waitForTimeout(150);
   let d13 = await data(p);
   const actieSt = d13.statuses.find(x => x.key === 'actie');
-  check(actieSt.label === 'Actie nodig' && actieSt.cat === 'Actie', 'hernoemen: alleen de naam, categorie blijft "Actie"');
-  /* categorie maak je in Outlook; daarna koppelen */
-  await p.evaluate(() => window.__addMasterCat('Actie nodig', 'preset1'));
-  await p.click('.back'); await p.click('button[aria-label="Instellingen"]'); await p.waitForTimeout(100);
-  await p.click('.setlink:has-text("Statussen beheren")'); await p.waitForTimeout(200);
-  await p.locator('.strow').nth(1).locator('button[aria-label="Bewerken"]').click(); await p.waitForTimeout(100);
-  await pick(p.locator('.strow').nth(1), 'Outlook-categorie', 'Actie nodig');
-  d13 = await data(p);
-  const actieSt2 = d13.statuses.find(x => x.key === 'actie');
-  check(actieSt2.cat === 'Actie nodig' && actieSt2.oldCats.includes('Actie'), 'nieuwe categorie uit Outlook gekoppeld');
+  check(actieSt.label === 'Actie nodig' && actieSt.cat === 'Actie nodig' && actieSt.oldCats.includes('Actie') && actieSt.color === 'Preset1', 'hernoemen: naam en categorie lopen mee, kleur blijft');
+  check((await p.evaluate(() => window.__CALLS)).some(c => c[0] === 'master+' && c[1].includes('Actie nodig')), 'nieuwe categorie direct aangemaakt in Outlook');
+  check(await p.locator('.toast', { hasText: 'De oude categorie "Actie"' }).count() === 1, 'melding: oude categorie staat nog in Outlook');
   /* verwijderen kan niet als hij in gebruik is */
   check(await actieRow.locator('button[aria-label="Verwijderen"]').isDisabled(), 'status in gebruik kan niet verwijderd worden');
   /* verbergen */
@@ -415,14 +408,14 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await p.locator('.strow').nth(2).locator('button[aria-label="Verbergen"]').click(); await p.waitForTimeout(100);
   check((await data(p)).statuses.find(x => x.key === 'wachtinfo').hidden === true, 'status verborgen');
   /* nieuwe status */
-  await p.evaluate(() => window.__addMasterCat('Bellen', 'preset5'));
-  await p.click('.back'); await p.click('button[aria-label="Instellingen"]'); await p.waitForTimeout(100);
-  await p.click('.setlink:has-text("Statussen beheren")'); await p.waitForTimeout(200);
   await p.click('button:has-text("+ Status toevoegen")'); await p.waitForTimeout(100);
   const newRow = p.locator('.strow').nth(5);
-  await pick(newRow, 'Outlook-categorie', 'Bellen'); await p.waitForTimeout(100);
+  await newRow.locator('input.inp').fill('Bellen'); await newRow.locator('input.inp').press('Tab'); await p.waitForTimeout(100);
   await pick(newRow, 'Standaard deadline', '2'); await p.waitForTimeout(100);
-  check(await p.locator('.bar.warn').count() === 0, 'alle statussen hebben een bestaande categorie');
+  check(await newRow.locator('.pal .pc').count() >= 8, 'kleur kiezen voor de nieuwe categorie');
+  await newRow.locator('.pal .pc').nth(4).click(); await p.waitForTimeout(100);
+  await p.locator('.strow').nth(5).locator('button:has-text("Klaar")').click(); await p.waitForTimeout(250);
+  check((await p.evaluate(() => window.__CALLS)).some(c => c[0] === 'master+' && c[1].includes('Bellen')), 'bij Klaar: categorie "Bellen" aangemaakt in Outlook');
   d13 = await data(p);
   const bel = d13.statuses.find(x => x.label === 'Bellen');
   check(bel && bel.cat === 'Bellen' && bel.days === 2 && d13.statuses[d13.statuses.length - 1].key === 'done', 'nieuwe status "Bellen" met 2 werkdagen, vóór Afgerond');
@@ -445,17 +438,14 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   check((await items(p)).find(i => i.subject === 'Terugbellen klant').deadline === workdays(2), 'standaard deadline van nieuwe status (2 werkdagen)');
   c13 = await p.evaluate(() => window.__CALLS);
   check(c13.some(c => c[0] === 'cat+' && c[1][0] === 'Bellen'), 'categorie "Bellen" op de mail gezet');
-  check(!c13.some(c => c[0] === 'master+'), 'de add-in maakt zelf geen categorieën aan');
-  /* status met categorie die niet in Outlook bestaat: wordt niet aangemaakt, wel gemeld */
+  check(c13.filter(c => c[0] === 'master+' && c[1].includes('Bellen')).length === 1, 'categorie niet dubbel aangemaakt');
+  /* status met categorie die niet in Outlook bestaat: wordt bij eerste gebruik aangemaakt */
   await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('mijnOpvolging.v1')); d.statuses.find(x => x.key === 'opmerking').cat = 'Bestaat niet'; localStorage.setItem('mijnOpvolging.v1', JSON.stringify(d)); });
   await p.reload(); await p.waitForSelector('#app .topnav'); await p.waitForTimeout(200);
   await p.evaluate(d => window.__selectItem(d), { itemId: 'st-3', conversationId: 'conv-st3', subject: 'Losse notitie', from: SANNE, to: [ME], date: iso(-2) });
   await p.waitForTimeout(200); await mark(p, 'opmerking');
   c13 = await p.evaluate(() => window.__CALLS);
-  check(!c13.some(c => (c[0] === 'cat+' || c[0] === 'master+') && c[1].includes('Bestaat niet')), 'ontbrekende categorie wordt niet aangemaakt');
-  await p.click('button[aria-label="Instellingen"]'); await p.click('.setlink:has-text("Statussen beheren")'); await p.waitForTimeout(200);
-  await p.locator('.strow').nth(0).locator('button[aria-label="Bewerken"]').click(); await p.waitForTimeout(100);
-  check(await p.locator('.bar.warn', { hasText: 'bestaat niet in Outlook' }).count() === 1, 'melding: categorie bestaat niet in Outlook');
+  check(c13.some(c => c[0] === 'master+' && c[1].includes('Bestaat niet')) && c13.some(c => c[0] === 'cat+' && c[1].includes('Bestaat niet')), 'ontbrekende categorie wordt bij eerste gebruik aangemaakt');
   await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('mijnOpvolging.v1')); d.statuses.find(x => x.key === 'opmerking').cat = 'Opmerking'; localStorage.setItem('mijnOpvolging.v1', JSON.stringify(d)); });
   await p.reload(); await p.waitForSelector('#app .topnav');
   const [dl13] = await Promise.all([p.waitForEvent('download'), (async () => { await p.click('.topnav .tab:has-text("Overzicht")'); await p.click('button[title="Back-up en herstel"]'); await p.click('button:has-text("Back-up downloaden")'); })()]);
@@ -578,6 +568,37 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
     check(!ai.some(i => i.id === delId), 'verwijderen op het andere apparaat gaat mee');
     void roam2; void rows; void all;
     await A2.close(); await B.close();
+  }
+
+  /* 16. Meerdere mails tegelijk een status geven ------------------- */
+  console.log('16. Meerdere mails tegelijk');
+  {
+    const c = await browser.newContext({ reducedMotion: 'reduce', locale: 'nl-NL', viewport: { width: 360, height: 820 } });
+    await c.route('**/office.js', r => r.fulfill({ contentType: 'application/javascript', body: MOCK }));
+    const m1 = { itemId: 'mm-1', conversationId: 'cm-1', subject: 'Notulen MT', from: SANNE, to: [ME], date: iso(-50) };
+    const m2 = { itemId: 'mm-2', conversationId: 'cm-2', subject: 'Uitnodiging training', from: JAN, to: [ME], date: iso(-40) };
+    const m3 = { itemId: 'mm-3', conversationId: 'cm-3', subject: 'Offerte schoonmaak', from: ME, to: [JAN], date: iso(-30) };
+    const q = await c.newPage(); q.on('pageerror', e => errors.push(e.message));
+    await q.addInitScript(cfg => { window.__MOCK = cfg; }, { me: ME.emailAddress, item: m1, master: MASTER });
+    await q.goto(`${BASE}app.html?mode=read`); await q.waitForSelector('#app .topnav'); await q.waitForTimeout(200);
+    await mark(q, 'opmerking');
+    await q.evaluate(d => window.__selectMany(d), [m1, m2, m3]); await q.waitForTimeout(250);
+    check(await q.locator('text=3 mails geselecteerd').count() === 1 && await q.locator('text=1 staan al in je overzicht').count() === 1, 'paneel: "3 mails geselecteerd · 1 staan al in je overzicht"');
+    check(await q.locator('.mrow').count() === 3, 'lijst met de geselecteerde mails');
+    await shot(q, '19-meerdere-mails.png');
+    await q.click('.qs[data-status="actie"]'); await q.waitForTimeout(700);
+    const mi = await items(q);
+    check(mi.length === 3 && mi.every(i => i.type === 'actie' && i.deadline === workdays(3)), 'alle 3 mails op Actie met standaard deadline');
+    check(mi.find(i => i.subject === 'Offerte schoonmaak').direction === 'verstuurd' && mi.find(i => i.subject === 'Uitnodiging training').contacts[0].email === JAN.emailAddress, 'afzender en richting goed overgenomen');
+    check(mi.find(i => i.subject === 'Notulen MT').log.some(e => /Opmerking → Actie/.test(e.text)), 'bestaande mail: statuswissel in logboek');
+    const loaded = await q.evaluate(() => window.__LOADED);
+    check(['mm-1', 'mm-2', 'mm-3'].every(id => (loaded[id] || []).includes('Actie') && !(loaded[id] || []).includes('Opmerking')), 'categorie Actie op alle geselecteerde mails gezet');
+    const calls = await q.evaluate(() => window.__CALLS);
+    check(calls.filter(x => x[0] === 'load').length === 3 && calls.filter(x => x[0] === 'unload').length === 3, 'elke mail netjes geladen en weer vrijgegeven');
+    check(await q.locator('.toast', { hasText: '2 toegevoegd, 1 gewijzigd' }).count() === 1, 'melding: 2 toegevoegd, 1 gewijzigd');
+    await q.evaluate(d => window.__selectMany(d), [m2]); await q.waitForTimeout(300);
+    check(await q.locator('.curnote').count() === 1 && await ddVal(q, 'Status') === 'actie', 'terug naar één mail: gewone weergave');
+    await c.close();
   }
 
   const unit = await (await open('read', null)).evaluate(() => {
