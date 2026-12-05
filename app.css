@@ -397,3 +397,4 @@ input[type=checkbox]:checked:after{content:"";width:8px;height:4px;border:2px so
 .topnav .tab{font-size:14px}
 .ovtools .filter{font-size:13.5px}
 .mailmeta{font-size:12.5px}
+.stset .palf{flex-basis:100%}

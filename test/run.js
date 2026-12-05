@@ -385,7 +385,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await pick(p, 'Thema', 'dark');
   check(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'thema handmatig op donker');
   await pick(p, 'Thema', 'auto');
-  check(await p.locator('text=Versie 1.12.0').count() === 1, 'versienummer zichtbaar in Instellingen');
+  check(await p.locator('text=Versie 1.12.1').count() === 1, 'versienummer zichtbaar in Instellingen');
   /* taal */
   await pick(p, 'Taal', 'en');
   check(await p.locator('h3', { hasText: 'Settings' }).count() === 1 && await p.locator('button.dd[aria-label="Language"]').count() === 1, 'taal Engels: instellingen in het Engels');
@@ -444,6 +444,13 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await newRow.locator('.pal .pc').nth(4).click(); await p.waitForTimeout(100);
   await p.locator('.strow').nth(5).locator('button:has-text("Klaar")').click(); await p.waitForTimeout(250);
   check((await p.evaluate(() => window.__CALLS)).some(c => c[0] === 'master+' && c[1].includes('Bellen')), 'bij Klaar: categorie "Bellen" aangemaakt in Outlook');
+  /* kleur van een bestaande categorie aanpassen */
+  await p.locator('.strow').nth(3).locator('button[aria-label="Bewerken"]').click().catch(() => {}); await p.waitForTimeout(100);
+  const gdRow = p.locator('.strow:not(.compact)');
+  await gdRow.locator('.pc[data-preset="9"]').click(); await p.waitForTimeout(250);
+  const cc = await p.evaluate(() => window.__CALLS);
+  check(cc.some(x => x[0] === 'master-' && x[1].includes('Gedelegeerd')) && (await p.evaluate(() => JSON.parse(localStorage.getItem('mijnOpvolging.catColors'))['Gedelegeerd'])) === 'preset9', 'kleur van bestaande categorie aangepast in Outlook');
+  await gdRow.locator('button:has-text("Klaar")').click(); await p.waitForTimeout(100);
   d13 = await data(p);
   const bel = d13.statuses.find(x => x.label === 'Bellen');
   check(bel && bel.cat === 'Bellen' && bel.days === 2 && d13.statuses[d13.statuses.length - 1].key === 'done', 'nieuwe status "Bellen" met 2 werkdagen, vóór Afgerond');

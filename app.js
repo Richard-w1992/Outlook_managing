@@ -14,7 +14,7 @@
   const COLOR_KEY = 'mijnOpvolging.catColors';
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
-  const VERSION = '1.12.0';
+  const VERSION = '1.12.1';
   const CHUNK = 24000;
   const DATA_VERSION = 2;
   const MAX_AUTO_SNAPS = 7;
@@ -167,6 +167,7 @@
     'Afgeronde mails gaan uit de add-in zodra de categorie Afgerond op de mail staat; in Outlook blijven ze die categorie houden. Staat hier nog een mail, open hem dan één keer met het paneel.': 'Completed emails leave the add-in as soon as the Completed category is on the email; in Outlook they keep that category. If an email is still listed here, open it once with the pane.',
     'Selecteer een mail en klik op een status.': 'Select an email and click a status.', 'Afgeronde mails': 'Completed emails', 'Afgeronde mails bewaren in de add-in': 'Keep completed emails in the add-in',
     'Uit (aanbevolen): een afgeronde mail gaat uit de add-in en houdt in Outlook de categorie Afgerond. Dat bespaart opslag voor de synchronisatie.': 'Off (recommended): a completed email leaves the add-in and keeps the Completed category in Outlook. This saves storage for syncing.',
+    'Kleur van "{c}" aangepast in Outlook': 'Colour of "{c}" changed in Outlook', 'Kon de kleur niet aanpassen. Wijzig hem in Outlook (Categoriseren → Categorieën beheren).': 'Could not change the colour. Change it in Outlook (Categorize → Manage categories).',
     /* instellingen */
     'Taal': 'Language', 'Automatisch (taal van Outlook)': 'Automatic (Outlook language)', 'Thema': 'Theme', 'Automatisch (volgt Outlook)': 'Automatic (follows Outlook)', 'Licht': 'Light', 'Donker': 'Dark',
     'Beheer': 'Manage', 'Versie {v}': 'Version {v}', 'Statussen toevoegen, hernoemen en koppelen aan categorieën': 'Add, rename and link statuses to categories', 'Back-up maken, terugzetten en exporteren naar Excel': 'Make a backup, restore and export to Excel',
@@ -759,6 +760,21 @@
     if (!list || list.some(c => c.displayName === name)) return true;
     try { await pa(cb => m.masterCategories.addAsync([{ displayName: name, color: Office.MailboxEnums.CategoryColor[preset] || Office.MailboxEnums.CategoryColor.Preset12 }], cb)); }
     catch (e) { console.warn('categorie toevoegen', e); return false; }
+    await loadCategoryColors(); return true;
+  }
+  /* Kleur van een bestaande categorie wijzigen. Outlook kent geen "wijzig", dus: uit de lijst halen en
+     met de nieuwe kleur terugzetten. De categorie op je mails blijft staan (zelfde naam). */
+  async function recolorCategory(name, preset) {
+    const m = mb(); if (!m || !m.masterCategories || !m.masterCategories.removeAsync) return false;
+    const color = Office.MailboxEnums.CategoryColor[preset] || preset;
+    try {
+      await pa(cb => m.masterCategories.removeAsync([name], cb));
+      await pa(cb => m.masterCategories.addAsync([{ displayName: name, color }], cb));
+    } catch (e) {
+      console.warn('kleur wijzigen', e);
+      try { await pa(cb => m.masterCategories.addAsync([{ displayName: name, color }], cb)); } catch (e2) { /* bestond nog */ }
+      await loadCategoryColors(); return false;
+    }
     await loadCategoryColors(); return true;
   }
   async function currentCats() {
@@ -1626,8 +1642,17 @@
       h('div', { class: 'stset' },
         h('label', null, h('span', { class: 'lbl' }, t('Outlook-categorie')), catSel),
         st.key !== 'done' ? h('label', null, h('span', { class: 'lbl' }, t('Standaard deadline')), daysSel) : null,
-        !exists ? h('div', { class: 'pal', role: 'radiogroup', 'aria-label': t('Kleur') }, PALETTE.map(n => h('button', { type: 'button', class: 'pc' + (st.color === 'Preset' + n ? ' on' : ''), style: `background:${PRESET_HEX[n]}`, title: t('Kleur'), 'aria-label': t('Kleur'),
-          onclick: () => { st.color = 'Preset' + n; saveStatuses(); } }))) : null),
+        h('label', { class: 'palf' }, h('span', { class: 'lbl' }, t('Kleur')), h('div', { class: 'pal', role: 'radiogroup', 'aria-label': t('Kleur') }, PRESET_HEX.map((hex, n) => {
+          const curN = exists ? parseInt(String(lsGet(COLOR_KEY, {})[st.cat] || '').replace(/\D/g, ''), 10) : parseInt(String(st.color).replace(/\D/g, ''), 10);
+          return h('button', { type: 'button', class: 'pc' + (curN === n ? ' on' : ''), style: `background:${hex}`, title: t('Kleur'), 'aria-label': t('Kleur') + ' ' + n, 'data-preset': n,
+            onclick: async () => {
+              st.color = 'Preset' + n;
+              if (!exists) { saveStatuses(); return; }
+              const ok = await recolorCategory(st.cat, 'Preset' + n);
+              saveStatuses(ok ? t('Kleur van "{c}" aangepast in Outlook', { c: st.cat }) : null);
+              if (!ok) toast(t('Kon de kleur niet aanpassen. Wijzig hem in Outlook (Categoriseren → Categorieën beheren).'), true);
+            } });
+        })))),
       !exists ? h('div', { class: 'hint' }, t('Categorie "{c}" bestaat nog niet. Kies een kleur; klik op Klaar en hij wordt aangemaakt in Outlook. Hij blijft daar staan, ook als je de add-in verwijdert.', { c: st.cat })) : null,
       st.key !== 'done' ? h('div', { class: 'row', style: 'gap:16px' },
         h('label', { class: 'cb' }, h('input', { type: 'checkbox', checked: !!st.waits, onchange: e => { st.waits = e.target.checked; saveStatuses(); } }), t('Wacht op reactie (antwoord herkennen)')),

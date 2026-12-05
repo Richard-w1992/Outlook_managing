@@ -52,6 +52,7 @@ Zie je ze niet direct in het lint, kijk dan onder **Apps** of onder **…** (mee
 Klik op het **tandwiel** rechtsboven en kies **Statussen beheren**. Klik bij een status op het **potlood** om hem aan te passen:
 - **Naam** – een nieuwe naam geldt meteen voor alle mails met die status.
 - **Outlook-categorie** – elke status is een Outlook-categorie. Kies een bestaande, of laat de add-in een nieuwe maken. Hernoem je een status, dan loopt de categorie mee: de add-in maakt een nieuwe categorie met dezelfde kleur. De oude blijft in Outlook staan; verwijder hem daar als je hem niet meer gebruikt. Op de mail zelf wordt de oude categorie vervangen zodra je de mail opent met het paneel.
+- **Kleur** – kies een van de 25 Outlook-kleuren. Bij een bestaande categorie past de add-in de kleur direct in Outlook aan (de categorie op je mails blijft staan).
 - **+ Status toevoegen** – geef de status een naam en kies een kleur. Klik op **Klaar**: de categorie wordt meteen in Outlook aangemaakt.
 - **Blijft staan na verwijderen van de add-in** – categorieën die de add-in maakt, staan in je gewone Outlook-categorielijst. Verwijder je de add-in, dan blijven de categorieën en de categorieën op je mails staan. Alleen de instellingen van de add-in (standaard deadline, "wacht op reactie") en je opmerkingen verdwijnen: maak vooraf een back-up.
 - **Standaard deadline** – geen, of 1 tot 10 werkdagen. Geldt voor nieuwe markeringen; bestaande deadlines blijven staan.

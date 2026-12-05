@@ -88,7 +88,9 @@
         item: makeItem(M.item),
         masterCategories: {
           getAsync: cb => ok(cb, master),
-          addAsync: (list, cb) => { master.push(...list); localStorage.setItem('__mockMaster', JSON.stringify(master)); log.push(['master+', list.map(c => c.displayName)]); ok(cb); },
+          addAsync: (list, cb) => { if (list.some(c => master.some(m => m.displayName === c.displayName))) { setTimeout(() => cb({ status: 'failed', error: { message: 'bestaat al' } }), 0); return; }
+            master.push(...list); localStorage.setItem('__mockMaster', JSON.stringify(master)); log.push(['master+', list.map(c => c.displayName)]); ok(cb); },
+          removeAsync: (names, cb) => { for (const n of names) { const i = master.findIndex(m => m.displayName === n); if (i >= 0) master.splice(i, 1); } localStorage.setItem('__mockMaster', JSON.stringify(master)); log.push(['master-', names]); ok(cb); },
         },
         getSelectedItemsAsync: cb => ok(cb, (window.__SELECTED || []).map(d => ({ itemId: d.itemId, subject: d.subject, conversationId: d.conversationId || null, itemType: 'Message', itemMode: 'Read' }))),
         loadItemByIdAsync: (id, cb) => {
