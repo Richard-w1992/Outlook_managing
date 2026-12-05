@@ -1,4 +1,4 @@
-# Mijn opvolging – handleiding (versie 1.11)
+# Mijn opvolging – handleiding (versie 1.12)
 
 Met deze add-in voor de **nieuwe Outlook** geef je mails een **status**, schrijf je er een **opmerking** bij, zet je een **deadline**, en zie je alles in één overzicht. Per mail houdt een **logboek** bij wat er gebeurd is.
 
@@ -102,9 +102,14 @@ Selecteer in de maillijst meerdere mails (Ctrl+klik of Shift+klik) terwijl het p
 - Kan Outlook de categorie niet direct op een geselecteerde mail zetten, dan komt die er zodra je de mail een keer opent met het paneel.
 
 ### Mail lezen in het overzicht
-Klik in het overzicht (paneel of groot venster) op een mail. Bovenaan staan opmerking, status, deadline en logboek; **onderaan staat de mail zelf**. Heb je een antwoord ontvangen, dan wissel je met **Jouw mail / Antwoord**. Met **Openen in Outlook** open je hem in Outlook.
+Klik in het overzicht (paneel of groot venster) op een mail. Bovenaan staan opmerking, status, deadline en logboek; **onderaan staat de mail zelf**. Heb je een antwoord ontvangen, dan wissel je met **Jouw mail / Antwoord**. Met **Openen in Outlook** open je hem in Outlook. Afbeeldingen in de mail (logo's, handtekening) worden meegeladen; in het donkere thema worden de kleuren omgekeerd zoals Outlook dat doet.
 - Het leesvenster gebruikt een nieuwere Outlook-functie. Staat jouw Outlook dat niet toe, dan zie je de melding dat de mail hier niet getoond kan worden; gebruik dan *Openen in Outlook*.
 - Het grote venster haalt de mail op via het paneel: laat het paneel dus open.
+
+### Afgeronde mails
+Zet je een mail op **Afgerond**, dan zet de add-in de categorie **Afgerond** op de mail en haalt hem daarna (na ±7 seconden, zodat *Ongedaan maken* nog kan) uit de add-in. Dat scheelt opslag voor de synchronisatie (32 kB). In Outlook, ook op het web en je telefoon, houdt de mail de categorie Afgerond.
+- Rond je af vanuit het overzicht en kan Outlook de categorie niet meteen op die mail zetten, dan blijft hij in het tabblad **Afgerond** staan tot je de mail een keer opent met het paneel.
+- Wil je afgeronde mails toch bewaren? **Instellingen → Afgeronde mails bewaren in de add-in**.
 
 ### Logboek
 Standaard zie je in het logboek **alleen je opmerkingen**. Haal het vinkje *Alleen opmerkingen* weg om ook statuswijzigingen, deadlines en antwoorden te zien. Je keuze wordt onthouden.

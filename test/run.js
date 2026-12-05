@@ -385,7 +385,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await pick(p, 'Thema', 'dark');
   check(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'thema handmatig op donker');
   await pick(p, 'Thema', 'auto');
-  check(await p.locator('text=Versie 1.11.1').count() === 1, 'versienummer zichtbaar in Instellingen');
+  check(await p.locator('text=Versie 1.12.0').count() === 1, 'versienummer zichtbaar in Instellingen');
   /* taal */
   await pick(p, 'Taal', 'en');
   check(await p.locator('h3', { hasText: 'Settings' }).count() === 1 && await p.locator('button.dd[aria-label="Language"]').count() === 1, 'taal Engels: instellingen in het Engels');
@@ -642,7 +642,69 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
     await c.close();
   }
 
-  const unit = await (await open('read', null)).evaluate(() => {
+  /* 17. Afgerond = uit de add-in, categorie blijft ------------------- */
+  console.log('17. Afgerond: uit de add-in, categorie Afgerond blijft');
+  {
+    const c = await browser.newContext({ reducedMotion: 'reduce', locale: 'nl-NL', viewport: { width: 360, height: 820 } });
+    await c.route('**/office.js', r => r.fulfill({ contentType: 'application/javascript', body: MOCK }));
+    const d1 = { itemId: 'af-1', conversationId: 'ca-1', subject: 'Klaar zetten', from: SANNE, to: [ME], date: iso(-50) };
+    const q = await c.newPage(); q.on('pageerror', e => errors.push(e.message));
+    await q.addInitScript(cfg => { window.__MOCK = cfg; }, { me: ME.emailAddress, item: d1, master: MASTER, purge: true });
+    await q.goto(`${BASE}app.html?mode=read`); await q.waitForSelector('#app .topnav'); await q.waitForTimeout(200);
+    await mark(q, 'actie');
+    await q.click('button.b.done:has-text("Afgerond")'); await q.waitForTimeout(300);
+    check((await items(q)).some(i => i.subject === 'Klaar zetten' && i.status === 'afgerond'), 'eerst afgerond (nog even terug te draaien)');
+    await q.waitForTimeout(7600);
+    check(!(await items(q)).some(i => i.subject === 'Klaar zetten'), 'daarna uit de add-in (scheelt opslag)');
+    check((await q.evaluate(() => window.__CALLS)).some(x => x[0] === 'cat+' && x[1][0] === 'Afgerond'), 'mail houdt de categorie Afgerond in Outlook');
+    check(await q.locator('text=heeft al de categorie').count() === 0 && await q.locator('.qs').count() === 6, 'mail staat weer als "nog niet in je overzicht"');
+    /* afronden vanuit het overzicht (andere mail): categorie via de mailbox, dan weg */
+    await q.evaluate(() => { const d = JSON.parse(localStorage.getItem('mijnOpvolging.v1')); const now = new Date().toISOString();
+      d.items.p2 = { id: 'p2', type: 'actie', status: 'open', subject: 'Uit overzicht afronden', direction: 'ontvangen', contacts: [{ name: 'Jan', email: 'j@x.nl' }], mailDate: now, deadline: null, conversationId: 'cp2', itemIds: ['m-p2'], mainItemId: 'm-p2', note: null, delegatedTo: '', log: [], created: now, updated: now, catSynced: 'actie', mailCats: { 'm-p2': 'actie' } };
+      d.items.p3 = Object.assign({}, d.items.p2, { id: 'p3', subject: 'Laden mislukt', conversationId: 'cp3', itemIds: ['m-p3'], mainItemId: 'm-p3', mailCats: { 'm-p3': 'actie' } });
+      localStorage.setItem('mijnOpvolging.v1', JSON.stringify(d));
+      window.__MAILS = { 'm-p2': { itemId: 'm-p2', subject: 'Uit overzicht afronden', from: { displayName: 'Jan', emailAddress: 'j@x.nl' }, body: '<p>Logo: <img id="lg" src="cid:image001.png@01DB1234"></p>', attachments: [{ id: 'at1', name: 'image001.png', isInline: true, contentType: 'image/png' }] } }; });
+    await q.reload(); await q.waitForSelector('#app .topnav');
+    await q.evaluate(() => { window.__MAILS = { 'm-p2': { itemId: 'm-p2', subject: 'Uit overzicht afronden', from: { displayName: 'Jan', emailAddress: 'j@x.nl' }, body: '<p>Logo: <img id="lg" src="cid:image001.png@01DB1234"></p>', attachments: [{ id: 'at1', name: 'image001.png', isInline: true, contentType: 'image/png' }] } }; });
+    await q.click('.topnav .tab:has-text("Overzicht")'); await pick(q, 'Filter op map', ''); await q.waitForTimeout(150);
+    await q.click('.it:has-text("Uit overzicht afronden")'); await q.waitForTimeout(500);
+    check(/^data:image\/png;base64,/.test(await q.locator('iframe.mailframe').evaluate(f => f.contentDocument.getElementById('lg').getAttribute('src'))), 'leesvenster: afbeelding uit de mail zelf (cid) wordt getoond');
+    await q.click('.back'); await q.waitForTimeout(150);
+    await q.locator('.it:has-text("Uit overzicht afronden")').hover(); await q.locator('.it:has-text("Uit overzicht afronden") .qab[aria-label="Afgerond"]').click();
+    await q.evaluate(() => { window.__LOAD_FAIL = false; });
+    await q.locator('.it:has-text("Laden mislukt")').hover(); await q.evaluate(() => { window.__FAIL_NEXT = true; });
+    await q.evaluate(() => { const orig = Office.context.mailbox.loadItemByIdAsync; Office.context.mailbox.loadItemByIdAsync = (id, cb) => id === 'm-p3' ? setTimeout(() => cb({ status: 'failed', error: { message: 'niet ondersteund' } }), 0) : orig(id, cb); });
+    await q.locator('.it:has-text("Laden mislukt") .qab[aria-label="Afgerond"]').click();
+    await q.waitForTimeout(7800);
+    const left = await items(q);
+    check(!left.some(i => i.id === 'p2'), 'afgerond vanuit overzicht: categorie gezet via mailbox, uit de add-in');
+    const p3 = left.find(i => i.id === 'p3');
+    check(p3 && p3.status === 'afgerond' && p3.purgePending, 'kon de categorie niet zetten: blijft in Afgerond staan tot je de mail opent');
+    await q.click('.filter:has-text("Afgerond")'); await q.waitForTimeout(150);
+    check(await q.locator('text=open hem dan één keer met het paneel').count() === 1, 'uitleg in tabblad Afgerond');
+    await q.evaluate(d => window.__selectItem(d), { itemId: 'm-p3', conversationId: 'cp3', subject: 'Laden mislukt', from: JAN, to: [ME], date: iso(-5), categories: ['Actie'] });
+    await q.waitForTimeout(7800);
+    check(!(await items(q)).some(i => i.id === 'p3'), 'mail geopend: categorie Afgerond gezet en uit de add-in');
+    await c.close();
+  }
+
+  /* 18. Lintknop Groot overzicht zonder zijpaneel -------------------- */
+  console.log('18. Lintknop Groot overzicht');
+  {
+    const c = await browser.newContext({ locale: 'nl-NL' });
+    await c.route('**/office.js', r => r.fulfill({ contentType: 'application/javascript', body: MOCK }));
+    const q = await c.newPage(); q.on('pageerror', e => errors.push(e.message));
+    await q.addInitScript(cfg => { window.__MOCK = cfg; }, { me: ME.emailAddress, item: { itemId: 'cmd-1', subject: 'In Verzonden', from: ME, to: [JAN], date: iso(-5) }, master: MASTER });
+    await q.goto(`${BASE}commands.html`); await q.waitForTimeout(300);
+    let completed = false; await q.exposeFunction('__done', () => { completed = true; });
+    await q.evaluate(() => window.openOverview({ completed: () => window.__done() })); await q.waitForTimeout(400);
+    const u = await q.evaluate(() => window.__DIALOG || '');
+    check(/app\.html\?mode=dialog/.test(u) && /folder=sent/.test(u), 'lintknop opent het grote venster direct (map Verzonden items), zonder paneel');
+    check(await q.locator('#app').count() === 0, 'geen zijpaneel geopend');
+    await c.close();
+  }
+
+    const unit = await (await open('read', null)).evaluate(() => {
     const t = window.MijnOpvolging._test;
     return [t.normSubj('RE: AW: Fwd: Offerte') === 'offerte', t.isoWeek(new Date(2026, 11, 9)) === 50, t.isoWeek(new Date(2027, 0, 1)) === 53, t.isoWeek(new Date(2026, 0, 1)) === 1, t.normSubj('Antw: Doorst: X') === 'x', t.statusFromCats(['Afgerond (pin)', 'Actie nodig']) === 'actie', t.statusFromCats(['Afgerond']) === 'done'];
   });
