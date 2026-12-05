@@ -15,6 +15,7 @@
     const item = {
       itemId: def.itemId, conversationId: def.conversationId || null, subject: def.subject,
       from: def.from, sender: def.from, to: def.to || [], cc: def.cc || [], dateTimeCreated: def.date ? new Date(def.date) : new Date(),
+      body: { getAsync: (type, cb) => ok(cb, def.body || `<p>Inhoud van ${def.itemId}</p>`) },
       categories: {
         getAsync: cb => ok(cb, cats.map(n => ({ displayName: n, color: 'preset0' }))),
         addAsync: (names, cb) => { names.forEach(n => cats.includes(n) || cats.push(n)); log.push(['cat+', names]); ok(cb); },
@@ -46,6 +47,7 @@
   const handlers = {};
   window.Office = {
     AsyncResultStatus: { Succeeded: 'succeeded', Failed: 'failed' },
+    CoercionType: { Html: 'html', Text: 'text' },
     EventType: { SelectedItemsChanged: 'selectedItemsChanged', DialogParentMessageReceived: 'dialogParentMessageReceived', ItemChanged: 'olkItemSelectedChanged', OfficeThemeChanged: 'officeThemeChanged', DialogMessageReceived: 'dialogMessageReceived', DialogEventReceived: 'dialogEventReceived' },
     MailboxEnums: {
       CategoryColor: Object.fromEntries(Array.from({ length: 25 }, (_, i) => ['Preset' + i, 'preset' + i])),
@@ -69,6 +71,7 @@
           log.push(['messageParent', msg]);
           const m = JSON.parse(msg);
           const deliver = obj => { const fn = handlers['dialogParentMessageReceived']; if (fn) setTimeout(() => fn({ message: JSON.stringify(obj) }), 0); };
+          if (m.type === 'body') deliver({ type: 'body', itemId: m.itemId, body: { html: `<p>Inhoud van ${m.itemId}</p>`, from: 'Jan de Vries', date: new Date().toISOString(), subject: '' } });
           if (m.type === 'hello') { const t = JSON.stringify({ type: 'data', data: JSON.parse(window.__PANEL_DATA || '{"items":{}}') }); const n = Math.ceil(t.length / 5000);
             for (let i = 0; i < n; i++) deliver({ type: 'chunk', id: 'p' + Date.now(), i, n, part: t.slice(i * 5000, (i + 1) * 5000) }); }
           if (m.type === 'chunk') { const b = (window.__BUF = window.__BUF || {}); (b[m.id] = b[m.id] || [])[m.i] = m.part;
@@ -85,7 +88,8 @@
         },
         getSelectedItemsAsync: cb => ok(cb, (window.__SELECTED || []).map(d => ({ itemId: d.itemId, subject: d.subject, conversationId: d.conversationId || null, itemType: 'Message', itemMode: 'Read' }))),
         loadItemByIdAsync: (id, cb) => {
-          const def = (window.__SELECTED || []).find(d => d.itemId === id); if (!def) { setTimeout(() => cb({ status: 'failed', error: { message: 'niet gevonden' } }), 0); return; }
+          if (window.__LOAD_FAIL) { setTimeout(() => cb({ status: 'failed', error: { message: 'niet ondersteund' } }), 0); return; }
+          const def = (window.__SELECTED || []).find(d => d.itemId === id) || (window.__MAILS || {})[id] || { itemId: id, subject: 'Mail ' + id, from: { displayName: 'Afzender', emailAddress: 'x@y.nl' } }; if (!def) { setTimeout(() => cb({ status: 'failed', error: { message: 'niet gevonden' } }), 0); return; }
           log.push(['load', id]); const it = makeItem(def); it.unloadAsync = c => { log.push(['unload', id]); ok(c); }; (window.__LOADED = window.__LOADED || {})[id] = it._cats; ok(cb, it);
         },
         displayMessageForm: id => { log.push(['open', id]); window.__OPENED = id; },

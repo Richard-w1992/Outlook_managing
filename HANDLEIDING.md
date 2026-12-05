@@ -1,4 +1,4 @@
-# Mijn opvolging – handleiding (versie 1.10)
+# Mijn opvolging – handleiding (versie 1.11)
 
 Met deze add-in voor de **nieuwe Outlook** geef je mails een **status**, schrijf je er een **opmerking** bij, zet je een **deadline**, en zie je alles in één overzicht. Per mail houdt een **logboek** bij wat er gebeurd is.
 
@@ -100,6 +100,14 @@ Selecteer in de maillijst meerdere mails (Ctrl+klik of Shift+klik) terwijl het p
 - Hiervoor moet je de add-in **één keer opnieuw installeren** (nieuw manifest, versie 1.10).
 - Werkt dit niet in jouw Outlook (organisatie-instelling of oudere versie), dan zie je bij meerdere mails gewoon niets in het paneel. Gebruik dan per mail de statusknoppen.
 - Kan Outlook de categorie niet direct op een geselecteerde mail zetten, dan komt die er zodra je de mail een keer opent met het paneel.
+
+### Mail lezen in het overzicht
+Klik in het overzicht (paneel of groot venster) op een mail. Bovenaan staan opmerking, status, deadline en logboek; **onderaan staat de mail zelf**. Heb je een antwoord ontvangen, dan wissel je met **Jouw mail / Antwoord**. Met **Openen in Outlook** open je hem in Outlook.
+- Het leesvenster gebruikt een nieuwere Outlook-functie. Staat jouw Outlook dat niet toe, dan zie je de melding dat de mail hier niet getoond kan worden; gebruik dan *Openen in Outlook*.
+- Het grote venster haalt de mail op via het paneel: laat het paneel dus open.
+
+### Logboek
+Standaard zie je in het logboek **alleen je opmerkingen**. Haal het vinkje *Alleen opmerkingen* weg om ook statuswijzigingen, deadlines en antwoorden te zien. Je keuze wordt onthouden.
 
 ### Antwoord ontvangen
 Open je een antwoord op een mail met status **Antwoord verwacht**, **Wacht op info** of **Gedelegeerd**, dan zie je **"Dit is het antwoord waarop je wachtte"**. De bal ligt nu bij jou: de status gaat automatisch naar **Actie** met een deadline van 1 werkdag, en in het overzicht staat de mail bovenaan in de groep **Antwoord binnen** (ook bij het filter Postvak IN). Zodra je iets met de mail doet (opmerking, deadline, status of afronden), verdwijnt hij uit die groep. Klaar? Klik op **Afgerond**.
