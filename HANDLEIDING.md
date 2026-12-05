@@ -1,4 +1,4 @@
-# Mijn opvolging – handleiding (versie 1.8)
+# Mijn opvolging – handleiding (versie 1.9)
 
 Met deze add-in voor de **nieuwe Outlook** geef je mails een **status**, schrijf je er een **opmerking** bij, zet je een **deadline**, en zie je alles in één overzicht. Per mail houdt een **logboek** bij wat er gebeurd is.
 
@@ -51,7 +51,8 @@ Zie je ze niet direct in het lint, kijk dan onder **Apps** of onder **…** (mee
 ### Statussen beheren
 Klik op het **tandwiel** rechtsboven en kies **Statussen beheren**. Klik bij een status op het **potlood** om hem aan te passen:
 - **Naam** – een nieuwe naam geldt meteen voor alle mails met die status.
-- **Outlook-categorie** – kies een bestaande categorie of laat de add-in een nieuwe maken. Hernoem je een status, dan loopt de categorie mee (met dezelfde kleur). Op de mail zelf wordt de oude categorie vervangen zodra je de mail opent met het paneel.
+- **Outlook-categorie** – kies een categorie die je in Outlook hebt gemaakt. De add-in maakt zelf **geen** categorieën aan. Nieuwe nodig? Maak hem in Outlook (**Categoriseren → Nieuwe categorie**), open daarna *Statussen beheren* opnieuw en kies hem. Bestaat een gekoppelde categorie niet (meer), dan zie je een oranje melding. Hernoem je een status, dan verandert alleen de naam in de add-in; de categorie blijft. Op de mail zelf wordt een oude categorie vervangen zodra je de mail opent met het paneel.
+- **+ Status toevoegen** – pakt de eerste categorie uit Outlook die nog niet gekoppeld is.
 - **Standaard deadline** – geen, of 1 tot 10 werkdagen. Geldt voor nieuwe markeringen; bestaande deadlines blijven staan.
 - **Wacht op reactie** – herkent het antwoord ("Dit is het antwoord waarop je wachtte").
 - **Veld "aan wie"** – zoals bij Gedelegeerd.
@@ -82,9 +83,9 @@ De knop **Groot overzicht** opent het paneel op het tabblad Overzicht en direct 
 Bedenk je je, zet het vinkje dan uit en klik op **Opslaan**.
 
 ### Bij een mail in je Postvak IN of Verzonden items
-1. Open de mail en klik op **Mijn opvolging**.
-2. Kies een **status** (standaard Opmerking), schrijf een **opmerking** en kies eventueel een **deadline**.
-3. Klik op **Opslaan**, of druk op **Ctrl+Enter** in de opmerking.
+1. Open de mail en klik op **Mijn opvolging** (of laat het paneel vastgepind openstaan).
+2. Klik op een **status**. Klaar: de mail staat in je overzicht met de standaard deadline en de categorie.
+3. Wil je een opmerking, andere deadline of "aan wie"? Vul dat daarna in. Verkeerd geklikt? Klik in de melding onderin op **Ongedaan maken**.
 
 ### De opmerking en het logboek
 - Bovenaan staat altijd je **huidige opmerking** in een eigen veld.
@@ -94,7 +95,9 @@ Bedenk je je, zet het vinkje dan uit en klik op **Opslaan**.
 - Alle mails in hetzelfde **gesprek** delen één logboek.
 
 ### Antwoord ontvangen
-Open je een antwoord op een mail met status **Antwoord verwacht**, **Wacht op info** of **Gedelegeerd**, dan zie je **"Dit is het antwoord waarop je wachtte"**. Klaar? Klik op **Afgerond**.
+Open je een antwoord op een mail met status **Antwoord verwacht**, **Wacht op info** of **Gedelegeerd**, dan zie je **"Dit is het antwoord waarop je wachtte"**. De bal ligt nu bij jou: de status gaat automatisch naar **Actie** met een deadline van 1 werkdag, en in het overzicht staat de mail bovenaan in de groep **Antwoord binnen** (ook bij het filter Postvak IN). Zodra je iets met de mail doet (opmerking, deadline, status of afronden), verdwijnt hij uit die groep. Klaar? Klik op **Afgerond**.
+
+Wil je dit niet? Zet het uit in **Instellingen → Antwoord ontvangen**.
 
 > Dit werkt als je het antwoord **opent** met het paneel open. Zet het paneel vast (punaise-icoon), dan blijft het open terwijl je door je mails gaat.
 
@@ -109,7 +112,9 @@ Klik in het paneel rechtsboven op de **punaise** (vastzetten). Het paneel blijft
 
 ### Het overzicht
 Tabblad **Overzicht** in het paneel:
-- Mails gegroepeerd op urgentie: **Te laat**, **Vandaag**, **Komende 7 dagen**, **Later** en **Zonder deadline**.
+- Mails gegroepeerd op urgentie: **Antwoord binnen**, **Te laat**, **Vandaag**, **Komende 7 dagen**, **Later** en **Zonder deadline**.
+- Op het tabblad zie je hoeveel mails te laat zijn: **Overzicht · 3 te laat**.
+- Wijs een regel aan met de muis voor snelle knoppen: **+1d** (1 werkdag uitstellen), **+1w** (1 week) en **✓** (afgerond). Uitstellen gaat vanaf de deadline, of vanaf vandaag als die al voorbij is. Elke actie kun je in de melding onderin **ongedaan maken**.
 - Elke regel heeft een gekleurde streep in de kleur van de status en toont je huidige opmerking.
 - Filters: **Alles open**, **Te laat**, elke status en **Afgerond**. Het zoekveld zoekt ook in opmerkingen en "gedelegeerd aan".
 - Klik op een mail voor de details. Met ⤢ open je het **grote venster** met lijst en details naast elkaar. Dat venster haalt de gegevens op uit het paneel; laat het paneel dus open zolang het grote venster open is. Back-ups maak je in het paneel.
