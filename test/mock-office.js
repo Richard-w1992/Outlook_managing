@@ -46,7 +46,7 @@
   const handlers = {};
   window.Office = {
     AsyncResultStatus: { Succeeded: 'succeeded', Failed: 'failed' },
-    EventType: { DialogParentMessageReceived: 'dialogParentMessageReceived', ItemChanged: 'olkItemSelectedChanged', OfficeThemeChanged: 'officeThemeChanged', DialogMessageReceived: 'dialogMessageReceived', DialogEventReceived: 'dialogEventReceived' },
+    EventType: { SelectedItemsChanged: 'selectedItemsChanged', DialogParentMessageReceived: 'dialogParentMessageReceived', ItemChanged: 'olkItemSelectedChanged', OfficeThemeChanged: 'officeThemeChanged', DialogMessageReceived: 'dialogMessageReceived', DialogEventReceived: 'dialogEventReceived' },
     MailboxEnums: {
       CategoryColor: Object.fromEntries(Array.from({ length: 25 }, (_, i) => ['Preset' + i, 'preset' + i])),
       ItemNotificationMessageType: { InformationalMessage: 'informationalMessage' },
@@ -83,6 +83,11 @@
           getAsync: cb => ok(cb, master),
           addAsync: (list, cb) => { master.push(...list); localStorage.setItem('__mockMaster', JSON.stringify(master)); log.push(['master+', list.map(c => c.displayName)]); ok(cb); },
         },
+        getSelectedItemsAsync: cb => ok(cb, (window.__SELECTED || []).map(d => ({ itemId: d.itemId, subject: d.subject, conversationId: d.conversationId || null, itemType: 'Message', itemMode: 'Read' }))),
+        loadItemByIdAsync: (id, cb) => {
+          const def = (window.__SELECTED || []).find(d => d.itemId === id); if (!def) { setTimeout(() => cb({ status: 'failed', error: { message: 'niet gevonden' } }), 0); return; }
+          log.push(['load', id]); const it = makeItem(def); it.unloadAsync = c => { log.push(['unload', id]); ok(c); }; (window.__LOADED = window.__LOADED || {})[id] = it._cats; ok(cb, it);
+        },
         displayMessageForm: id => { log.push(['open', id]); window.__OPENED = id; },
         addHandlerAsync: (type, fn, cb) => { handlers[type] = fn; ok(cb); },
       },
@@ -90,6 +95,11 @@
   };
   /* Test-hulp: categorie aanmaken zoals de gebruiker dat in Outlook doet */
   window.__addMasterCat = (displayName, color) => { master.push({ displayName, color: color || 'preset7' }); };
+  /* Test-hulp: meerdere mails selecteren */
+  window.__selectMany = defs => {
+    window.__SELECTED = defs; Office.context.mailbox.item = defs.length === 1 ? makeItem(defs[0]) : null;
+    const fn = handlers['selectedItemsChanged']; if (fn) fn({ type: 'selectedItemsChanged' });
+  };
   /* Test-hulp: selecteer een andere mail in het "leesvenster". */
   window.__selectItem = def => {
     Office.context.mailbox.item = makeItem(def);

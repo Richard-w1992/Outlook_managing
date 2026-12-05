@@ -5,7 +5,7 @@
            xmlns:mailappor="http://schemas.microsoft.com/office/mailappversionoverrides/1.0"
            xsi:type="MailApp">
   <Id>c4b11192-3c13-4486-840d-0e3fa06fc288</Id>
-  <Version>1.9.0.0</Version>
+  <Version>1.10.0.0</Version>
   <ProviderName>Richard Witteveen</ProviderName>
   <DefaultLocale>nl-NL</DefaultLocale>
   <DisplayName DefaultValue="Mijn opvolging"/>
@@ -167,7 +167,7 @@
     </Resources>
     <VersionOverrides xmlns="http://schemas.microsoft.com/office/mailappversionoverrides/1.1" xsi:type="VersionOverridesV1_1">
       <Requirements>
-        <bt:Sets DefaultMinVersion="1.5">
+        <bt:Sets DefaultMinVersion="1.13">
           <bt:Set Name="Mailbox"/>
         </bt:Sets>
       </Requirements>
@@ -195,6 +195,7 @@
                     <Action xsi:type="ShowTaskpane">
                       <SourceLocation resid="Read.Url"/>
                       <SupportsPinning>true</SupportsPinning>
+                      <SupportsMultiSelect>true</SupportsMultiSelect>
                     </Action>
                   </Control>
                   <Control xsi:type="Button" id="moOverview">
@@ -211,6 +212,7 @@
                     <Action xsi:type="ShowTaskpane">
                       <SourceLocation resid="Overview.Url"/>
                       <SupportsPinning>true</SupportsPinning>
+                      <SupportsMultiSelect>true</SupportsMultiSelect>
                     </Action>
                   </Control>
                 </Group>

@@ -14,7 +14,7 @@
   const COLOR_KEY = 'mijnOpvolging.catColors';
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
-  const VERSION = '1.9.0';
+  const VERSION = '1.10.0';
   const CHUNK = 24000;
   const DATA_VERSION = 2;
   const MAX_AUTO_SNAPS = 7;
@@ -148,6 +148,13 @@
     'Statussen koppel je aan categorieën die je in Outlook hebt gemaakt. Nieuwe categorie nodig? Maak hem in Outlook (Categoriseren → Nieuwe categorie) en kies hem hier.': 'Statuses are linked to categories you created in Outlook. Need a new one? Create it in Outlook (Categorize → New category) and pick it here.',
     'Geen vrije categorie. Maak eerst een nieuwe categorie in Outlook (Categoriseren → Nieuwe categorie) en kom dan terug.': 'No free category. First create a new category in Outlook (Categorize → New category), then come back.',
     'Status toegevoegd met categorie "{c}" — kies hieronder een andere categorie als je wilt': 'Status added with category "{c}" — pick another category below if you like',
+    'Categorie "{c}" aangemaakt in Outlook (zelfde kleur). De oude categorie "{o}" staat nog in Outlook; verwijder hem daar als je hem niet meer gebruikt.': 'Category "{c}" created in Outlook (same colour). The old category "{o}" is still in Outlook; delete it there if you no longer use it.',
+    'nieuw, nog niet in Outlook': 'new, not yet in Outlook', 'categorie wordt aangemaakt': 'category will be created', 'Nieuwe status': 'New status', 'Status toegevoegd — geef hem een naam en kleur': 'Status added — give it a name and colour',
+    'Categorie "{c}" bestaat nog niet. Kies een kleur; klik op Klaar en hij wordt aangemaakt in Outlook. Hij blijft daar staan, ook als je de add-in verwijdert.': 'Category "{c}" does not exist yet. Pick a colour; click Done and it is created in Outlook. It stays there, even if you remove the add-in.',
+    'Categorie "{c}" aangemaakt in Outlook': 'Category "{c}" created in Outlook', 'Kon de categorie niet aanmaken. Hij wordt opnieuw geprobeerd bij het eerste gebruik.': 'Could not create the category. It will be retried on first use.',
+    'Elke status is een Outlook-categorie. Maak je hier een nieuwe status, dan maakt de add-in de categorie in Outlook. Die blijft staan, ook als je de add-in verwijdert. Je kunt ook een bestaande categorie kiezen.': 'Each status is an Outlook category. When you create a new status here, the add-in creates the category in Outlook. It stays, even if you remove the add-in. You can also pick an existing category.',
+    '{a} toegevoegd, {c} gewijzigd: {s}': '{a} added, {c} changed: {s}', 'categorie volgt als je de mail opent': 'category follows when you open the email', 'Bezig… {d} van {n}': 'Working… {d} of {n}',
+    '{n} mails geselecteerd': '{n} emails selected', '{n} staan al in je overzicht': '{n} already in your overview', 'Klik op een status: alle geselecteerde mails krijgen die status en de categorie.': 'Click a status: all selected emails get that status and category.', '+ {n} meer': '+ {n} more',
     /* instellingen */
     'Taal': 'Language', 'Automatisch (taal van Outlook)': 'Automatic (Outlook language)', 'Thema': 'Theme', 'Automatisch (volgt Outlook)': 'Automatic (follows Outlook)', 'Licht': 'Light', 'Donker': 'Dark',
     'Beheer': 'Manage', 'Versie {v}': 'Version {v}', 'Statussen toevoegen, hernoemen en koppelen aan categorieën': 'Add, rename and link statuses to categories', 'Back-up maken, terugzetten en exporteren naar Excel': 'Make a backup, restore and export to Excel',
@@ -732,10 +739,15 @@
     lsSet(COLOR_KEY, map);
     return list;
   }
-  /* Categorieën maak je alleen in Outlook zelf; de add-in wijst ze alleen toe. */
-  async function categoryExists(name) {
+  /* Maakt de categorie in je Outlook-categorielijst (die van jou is: blijft staan als je de add-in verwijdert).
+     Bestaat hij al, dan blijft jouw kleur. Geeft true als de categorie (nu) bestaat. */
+  async function ensureCategory(name, preset) {
+    const m = mb(); if (!m || !m.masterCategories || !hasSet('1.8')) return true;
     const list = await loadCategoryColors();
-    return !list || list.some(c => c.displayName === name);     // lijst niet leesbaar: gewoon proberen
+    if (!list || list.some(c => c.displayName === name)) return true;
+    try { await pa(cb => m.masterCategories.addAsync([{ displayName: name, color: Office.MailboxEnums.CategoryColor[preset] || Office.MailboxEnums.CategoryColor.Preset12 }], cb)); }
+    catch (e) { console.warn('categorie toevoegen', e); return false; }
+    await loadCategoryColors(); return true;
   }
   async function currentCats() {
     const m = mb(); const item = m && m.item; if (!item || !item.categories || !hasSet('1.8')) return [];
@@ -758,8 +770,7 @@
       if (remove.length) await pa(cb => item.categories.removeAsync(remove, cb));
       let added = false;
       if (wantCat && !cur.includes(wantCat)) {
-        if (await categoryExists(wantCat)) { await pa(cb => item.categories.addAsync([wantCat], cb)); added = true; }
-        else console.warn('categorie bestaat niet in Outlook:', wantCat);
+        if (await ensureCategory(wantCat, want === 'done' ? DONE.color : S(want).color)) { await pa(cb => item.categories.addAsync([wantCat], cb)); added = true; }
       }
       state.ctxCats = cur.filter(n => !remove.includes(n)).concat(added ? [wantCat] : []);
       return true;
@@ -1177,7 +1188,77 @@
   /* ------------------------------------------------------------------ */
   /* Weergave: Deze mail (lezen)                                         */
   /* ------------------------------------------------------------------ */
+  /* Meerdere mails geselecteerd: allemaal tegelijk een status geven */
+  const findById = (id, conv) => Store.items().find(i => i.mainItemId === id || (i.itemIds || []).includes(id)) || (conv ? Store.items().find(i => i.conversationId === conv) : null);
+  async function onSelection() {
+    const m = mb(); if (!m || !m.getSelectedItemsAsync) return;
+    let list = [];
+    try { list = (await pa(cb => m.getSelectedItemsAsync(cb))) || []; } catch (e) { console.warn('selectie', e); }
+    list = list.filter(x => !x.itemType || String(x.itemType).toLowerCase() === 'message');
+    if (list.length > 1) { state.multi = list; state.tab = 'mail'; state.view = 'list'; render(); }
+    else if (state.multi) { state.multi = null; refreshContext(); }
+  }
+  async function bulkMark(k) {
+    const m = mb(); const list = state.multi || []; if (!list.length) return;
+    const me = ((m.userProfile && m.userProfile.emailAddress) || '').toLowerCase();
+    const canLoad = typeof m.loadItemByIdAsync === 'function' && hasSet('1.15');
+    const wantCat = k === 'done' ? DONE.cat : S(k).cat;
+    const catOk = canLoad ? await ensureCategory(wantCat, S(k).color) : false;
+    let added = 0, changed = 0, catsSet = 0;
+    state.busy = { done: 0, total: list.length }; render();
+    for (const sel of list) {
+      let ctx = { compose: false, itemId: sel.itemId, conversationId: sel.conversationId || null, subject: sel.subject || '', from: {}, to: [], cc: [], date: new Date().toISOString(), isSent: false, me };
+      let loaded = null;
+      if (canLoad) {
+        try {
+          loaded = await pa(cb => m.loadItemByIdAsync(sel.itemId, cb));
+          const from = loaded.from || loaded.sender || {};
+          const created = loaded.dateTimeCreated instanceof Date ? loaded.dateTimeCreated : new Date(loaded.dateTimeCreated || Date.now());
+          ctx = Object.assign(ctx, { subject: loaded.subject || ctx.subject, conversationId: loaded.conversationId || ctx.conversationId, from, to: loaded.to || [], cc: loaded.cc || [],
+            date: created.toISOString(), isSent: (from.emailAddress || '').toLowerCase() === me });
+        } catch (e) { console.warn('mail laden', e); loaded = null; }
+      }
+      let it = findById(sel.itemId, ctx.conversationId);
+      if (it) {
+        if (it.status === 'afgerond') { it.status = 'open'; it.doneAt = null; addLog(it, 'reopen', 'Heropend'); }
+        if (it.type !== k) { addLog(it, 'type', `Status gewijzigd: ${S(it.type).label} → ${S(k).label}`); it.type = k; if (S(k).days && !it.deadline) it.deadline = defaultDeadline(k); changed++; }
+      } else {
+        it = newItem(ctx, k); addLog(it, 'created', `Gemarkeerd als ${S(k).label} (meerdere mails tegelijk)`);
+        it.deadline = defaultDeadline(k); if (it.deadline) addLog(it, 'deadline', `Deadline: ${fmtDate(it.deadline)}`); added++;
+      }
+      if (loaded && catOk && loaded.categories) {
+        try {
+          const cur = ((await pa(cb => loaded.categories.getAsync(cb))) || []).map(c => c.displayName);
+          const remove = cur.filter(n => OUR_CATS().includes(n) && n !== wantCat);
+          if (remove.length) await pa(cb => loaded.categories.removeAsync(remove, cb));
+          if (!cur.includes(wantCat)) await pa(cb => loaded.categories.addAsync([wantCat], cb));
+          it.catSynced = k; it.mailCats = Object.assign(it.mailCats || {}, { [sel.itemId]: k }); catsSet++;
+        } catch (e) { console.warn('categorie op geselecteerde mail', e); }
+      }
+      if (loaded && loaded.unloadAsync) { try { await pa(cb => loaded.unloadAsync(cb)); } catch (e) { /* */ } }
+      Store.put(it);
+      state.busy.done++; render();
+    }
+    state.busy = null; render();
+    toast(t('{a} toegevoegd, {c} gewijzigd: {s}', { a: added, c: changed, s: S(k).label }) + (catsSet < list.length ? ' · ' + t('categorie volgt als je de mail opent') : ''));
+  }
+  function multiView() {
+    const list = state.multi;
+    const known = list.map(x => findById(x.itemId, x.conversationId));
+    const nKnown = known.filter(Boolean).length;
+    if (state.busy) return h('div', { class: 'scroll' }, h('div', { class: 'pad stack' }, h('b', null, t('Bezig… {d} van {n}', { d: state.busy.done, n: state.busy.total })),
+      h('div', { class: 'prog' }, h('span', { style: `width:${Math.round(state.busy.done / state.busy.total * 100)}%` }))));
+    return h('div', { class: 'scroll' }, h('div', { class: 'pad stack' },
+      h('div', null, h('b', null, t('{n} mails geselecteerd', { n: list.length })), nKnown ? h('span', { class: 'muted' }, ' · ' + t('{n} staan al in je overzicht', { n: nKnown })) : null),
+      h('div', { class: 'hint' }, t('Klik op een status: alle geselecteerde mails krijgen die status en de categorie.')),
+      h('div', { class: 'qsgrid' }, visibleStatuses().map(st => h('button', { class: 'qs', type: 'button', 'data-status': st.key, onclick: () => bulkMark(st.key) },
+        swatch(statusHex(st.key)), h('span', { class: 'ql' }, st.label), h('small', null, st.days ? tn(st.days, '{n} werkdag', '{n} werkdagen') : t('geen deadline'))))),
+      h('div', { class: 'mlist' }, list.slice(0, 12).map((x, i) => h('div', { class: 'mrow' }, known[i] ? swatch(statusHex(itemKey(known[i]))) : h('span', { class: 'nodot' }),
+        h('span', { class: 'ms' }, x.subject || t('(geen onderwerp)')), known[i] ? h('small', null, itemLabel(known[i])) : null)),
+        list.length > 12 ? h('div', { class: 'meta' }, t('+ {n} meer', { n: list.length - 12 })) : null)));
+  }
   function mailView() {
+    if (state.multi && state.multi.length > 1) return multiView();
     const ctx = state.ctx;
     if (!ctx) return h('div', { class: 'empty' }, h('div', { class: 'big' }, '✉️'), t('Selecteer een mail om een status, opmerking of deadline toe te voegen.'));
     const it = findForMail(ctx);
@@ -1317,6 +1398,7 @@
   /* ------------------------------------------------------------------ */
   /* Weergave: Statussen beheren                                         */
   /* ------------------------------------------------------------------ */
+  const PALETTE = [0, 1, 3, 4, 5, 7, 8, 9, 10, 12];
   function saveStatuses(msg) { Store.data.statusesUpdated = new Date().toISOString(); rebuildStatus(); if (Store.save() && msg) toast(msg); render(); }
   function statusRow(st, idx, list) {
     const known = Object.keys(lsGet(COLOR_KEY, {}));
@@ -1324,28 +1406,38 @@
     const used = Store.items().filter(i => (st.key === 'done' ? i.status === 'afgerond' : i.type === st.key)).length;
     const setCat = name => {
       name = (name || '').trim(); if (!name || name === st.cat) return;
+      const cur = lsGet(COLOR_KEY, {})[st.cat];                          // neem je huidige kleur mee naar een nieuwe categorie
+      if (cur && /\d+/.test(cur) && !known.includes(name)) st.color = 'Preset' + cur.match(/\d+/)[0];
       st.oldCats = [...new Set([...(st.oldCats || []), st.cat])].filter(c => c !== name);
       st.cat = name;
     };
     const nameInp = h('input', { class: 'inp', value: st.label, 'aria-label': t('Naam'), onchange: e => {
       const v = e.target.value.trim(); if (!v) { e.target.value = st.label; return; }
-      st.label = v; saveStatuses(t('Opgeslagen — geldt voor alle mails met deze status'));
+      const follow = st.cat === st.label || !known.includes(st.cat);     // categorie loopt mee met de naam
+      const old = st.cat; st.label = v;
+      if (follow && v !== st.cat) {
+        setCat(v);
+        if (exists) { ensureCategory(st.cat, st.color).then(() => { saveStatuses(); toast(t('Categorie "{c}" aangemaakt in Outlook (zelfde kleur). De oude categorie "{o}" staat nog in Outlook; verwijder hem daar als je hem niet meer gebruikt.', { c: st.cat, o: old })); }); return; }
+      }
+      saveStatuses(t('Opgeslagen — geldt voor alle mails met deze status'));
     } });
     const catOpts = [...new Set([...known, st.cat])].sort((a, b) => a.localeCompare(b));
     const usedBy = c => (Store.data.statuses || []).find(x => x !== st && x.cat === c);
     const colorMap = lsGet(COLOR_KEY, {});
     const catSel = dropdown({ label: t('Outlook-categorie'), value: st.cat, cls: 'wide', onChange: v => {
+        if (v === '__new__') v = st.label;
         if (st.label === st.cat) st.label = v;          /* naam liep gelijk met de categorie: loopt mee */
         setCat(v);
         saveStatuses(t('Categorie gewijzigd. Mails krijgen de nieuwe categorie zodra je ze opent met het paneel.'));
-      }, options: catOpts.map(c => ({ value: c, label: c, hex: known.includes(c) ? catHex(c) : PRESET_HEX[12],
-        hint: !known.includes(c) ? t('bestaat niet in Outlook') : usedBy(c) ? t('ook bij {s}', { s: usedBy(c).label }) : null })) });
+      }, options: [...catOpts.map(c => ({ value: c, label: c, hex: known.includes(c) ? catHex(c) : PRESET_HEX[parseInt(String(st.color).replace(/\D/g, ''), 10) || 12],
+        hint: !known.includes(c) ? t('nieuw, nog niet in Outlook') : usedBy(c) ? t('ook bij {s}', { s: usedBy(c).label }) : null })),
+        ...(!known.includes(st.label) && st.cat !== st.label ? [{ value: '__new__', label: t('Nieuwe categorie "{s}"', { s: st.label }) }] : [])] });
     void colorMap;
     const daysSel = dropdown({ label: t('Standaard deadline'), value: st.days || 0, onChange: v => { st.days = v; saveStatuses(t('Opgeslagen — geldt voor nieuwe markeringen')); },
       options: [0, 1, 2, 3, 5, 10].map(n => ({ value: n, label: n ? tn(n, '{n} werkdag', '{n} werkdagen') : t('Geen deadline') })) });
     const move = d => { const j = idx + d; if (j < 0 || j >= list.length || list[j].key === 'done') return; [list[idx], list[j]] = [list[j], list[idx]]; saveStatuses(); };
     const open = state.editStatus === st.key;
-    const summary = [!exists ? t('categorie ontbreekt in Outlook') : st.cat !== st.label ? t('categorie {c}', { c: st.cat }) : null, st.key !== 'done' ? (st.days ? tn(st.days, '{n} werkdag', '{n} werkdagen') : t('geen deadline')) : null,
+    const summary = [!exists ? t('categorie wordt aangemaakt') : st.cat !== st.label ? t('categorie {c}', { c: st.cat }) : null, st.key !== 'done' ? (st.days ? tn(st.days, '{n} werkdag', '{n} werkdagen') : t('geen deadline')) : null,
       st.hidden ? t('verborgen') : null, used ? tn(used, '{n} mail', '{n} mails') : null].filter(Boolean).join(' · ');
     if (!open) return h('div', { class: 'strow compact' + (st.hidden ? ' hid' : '') },
       h('div', { class: 'row', style: 'flex-wrap:nowrap' }, swatch(statusHex(st.key)),
@@ -1365,14 +1457,17 @@
       h('div', { class: 'stset' },
         h('label', null, h('span', { class: 'lbl' }, t('Outlook-categorie')), catSel),
         st.key !== 'done' ? h('label', null, h('span', { class: 'lbl' }, t('Standaard deadline')), daysSel) : null,
-        null),
-      !exists ? h('div', { class: 'bar warn' }, t('Categorie "{c}" bestaat niet in Outlook. Maak hem aan in Outlook (Categoriseren → Nieuwe categorie) of kies een bestaande.', { c: st.cat })) : null,
+        !exists ? h('div', { class: 'pal', role: 'radiogroup', 'aria-label': t('Kleur') }, PALETTE.map(n => h('button', { type: 'button', class: 'pc' + (st.color === 'Preset' + n ? ' on' : ''), style: `background:${PRESET_HEX[n]}`, title: t('Kleur'), 'aria-label': t('Kleur'),
+          onclick: () => { st.color = 'Preset' + n; saveStatuses(); } }))) : null),
+      !exists ? h('div', { class: 'hint' }, t('Categorie "{c}" bestaat nog niet. Kies een kleur; klik op Klaar en hij wordt aangemaakt in Outlook. Hij blijft daar staan, ook als je de add-in verwijdert.', { c: st.cat })) : null,
       st.key !== 'done' ? h('div', { class: 'row', style: 'gap:16px' },
         h('label', { class: 'cb' }, h('input', { type: 'checkbox', checked: !!st.waits, onchange: e => { st.waits = e.target.checked; saveStatuses(); } }), t('Wacht op reactie (antwoord herkennen)')),
         h('label', { class: 'cb' }, h('input', { type: 'checkbox', checked: !!st.delegate, onchange: e => { st.delegate = e.target.checked; saveStatuses(); } }), t('Veld "aan wie"'))) : null,
       h('div', { class: 'row', style: 'justify-content:space-between' },
         h('span', { class: 'meta' }, used ? tn(used, '{n} mail met deze status', '{n} mails met deze status') : t('Nog niet in gebruik')),
-        h('button', { class: 'b sm', type: 'button', onclick: () => { state.editStatus = null; render(); } }, t('Klaar'))));
+        h('button', { class: 'b sm' + (exists ? '' : ' p'), type: 'button', onclick: async () => {
+          if (!exists) { const ok = await ensureCategory(st.cat, st.color); toast(ok ? t('Categorie "{c}" aangemaakt in Outlook', { c: st.cat }) : t('Kon de categorie niet aanmaken. Hij wordt opnieuw geprobeerd bij het eerste gebruik.'), !ok); }
+          state.editStatus = null; render(); } }, t('Klaar'))));
   }
   function statusesView() {
     const list = Store.data.statuses;
@@ -1382,16 +1477,16 @@
       h('button', { class: 'back', type: 'button', onclick: () => { state.view = 'list'; state.editStatus = null; state.catsFresh = false; render(); } }, icon('back'), t('Terug naar overzicht')),
       h('div', { class: 'scroll' }, h('div', { class: 'pad stack', style: (state.wide ? 'max-width:760px;' : '') + 'gap:8px' },
         h('h3', { style: 'margin:0;font-size:15px' }, t('Statussen beheren')),
-        h('div', { class: 'hint' }, t('Statussen koppel je aan categorieën die je in Outlook hebt gemaakt. Nieuwe categorie nodig? Maak hem in Outlook (Categoriseren → Nieuwe categorie) en kies hem hier.')),
+        h('div', { class: 'hint' }, t('Elke status is een Outlook-categorie. Maak je hier een nieuwe status, dan maakt de add-in de categorie in Outlook. Die blijft staan, ook als je de add-in verwijdert. Je kunt ook een bestaande categorie kiezen.')),
         h('div', { class: 'hint' }, t('Een nieuwe naam of categorie geldt meteen voor alle mails met die status. De categorie op de mail zelf wordt bijgewerkt zodra je de mail opent met het paneel.')),
         list.map((st, i) => st.key === 'done' ? null : statusRow(st, i, list)),
         h('div', { class: 'row' }, h('button', { class: 'b', type: 'button', onclick: () => {
-          const taken = new Set(list.flatMap(x => [x.cat, ...(x.oldCats || [])]));
-          const free = Object.keys(lsGet(COLOR_KEY, {})).filter(c => !taken.has(c)).sort((a, b) => a.localeCompare(b));
-          if (!free.length) { toast(t('Geen vrije categorie. Maak eerst een nieuwe categorie in Outlook (Categoriseren → Nieuwe categorie) en kom dan terug.'), true); state.catsFresh = false; return; }
-          list.splice(doneIdx < 0 ? list.length : doneIdx, 0, { key: 'st_' + uid(), label: free[0], cat: free[0], color: 'Preset12', days: 3 });
+          const usedC = new Set(list.map(x => x.color)); const knownC = Object.values(lsGet(COLOR_KEY, {})).map(String);
+          const n = PALETTE.find(k => !usedC.has('Preset' + k) && !knownC.some(c => c.replace(/\D/g, '') === String(k))) ?? PALETTE.find(k => !usedC.has('Preset' + k)) ?? 12;
+          let name = t('Nieuwe status'); for (let i = 2; list.some(x => x.label === name || x.cat === name); i++) name = t('Nieuwe status') + ' ' + i;
+          list.splice(doneIdx < 0 ? list.length : doneIdx, 0, { key: 'st_' + uid(), label: name, cat: name, color: 'Preset' + n, days: 3 });
           state.editStatus = list[doneIdx < 0 ? list.length - 1 : doneIdx].key;
-          saveStatuses(t('Status toegevoegd met categorie "{c}" — kies hieronder een andere categorie als je wilt', { c: free[0] }));
+          saveStatuses(t('Status toegevoegd — geef hem een naam en kleur'));
           setTimeout(() => { const el = document.querySelector('.strow:not(.compact) input.inp'); if (el) { el.focus(); el.select(); } }, 0);
         } }, t('+ Status toevoegen'))),
         h('div', { class: 'divider' }),
@@ -1571,7 +1666,11 @@
     }
     if (MODE !== 'dialog' && m) {
       try { if (Office.EventType.OfficeThemeChanged) m.addHandlerAsync(Office.EventType.OfficeThemeChanged, e => applyTheme(e && e.officeTheme)); } catch (e) { /* niet ondersteund */ }
-      if (m.addHandlerAsync && Office.EventType.ItemChanged && MODE === 'read') m.addHandlerAsync(Office.EventType.ItemChanged, refreshContext);
+      if (m.addHandlerAsync && Office.EventType.ItemChanged && MODE === 'read') m.addHandlerAsync(Office.EventType.ItemChanged, ev => { if (!state.multi) refreshContext(ev); });
+      if (MODE === 'read' && m.addHandlerAsync && Office.EventType.SelectedItemsChanged && m.getSelectedItemsAsync && hasSet('1.13')) {
+        try { m.addHandlerAsync(Office.EventType.SelectedItemsChanged, () => onSelection()); } catch (e) { /* niet ondersteund */ }
+        onSelection();
+      }
       loadCategoryColors().then(() => render()).catch(() => {});
       if (MODE === 'read') setInterval(async () => {
         if (document.hidden || !state.ctx || state.ctx.compose || POP || document.querySelector('.overlay')) return;
@@ -1608,7 +1707,7 @@
     }, 5000);
   }
 
-  window.MijnOpvolging = { Store, Backup, state, render, _test: { Sync, isoWeek, normSubj, addWorkdays, deadlineInfo, bucket, migrate, statusFromCats } };
+  window.MijnOpvolging = { Store, Backup, state, render, _test: { Sync, bulkMark, isoWeek, normSubj, addWorkdays, deadlineInfo, bucket, migrate, statusFromCats } };
 
   if (window.Office && Office.onReady) Office.onReady(start);
   else document.addEventListener('DOMContentLoaded', start);

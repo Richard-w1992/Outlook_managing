@@ -1,4 +1,4 @@
-# Mijn opvolging – handleiding (versie 1.9)
+# Mijn opvolging – handleiding (versie 1.10)
 
 Met deze add-in voor de **nieuwe Outlook** geef je mails een **status**, schrijf je er een **opmerking** bij, zet je een **deadline**, en zie je alles in één overzicht. Per mail houdt een **logboek** bij wat er gebeurd is.
 
@@ -51,8 +51,9 @@ Zie je ze niet direct in het lint, kijk dan onder **Apps** of onder **…** (mee
 ### Statussen beheren
 Klik op het **tandwiel** rechtsboven en kies **Statussen beheren**. Klik bij een status op het **potlood** om hem aan te passen:
 - **Naam** – een nieuwe naam geldt meteen voor alle mails met die status.
-- **Outlook-categorie** – kies een categorie die je in Outlook hebt gemaakt. De add-in maakt zelf **geen** categorieën aan. Nieuwe nodig? Maak hem in Outlook (**Categoriseren → Nieuwe categorie**), open daarna *Statussen beheren* opnieuw en kies hem. Bestaat een gekoppelde categorie niet (meer), dan zie je een oranje melding. Hernoem je een status, dan verandert alleen de naam in de add-in; de categorie blijft. Op de mail zelf wordt een oude categorie vervangen zodra je de mail opent met het paneel.
-- **+ Status toevoegen** – pakt de eerste categorie uit Outlook die nog niet gekoppeld is.
+- **Outlook-categorie** – elke status is een Outlook-categorie. Kies een bestaande, of laat de add-in een nieuwe maken. Hernoem je een status, dan loopt de categorie mee: de add-in maakt een nieuwe categorie met dezelfde kleur. De oude blijft in Outlook staan; verwijder hem daar als je hem niet meer gebruikt. Op de mail zelf wordt de oude categorie vervangen zodra je de mail opent met het paneel.
+- **+ Status toevoegen** – geef de status een naam en kies een kleur. Klik op **Klaar**: de categorie wordt meteen in Outlook aangemaakt.
+- **Blijft staan na verwijderen van de add-in** – categorieën die de add-in maakt, staan in je gewone Outlook-categorielijst. Verwijder je de add-in, dan blijven de categorieën en de categorieën op je mails staan. Alleen de instellingen van de add-in (standaard deadline, "wacht op reactie") en je opmerkingen verdwijnen: maak vooraf een back-up.
 - **Standaard deadline** – geen, of 1 tot 10 werkdagen. Geldt voor nieuwe markeringen; bestaande deadlines blijven staan.
 - **Wacht op reactie** – herkent het antwoord ("Dit is het antwoord waarop je wachtte").
 - **Veld "aan wie"** – zoals bij Gedelegeerd.
@@ -93,6 +94,12 @@ Bedenk je je, zet het vinkje dan uit en klik op **Opslaan**.
 - In het logboek staat verder: antwoord ontvangen, statuswijzigingen, deadlines, gedelegeerd aan, afgerond en heropend. Met **Alleen opmerkingen** verberg je de automatische regels.
 - Eerdere opmerkingen kun je met het potlood wijzigen of met de prullenbak verwijderen.
 - Alle mails in hetzelfde **gesprek** delen één logboek.
+
+### Meerdere mails tegelijk
+Selecteer in de maillijst meerdere mails (Ctrl+klik of Shift+klik) terwijl het paneel vastgepind openstaat. Het paneel toont dan bijvoorbeeld **"15 mails geselecteerd"** met de statusknoppen. Eén klik: alle geselecteerde mails krijgen die status, de categorie en de standaard deadline. Mails die al in je overzicht stonden, krijgen de nieuwe status.
+- Hiervoor moet je de add-in **één keer opnieuw installeren** (nieuw manifest, versie 1.10).
+- Werkt dit niet in jouw Outlook (organisatie-instelling of oudere versie), dan zie je bij meerdere mails gewoon niets in het paneel. Gebruik dan per mail de statusknoppen.
+- Kan Outlook de categorie niet direct op een geselecteerde mail zetten, dan komt die er zodra je de mail een keer opent met het paneel.
 
 ### Antwoord ontvangen
 Open je een antwoord op een mail met status **Antwoord verwacht**, **Wacht op info** of **Gedelegeerd**, dan zie je **"Dit is het antwoord waarop je wachtte"**. De bal ligt nu bij jou: de status gaat automatisch naar **Actie** met een deadline van 1 werkdag, en in het overzicht staat de mail bovenaan in de groep **Antwoord binnen** (ook bij het filter Postvak IN). Zodra je iets met de mail doet (opmerking, deadline, status of afronden), verdwijnt hij uit die groep. Klaar? Klik op **Afgerond**.
