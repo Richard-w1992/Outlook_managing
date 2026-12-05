@@ -2,6 +2,8 @@
  * Configuratie via window.__MOCK = { me, item, props } (zie test/run.js). */
 (function () {
   const M = window.__MOCK || {};
+  /* De meeste tests bewaren afgeronde mails; de test voor "afgerond = uit de add-in" zet purge: true */
+  try { if (M.purge !== true && localStorage.getItem('mijnOpvolging.keepDone') == null) localStorage.setItem('mijnOpvolging.keepDone', 'true'); } catch (e) { /* */ }
   const log = (window.__CALLS = []);
   const ok = (cb, value) => setTimeout(() => cb && cb({ status: 'succeeded', value }), 0);
   const store = () => JSON.parse(localStorage.getItem('__mockProps') || '{}');
@@ -16,6 +18,8 @@
       itemId: def.itemId, conversationId: def.conversationId || null, subject: def.subject,
       from: def.from, sender: def.from, to: def.to || [], cc: def.cc || [], dateTimeCreated: def.date ? new Date(def.date) : new Date(),
       body: { getAsync: (type, cb) => ok(cb, def.body || `<p>Inhoud van ${def.itemId}</p>`) },
+      attachments: def.attachments || [],
+      getAttachmentContentAsync: (id, cb) => { log.push(['att', id]); ok(cb, { format: 'base64', content: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==' }); },
       categories: {
         getAsync: cb => ok(cb, cats.map(n => ({ displayName: n, color: 'preset0' }))),
         addAsync: (names, cb) => { names.forEach(n => cats.includes(n) || cats.push(n)); log.push(['cat+', names]); ok(cb); },
