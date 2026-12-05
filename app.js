@@ -14,7 +14,7 @@
   const COLOR_KEY = 'mijnOpvolging.catColors';
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
-  const VERSION = '1.7.0';
+  const VERSION = '1.8.0';
   const CHUNK = 24000;
   const DATA_VERSION = 2;
   const MAX_AUTO_SNAPS = 7;
@@ -131,7 +131,7 @@
     'wordt aangemaakt': 'will be created', 'Nieuwe categorie "{s}"': 'New category "{s}"', '{n} werkdag': '{n} working day', '{n} werkdagen': '{n} working days',
     'categorie {c}': 'category {c}', 'verborgen': 'hidden', '{n} mail': '{n} email', '{n} mails': '{n} emails', '{n} mail met deze status': '{n} email with this status', '{n} mails met deze status': '{n} emails with this status',
     'Nog niet in gebruik': 'Not used yet', ' · categorie wordt aangemaakt bij eerste gebruik': ' · category is created on first use', 'Kleur': 'Colour',
-    'Filter op map': 'Filter by folder', 'Alle mappen': 'All folders', 'Postvak IN (aan mij)': 'Inbox (to me)', 'CC': 'CC', 'Verzonden items': 'Sent Items', '{n} open': '{n} open',
+    'Filter op map': 'Filter by folder', 'Alle mappen': 'All folders', 'Postvak IN': 'Inbox', '· Aan mij': '· To me', '· CC': '· CC', 'Postvak IN (aan mij)': 'Inbox (to me)', 'CC': 'CC', 'Verzonden items': 'Sent Items', '{n} open': '{n} open',
     'Synchroniseren via je mailbox': 'Sync via your mailbox', "Overzicht ook in Outlook op het web en op andere pc's": 'Overview also in Outlook on the web and on other PCs',
     'Synchroniseren mislukt: {e}': 'Sync failed: {e}', 'Laatst opgeslagen in je mailbox: {t} · {k} kB van 32 kB': 'Last saved to your mailbox: {t} · {k} kB of 32 kB', 'Nog niet gesynchroniseerd.': 'Not synced yet.',
     'Niet alles past: oude afgeronde mails en oudere logregels blijven alleen op deze pc.': 'Not everything fits: old completed emails and older log entries stay on this PC only.',
@@ -147,6 +147,7 @@
   /* Logboekregels worden in het Nederlands bewaard en bij tonen vertaald */
   const EN_LOG = [
     [/^Antwoord ontvangen van (.*)$/, 'Reply received from $1'], [/^Nieuwe mail van (.*) in dit gesprek$/, 'New email from $1 in this conversation'],
+    [/^Toegevoegd via categorie in Outlook: (.*)$/, 'Added via category in Outlook: $1'],
     [/^Status gewijzigd via categorie: (.*) → (.*)$/, 'Status changed via category: $1 → $2'], [/^Status gewijzigd: (.*) → (.*)$/, 'Status changed: $1 → $2'],
     [/^Deadline gewijzigd: (.*) → (.*)$/, 'Deadline changed: $1 → $2'], [/^Deadline ingesteld: (.*)$/, 'Deadline set: $1'], [/^Deadline verwijderd \(was (.*)\)$/, 'Deadline removed (was $1)'],
     [/^Deadline: (.*)$/, 'Deadline: $1'], [/^Geen deadline$/, 'No deadline'], [/^Gedelegeerd aan: leeggemaakt$/, 'Delegated to: cleared'], [/^Gedelegeerd aan (.*)$/, 'Delegated to $1'],
@@ -185,7 +186,7 @@
     tab: MODE === 'dialog' ? 'overzicht' : (params.get('tab') || savedTab || 'mail'),
     ctx: null, ctxCats: [], filter: 'open', search: '', selectedId: null, onlyNotes: false,
     view: 'list', editingNote: null, restore: null, wide: MODE === 'dialog',
-    compose: null, form: null, statusFilter: '', folder: '', editStatus: null,
+    compose: null, form: null, statusFilter: '', folder: MODE === 'dialog' ? (params.get('folder') || '') : '', editStatus: null,
   };
 
   /* ------------------------------------------------------------------ */
@@ -776,7 +777,7 @@
     catch (e) { toast('Kon de mail niet openen. Is hij verplaatst of verwijderd?', true); }
   }
   function openDialog() {
-    const url = location.origin + location.pathname + '?mode=dialog&theme=' + (document.documentElement.dataset.theme || 'light') + '&lang=' + LANG;
+    const url = location.origin + location.pathname + '?mode=dialog&theme=' + (document.documentElement.dataset.theme || 'light') + '&lang=' + LANG + '&folder=' + folderOfCtx(state.ctx);
     Office.context.ui.displayDialogAsync(url, { height: 85, width: 80, displayInIframe: false, promptBeforeOpen: false }, r => {
       if (r.status !== Office.AsyncResultStatus.Succeeded) { toast('Kon het grote venster niet openen.', true); return; }
       const dlg = r.value;
@@ -847,7 +848,16 @@
   async function processMail() {
     const ctx = state.ctx; if (!ctx || ctx.compose) { state.ctxCats = ctx && ctx.compose ? await currentCats() : []; return null; }
     state.ctxCats = await currentCats();
-    const it = findForMail(ctx); if (!it) return null;
+    let it = findForMail(ctx);
+    /* Categorie gezet met Outlook zelf (lint, rechtermuisklik, snelle stap)? Dan komt de mail vanzelf in je overzicht. */
+    if (!it) {
+      const cs = statusFromCats(state.ctxCats);
+      if (!cs || cs === 'done' || !ctx.itemId || MODE !== 'read') return null;
+      it = newItem(ctx, cs); it.deadline = defaultDeadline(cs); it.catSynced = cs;
+      addLog(it, 'created', `Toegevoegd via categorie in Outlook: ${S(cs).label}`);
+      if (it.deadline) addLog(it, 'deadline', `Deadline: ${fmtDate(it.deadline)}`);
+      Store.put(it); state.form = null; return it;
+    }
     let changed = false;
     if (!ctx.isSent && it.direction === 'ontvangen' && (!it.role || ctx.itemId === it.mainItemId)) { const r = roleOf(ctx); if (it.role !== r) { it.role = r; changed = true; } }
     if (ctx.conversationId && !it.conversationId) { it.conversationId = ctx.conversationId; changed = true; }
@@ -1176,9 +1186,13 @@
       return (b.updated || '').localeCompare(a.updated || '');
     });
   }
+  /* 'in' = alles in Postvak IN (aan mij + CC) */
+  const inFolder = (it, f) => { const r = roleOfItem(it); return f === 'in' ? r === 'to' || r === 'cc' : r === f; };
+  /* Map van de geselecteerde mail: zo opent het overzicht in de map waar je staat */
+  const folderOfCtx = ctx => !ctx ? '' : (ctx.compose || ctx.isSent) ? 'sent' : 'in';
   function matchFilter(it, f) {
     if (state.statusFilter && it.type !== state.statusFilter) return false;
-    if (state.folder && roleOfItem(it) !== state.folder) return false;
+    if (state.folder && !inFolder(it, state.folder)) return false;
     if (f === 'afgerond') return it.status === 'afgerond';
     if (it.status === 'afgerond') return false;
     if (f === 'telaat') return bucket(it) === 'telaat';
@@ -1204,9 +1218,9 @@
       oninput: e => { state.search = e.target.value; const pos = e.target.selectionStart; render(); const el = document.querySelector('.search input'); if (el) { el.focus(); el.setSelectionRange(pos, pos); } } });
     const stSel = dropdown({ label: t('Filter op status'), value: state.statusFilter || '', onChange: v => { state.statusFilter = v; render(); },
       options: [{ value: '', label: t('Alle statussen') }, ...Object.values(STATUS).filter(st => !st.hidden || Store.items().some(i => i.type === st.key)).map(st => ({ value: st.key, label: st.label, hex: statusHex(st.key) }))] });
-    const folders = [['', 'Alle mappen', 'inbox'], ['to', 'Postvak IN (aan mij)', 'inbox'], ['cc', 'CC', 'inbox'], ['sent', 'Verzonden items', 'send']];
+    const folders = [['', 'Alle mappen'], ['in', 'Postvak IN'], ['to', '· Aan mij'], ['cc', '· CC'], ['sent', 'Verzonden items']];
     const fSel = dropdown({ label: t('Filter op map'), value: state.folder || '', onChange: v => { state.folder = v; render(); },
-      options: folders.map(([v, l]) => ({ value: v, label: t(l), hint: v ? tn(all.filter(i => roleOfItem(i) === v && i.status !== 'afgerond').length, '{n} open', '{n} open') : null })) });
+      options: folders.map(([v, l]) => ({ value: v, label: t(l), hint: v ? tn(all.filter(i => inFolder(i, v) && i.status !== 'afgerond').length, '{n} open', '{n} open') : null })) });
     return h('div', { style: 'display:flex;flex-direction:column;min-height:0;flex:1' },
       h('div', { class: 'ovtools' },
         h('div', { class: 'filters', role: 'tablist' }, tabs.map(([k, l]) => h('button', {
@@ -1479,6 +1493,7 @@
       body = overviewView();
     } else {
       const tab = (k, l) => h('button', { class: 'tab' + (state.tab === k ? ' on' : ''), type: 'button', role: 'tab', onclick: () => {
+        if (k === 'overzicht' && state.tab !== 'overzicht') state.folder = folderOfCtx(state.ctx);
         state.tab = k; state.editingNote = null; if (k === 'overzicht' || state.view === 'settings') state.view = 'list';
         try { localStorage.setItem(TAB_KEY, k); } catch (e) { /* */ } render(); } }, l);
       nav = h('div', { class: 'topnav', role: 'tablist' }, tab('mail', t('Deze mail')), tab('overzicht', t('Overzicht')));
@@ -1515,8 +1530,17 @@
       try { if (Office.EventType.OfficeThemeChanged) m.addHandlerAsync(Office.EventType.OfficeThemeChanged, e => applyTheme(e && e.officeTheme)); } catch (e) { /* niet ondersteund */ }
       if (m.addHandlerAsync && Office.EventType.ItemChanged && MODE === 'read') m.addHandlerAsync(Office.EventType.ItemChanged, refreshContext);
       loadCategoryColors().then(() => render()).catch(() => {});
-      refreshContext();
-      if (MODE === 'read' && params.get('open') === 'dialog') setTimeout(() => { try { openDialog(); } catch (e) { console.warn(e); } }, 400);
+      if (MODE === 'read') setInterval(async () => {
+        if (document.hidden || !state.ctx || state.ctx.compose || POP || document.querySelector('.overlay')) return;
+        const cats = await currentCats();
+        if (cats.join('|') === (state.ctxCats || []).join('|')) return;
+        const a = document.activeElement; if (a && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT') && a.value) return;
+        try { await processMail(); } catch (e) { console.warn(e); } render();
+      }, 3000);
+      refreshContext().then(() => {
+        if (state.tab === 'overzicht') { state.folder = folderOfCtx(state.ctx); render(); }
+        if (MODE === 'read' && params.get('open') === 'dialog') setTimeout(() => { try { openDialog(); } catch (e) { console.warn(e); } }, 200);
+      });
     } else if (MODE === 'dialog') startDialog();
     else render();
   }
