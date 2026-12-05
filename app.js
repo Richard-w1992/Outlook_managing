@@ -14,7 +14,7 @@
   const COLOR_KEY = 'mijnOpvolging.catColors';
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
-  const VERSION = '1.12.2';
+  const VERSION = '1.13.0';
   const CHUNK = 24000;
   const DATA_VERSION = 2;
   const MAX_AUTO_SNAPS = 7;
@@ -26,13 +26,12 @@
   const DEFAULT_STATUSES = [
     { key: 'opmerking',   label: 'Opmerking',         cat: 'Opmerking',         color: 'Preset8', days: 0 },
     { key: 'actie',       label: 'Actie',             cat: 'Actie',             color: 'Preset0', days: 3 },
-    { key: 'wachtinfo',   label: 'Wacht op info',     cat: 'Wacht op info',     color: 'Preset3', days: 3, waits: true },
     { key: 'gedelegeerd', label: 'Gedelegeerd',       cat: 'Gedelegeerd',       color: 'Preset7', days: 3, waits: true, delegate: true },
     { key: 'antwoord',    label: 'Antwoord verwacht', cat: 'Antwoord verwacht', color: 'Preset1', days: 3, waits: true },
     { key: 'done',        label: 'Afgerond',          cat: 'Afgerond',          color: 'Preset4', days: 0, fixed: true },
   ];
   let STATUS = {};            // sleutel → status (zonder 'done')
-  let DONE = DEFAULT_STATUSES[5];
+  let DONE = DEFAULT_STATUSES.find(st => st.key === 'done');
   const S = k => STATUS[k] || { key: k, label: k, cat: k, color: 'Preset12', days: 0 };
   function rebuildStatus() {
     const list = (Store.data && Store.data.statuses) || DEFAULT_STATUSES;
@@ -41,8 +40,8 @@
   const pickDefault = k => (STATUS[k] && !STATUS[k].hidden ? k : (visibleStatuses()[0] || Object.values(STATUS)[0] || { key: k }).key);
   const defaultDeadline = k => (S(k).days ? addWorkdays(S(k).days) : null);
   const visibleStatuses = cur => Object.values(STATUS).filter(st => !st.hidden || st.key === cur);
-  const LEGACY_CATS = { '⏳ Wacht op antwoord': 'antwoord', '📥 Zelf doen': 'actie', '📝 Opmerking': 'opmerking' };
-  const TYPE_MIGRATE = { wacht: 'antwoord', zelf: 'actie', notitie: 'opmerking' };
+  const LEGACY_CATS = { 'Wacht op info': 'antwoord', '⏳ Wacht op antwoord': 'antwoord', '📥 Zelf doen': 'actie', '📝 Opmerking': 'opmerking' };
+  const TYPE_MIGRATE = { wachtinfo: 'antwoord', wacht: 'antwoord', zelf: 'actie', notitie: 'opmerking' };
   /* Outlook-categoriekleuren Preset0 … Preset24 */
   const PRESET_HEX = ['#e74856', '#f7630c', '#b4693d', '#f2c811', '#13a10e', '#00b7c3', '#8a8a3a', '#2f80ed', '#8764b8', '#c30052',
     '#69797e', '#4a5459', '#a0a0a0', '#6e6e6e', '#3b3a39', '#a4262c', '#ca5010', '#7a4f2a', '#c19c00', '#107c10',
@@ -502,10 +501,28 @@
   /* ------------------------------------------------------------------ */
   /* Opslag                                                              */
   /* ------------------------------------------------------------------ */
+  const DONE_DEFAULT = () => DEFAULT_STATUSES.find(st => st.key === 'done');
+  /* v1.13: "Wacht op info" is samengevoegd met "Antwoord verwacht" (die blijft). Werkt ook op gegevens van
+     een ander apparaat dat nog de oude lijst heeft. Geeft het aantal wijzigingen. */
+  function mergeWacht(d) {
+    let n = 0; const list = d.statuses || []; const now = new Date().toISOString();
+    const i = list.findIndex(st => st.key === 'wachtinfo');
+    if (i >= 0) {
+      const w = list.splice(i, 1)[0];
+      let ant = list.find(st => st.key === 'antwoord');
+      if (!ant) { ant = clone(DEFAULT_STATUSES.find(st => st.key === 'antwoord')); list.splice(Math.max(0, list.length - 1), 0, ant); }
+      ant.hidden = false;
+      ant.oldCats = [...new Set([...(ant.oldCats || []), w.cat, ...(w.oldCats || [])])].filter(c => c && c !== ant.cat);
+      d.statusesUpdated = now; n++;
+    }
+    for (const it of Object.values(d.items || {})) if (it.type === 'wachtinfo') { it.type = 'antwoord'; it.updated = now; n++; }
+    return n;
+  }
   function migrate(data) {
     if (!data || !data.items) return data;
     if (!Array.isArray(data.statuses) || !data.statuses.length) data.statuses = clone(DEFAULT_STATUSES);
-    if (!data.statuses.some(st => st.key === 'done')) data.statuses.push(clone(DEFAULT_STATUSES[5]));
+    if (!data.statuses.some(st => st.key === 'done')) data.statuses.push(clone(DONE_DEFAULT()));
+    mergeWacht(data);
     if ((data.version || 1) >= DATA_VERSION) return data;
     for (const it of Object.values(data.items)) {
       it.type = TYPE_MIGRATE[it.type] || it.type;
@@ -528,7 +545,9 @@
       catch (e) { console.error(e); this.data = this.empty(); }
       if (!this.data.items) this.data.items = {};
       const before = this.data.version || 1;
+      const hadWacht = (this.data.statuses || []).some(st => st.key === 'wachtinfo') || Object.values(this.data.items).some(it => it.type === 'wachtinfo');
       migrate(this.data); rebuildStatus();
+      if (hadWacht && before >= DATA_VERSION) this.write();
       if (before < DATA_VERSION && Object.keys(this.data.items).length) {
         this.snapshot('manual', 'Voor update naar nieuwe statussen', clone(Object.assign({}, this.data, { version: before })));
         this.write();
@@ -652,6 +671,7 @@
       d.deleted = Object.assign({}, remote.del || {}, d.deleted || {});
       for (const [id, ts] of Object.entries(d.deleted)) { const it = d.items[id]; if (it && (it.updated || '') <= ts) { delete d.items[id]; changed++; } }
       if (remote.statuses && (remote.statusesUpdated || '') > (d.statusesUpdated || '')) { d.statuses = remote.statuses; d.statusesUpdated = remote.statusesUpdated; changed++; }
+      for (const r of Object.values(remote.items)) r.type = TYPE_MIGRATE[r.type] || r.type;
       for (const r of Object.values(remote.items)) {
         if (d.deleted[r.id] && d.deleted[r.id] >= (r.updated || '')) continue;
         const cur = d.items[r.id];
@@ -932,7 +952,9 @@
       it = newItem(ctx, cs); it.deadline = defaultDeadline(cs); it.catSynced = cs; it.mailCats = { [ctx.itemId]: cs };
       addLog(it, 'created', `Toegevoegd via categorie in Outlook: ${S(cs).label}`);
       if (it.deadline) addLog(it, 'deadline', `Deadline: ${fmtDate(it.deadline)}`);
-      Store.put(it); state.form = null; return it;
+      Store.put(it); state.form = null;
+      if (!state.ctxCats.includes(S(cs).cat)) await applyCat(it);   /* oude categorie (bv. "Wacht op info") → huidige */
+      return it;
     }
     let changed = false;
     if (!ctx.isSent && it.direction === 'ontvangen' && (!it.role || ctx.itemId === it.mainItemId)) { const r = roleOf(ctx); if (it.role !== r) { it.role = r; changed = true; } }
