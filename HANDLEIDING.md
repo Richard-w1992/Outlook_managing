@@ -129,9 +129,9 @@ Tabblad **Overzicht** in het paneel:
 ---
 
 ### Categorie kiezen met Outlook zelf
-Je kunt ook de gewone Outlook-knop **Categoriseren** gebruiken: in het lint, met de rechtermuisknop of met een snelle stap. Kies je een categorie die bij een status hoort (bijvoorbeeld *Actie* of *Antwoord verwacht*), dan zet de add-in de mail vanzelf in je overzicht, met de standaard deadline. Kies je *Afgerond*, dan wordt hij afgerond.
-- Dit gebeurt zodra de mail geselecteerd is terwijl het paneel open staat (vastgepind). Staat de mail al open, dan ziet het paneel het binnen een paar seconden.
-- Mails die je een categorie geeft terwijl het paneel dicht is, komen erbij zodra je ze een keer selecteert met het paneel open. Zonder IT kan de add-in je mailbox niet zelf doorzoeken.
+Klik je op een mail die al een status-categorie heeft (bijvoorbeeld via **Categoriseren** in het lint of een snelle stap), dan zet de add-in hem **niet** vanzelf in je overzicht. Het paneel meldt *"Deze mail heeft al de categorie …"* en licht die status op; met één klik voeg je hem toe.
+- Wil je dat wel automatisch? Zet in **Instellingen → Categorie uit Outlook** het vinkje aan. Dan komt een mail met een status-categorie in je overzicht zodra je hem selecteert met het paneel open, en ziet het paneel een categorie die je kiest terwijl de mail openstaat binnen een paar seconden.
+- Mails die al in je overzicht staan, volgen altijd de categorie: kies je in Outlook *Afgerond*, dan wordt de mail afgerond.
 
 ### Filter op map
 Het overzicht opent in de map waar je staat: selecteer je een mail in *Verzonden items*, dan staat het filter op *Verzonden items*. Selecteer je een mail in *Postvak IN*, dan staat het op *Postvak IN* (aan mij + CC). Dit geldt ook voor het grote overzicht. Daarna kun je het filter zelf wijzigen.

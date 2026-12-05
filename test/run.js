@@ -154,6 +154,11 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   check((await items(p)).find(i => i.id === del.id).status === 'afgerond', 'categorie "Afgerond" via snelle stap wordt overgenomen');
   await p.evaluate(d => window.__selectItem(d), { itemId: 'in-4', subject: 'Budget 2027', from: SANNE, to: [ME], date: iso(-20), categories: ['Wacht op info'] });
   await p.waitForTimeout(200);
+  check(!(await items(p)).some(i => i.subject === 'Budget 2027'), 'standaard: klikken op een mail met categorie zet hem NIET vanzelf in het overzicht');
+  check(await p.locator('text=heeft al de categorie "Wacht op info"').count() === 1 && await p.locator('.qs.on[data-status="wachtinfo"]').count() === 1, 'paneel toont de categorie en licht de status uit');
+  await p.evaluate(() => localStorage.setItem('mijnOpvolging.autoCat', 'true'));
+  await p.evaluate(d => window.__selectItem(d), { itemId: 'in-4', subject: 'Budget 2027', from: SANNE, to: [ME], date: iso(-20), categories: ['Wacht op info'] });
+  await p.waitForTimeout(250);
   const bud = (await items(p)).find(i => i.subject === 'Budget 2027');
   check(bud && bud.type === 'wachtinfo' && bud.log.some(e => /via categorie in Outlook/.test(e.text)), 'categorie gezet in Outlook (lint/rechtermuisklik): mail staat vanzelf in het overzicht');
   check(await ddVal(p, 'Status') === 'wachtinfo' && await p.locator('.curnote').count() === 1, 'paneel toont de mail met status Wacht op info');
@@ -168,6 +173,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await p.evaluate(() => { const c = Office.context.mailbox.item._cats; c.splice(0, c.length, 'Afgerond'); });
   await p.waitForTimeout(3500);
   check((await items(p)).find(i => i.subject === 'Verhuizing archief').status === 'afgerond', 'categorie Afgerond via het lint: mail wordt afgerond');
+  await p.evaluate(() => localStorage.removeItem('mijnOpvolging.autoCat'));
   await p.evaluate(id => { const d = JSON.parse(localStorage.getItem('mijnOpvolging.v1')); for (const k of Object.keys(d.items)) if (['Budget 2027', 'Verhuizing archief'].includes(d.items[k].subject)) { delete d.items[k]; (d.deleted = d.deleted || {})[k] = new Date(Date.now() + 1000).toISOString(); } localStorage.setItem('mijnOpvolging.v1', JSON.stringify(d)); });
   await p.reload(); await p.waitForSelector('#app .topnav');
 
@@ -358,7 +364,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await pick(p, 'Thema', 'dark');
   check(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'thema handmatig op donker');
   await pick(p, 'Thema', 'auto');
-  check(await p.locator('text=Versie 1.10.0').count() === 1, 'versienummer zichtbaar in Instellingen');
+  check(await p.locator('text=Versie 1.10.2').count() === 1, 'versienummer zichtbaar in Instellingen');
   /* taal */
   await pick(p, 'Taal', 'en');
   check(await p.locator('h3', { hasText: 'Settings' }).count() === 1 && await p.locator('button.dd[aria-label="Language"]').count() === 1, 'taal Engels: instellingen in het Engels');
@@ -473,9 +479,16 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
     await ap.click('button.dd[aria-label="Deadline"]'); await ap.waitForTimeout(250);
     check(await ap.locator('.popover .cal .day').count() >= 28, 'kalender in Outlook-stijl');
     check(await ap.locator('.popover .cal .wn').count() >= 5, 'weeknummers in de kalender');
+    check(await ap.locator('.popover').evaluate(e => e.scrollWidth <= e.clientWidth + 1), 'kalender past in het venster (geen horizontale schuifbalk)');
+    const colW = await ap.locator('.popover .cal .grid').evaluate(e => getComputedStyle(e).gridTemplateColumns.split(' ').map(parseFloat));
+    check(Math.max(...colW.slice(1)) - Math.min(...colW.slice(1)) < 2, 'alle dagkolommen even breed');
     await ap.screenshot({ path: SHOTS ? path.join(SHOTS, '09-kalender.png') : path.join(require('os').tmpdir(), 'k.png') });
     await ap.click(`.popover .day[data-date="${workdays(5)}"]`); await ap.waitForTimeout(350);
     check(await ddVal(ap, 'Deadline') === workdays(5), 'datum gekozen in kalender');
+    await ap.click('button.dd[aria-label="Status"]'); await ap.waitForTimeout(150);
+    check(await ap.locator('.popover [role=option][data-value="done"]', { hasText: 'Afgerond' }).count() === 1, 'Afgerond staat in de statuslijst');
+    await ap.locator('.popover [role=option][data-value="done"]').click(); await ap.waitForTimeout(400);
+    check((await items(ap)).find(i => i.subject === 'Animatietest').status === 'afgerond', 'Afgerond kiezen in de statuslijst rondt de mail af');
     await ap.click('.topnav .tab:has-text("Overzicht")'); await ap.waitForTimeout(400);
     check(await ap.locator('.topnav .tab.on', { hasText: 'Overzicht' }).count() === 1, 'tabwissel met overgang werkt');
     check(aerr.length === 0, 'geen fouten met animaties aan' + (aerr.length ? ': ' + aerr.join(' | ') : ''));
@@ -496,7 +509,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
     await a.evaluate(d => window.__selectItem(d), { itemId: 'to-1', conversationId: 'c-to', subject: 'Vraag over factuur', from: JAN, to: [ME], date: iso(-80) });
     await a.waitForTimeout(200); await mark(a, 'opmerking');
     await a.evaluate(d => window.__selectItem(d), { itemId: 'snt-1', conversationId: 'c-snt', subject: 'Contract verlenging', from: ME, to: [JAN], date: iso(-70), categories: ['Antwoord verwacht'] });
-    await a.waitForTimeout(300);
+    await a.waitForTimeout(300); await mark(a, 'antwoord');
     const roles = Object.fromEntries((await items(a)).map(i => [i.subject, i.role]));
     check(roles['Ter info: budget'] === 'cc' && roles['Vraag over factuur'] === 'to' && roles['Contract verlenging'] === 'sent', 'map herkend: CC, Postvak IN, Verzonden (' + JSON.stringify(roles) + ')');
     await a.click('.topnav .tab:has-text("Overzicht")'); await a.waitForTimeout(200);
