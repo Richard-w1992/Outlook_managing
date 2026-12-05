@@ -375,3 +375,4 @@ input[type=checkbox]:checked:after{content:"";width:8px;height:4px;border:2px so
 .prog span{display:block;height:100%;background:var(--accent,#0f6cbd);transition:width .2s var(--ease)}
 .toast{width:max-content;max-width:calc(100% - 32px);box-sizing:border-box}
 .qs.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.qs.done{margin-top:6px}

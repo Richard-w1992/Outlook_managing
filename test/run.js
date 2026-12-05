@@ -117,7 +117,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await p.evaluate(d => window.__selectItem(d), { itemId: 'in-2', conversationId: 'conv-2', subject: 'Planning Q1', from: SANNE, to: [ME], date: iso(-60) });
   await p.waitForTimeout(200);
   check(await p.locator('text=Nog niet in je overzicht').count() === 1, 'niet-gemarkeerde mail toont statusknoppen');
-  check(await p.locator('.qs').count() === 5 && await p.locator('button:has-text("Opslaan")').count() === 0, 'vijf statusknoppen, geen Opslaan nodig');
+  check(await p.locator('.qs').count() === 6 && await p.locator('.qs[data-status="done"]').count() === 1 && await p.locator('button:has-text("Opslaan")').count() === 0, 'vijf statusknoppen + Afgerond, geen Opslaan nodig');
   await shot(p, '03-nieuwe-mail.png');
   await mark(p, 'opmerking');
   let pl = (await items(p)).find(i => i.subject === 'Planning Q1');
@@ -145,8 +145,15 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await p.waitForTimeout(200); await mark(p, 'actie');
   check((await items(p)).some(i => i.subject === 'Per ongeluk gemarkeerd'), 'gemarkeerd');
   await p.click('.toast .tact'); await p.waitForTimeout(250);
-  check(!(await items(p)).some(i => i.subject === 'Per ongeluk gemarkeerd') && await p.locator('.qs').count() === 5, 'Ongedaan maken haalt de mail weer weg');
+  check(!(await items(p)).some(i => i.subject === 'Per ongeluk gemarkeerd') && await p.locator('.qs').count() === 6, 'Ongedaan maken haalt de mail weer weg');
   check((await p.evaluate(() => window.__CALLS)).some(c => c[0] === 'cat-' && c[1].includes('Actie')), 'categorie weer van de mail gehaald');
+
+  /* 4b3. Mail zonder status direct op Afgerond */
+  await p.evaluate(d => window.__selectItem(d), { itemId: 'in-10', conversationId: 'conv-10', subject: 'Al geregeld', from: SANNE, to: [ME], date: iso(-12) });
+  await p.waitForTimeout(200); await mark(p, 'done');
+  const ag = (await items(p)).find(i => i.subject === 'Al geregeld');
+  check(ag && ag.status === 'afgerond' && ag.doneAt && !ag.deadline, 'mail zonder categorie direct op Afgerond');
+  check((await p.evaluate(() => window.__CALLS)).some(c => c[0] === 'cat+' && c[1][0] === 'Afgerond'), 'categorie Afgerond op de mail gezet');
 
   /* 4c. Snelle stap in Outlook: categorie gewijzigd buiten de add-in */
   await p.evaluate(d => window.__selectItem(d), { itemId: 'in-3', conversationId: 'conv-3', subject: 'Storing printer 2e verdieping', from: SANNE, to: [ME], date: iso(-30), categories: ['Afgerond'] });
@@ -174,7 +181,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await p.waitForTimeout(3500);
   check((await items(p)).find(i => i.subject === 'Verhuizing archief').status === 'afgerond', 'categorie Afgerond via het lint: mail wordt afgerond');
   await p.evaluate(() => localStorage.removeItem('mijnOpvolging.autoCat'));
-  await p.evaluate(id => { const d = JSON.parse(localStorage.getItem('mijnOpvolging.v1')); for (const k of Object.keys(d.items)) if (['Budget 2027', 'Verhuizing archief'].includes(d.items[k].subject)) { delete d.items[k]; (d.deleted = d.deleted || {})[k] = new Date(Date.now() + 1000).toISOString(); } localStorage.setItem('mijnOpvolging.v1', JSON.stringify(d)); });
+  await p.evaluate(id => { const d = JSON.parse(localStorage.getItem('mijnOpvolging.v1')); for (const k of Object.keys(d.items)) if (['Budget 2027', 'Verhuizing archief', 'Al geregeld'].includes(d.items[k].subject)) { delete d.items[k]; (d.deleted = d.deleted || {})[k] = new Date(Date.now() + 1000).toISOString(); } localStorage.setItem('mijnOpvolging.v1', JSON.stringify(d)); });
   await p.reload(); await p.waitForSelector('#app .topnav');
 
   /* 5. Verzonden mail achteraf markeren ------------------------------ */
@@ -364,7 +371,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await pick(p, 'Thema', 'dark');
   check(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'thema handmatig op donker');
   await pick(p, 'Thema', 'auto');
-  check(await p.locator('text=Versie 1.10.2').count() === 1, 'versienummer zichtbaar in Instellingen');
+  check(await p.locator('text=Versie 1.10.3').count() === 1, 'versienummer zichtbaar in Instellingen');
   /* taal */
   await pick(p, 'Taal', 'en');
   check(await p.locator('h3', { hasText: 'Settings' }).count() === 1 && await p.locator('button.dd[aria-label="Language"]').count() === 1, 'taal Engels: instellingen in het Engels');

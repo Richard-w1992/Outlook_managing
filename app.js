@@ -14,7 +14,7 @@
   const COLOR_KEY = 'mijnOpvolging.catColors';
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
-  const VERSION = '1.10.2';
+  const VERSION = '1.10.3';
   const CHUNK = 24000;
   const DATA_VERSION = 2;
   const MAX_AUTO_SNAPS = 7;
@@ -157,6 +157,7 @@
     '{n} mails geselecteerd': '{n} emails selected', '{n} staan al in je overzicht': '{n} already in your overview', 'Klik op een status: alle geselecteerde mails krijgen die status en de categorie.': 'Click a status: all selected emails get that status and category.', '+ {n} meer': '+ {n} more',
     'Categorie uit Outlook': 'Category from Outlook', 'Mail met een status-categorie vanzelf in je overzicht zetten': 'Automatically add emails with a status category to your overview',
     'Uit: je ziet de categorie en kiest zelf. Aan: een categorie via het lint of een snelle stap zet de mail meteen in je overzicht.': 'Off: you see the category and choose yourself. On: a category set via the ribbon or a quick step adds the email right away.',
+    'meteen afgerond': 'completed right away',
     /* instellingen */
     'Taal': 'Language', 'Automatisch (taal van Outlook)': 'Automatic (Outlook language)', 'Thema': 'Theme', 'Automatisch (volgt Outlook)': 'Automatic (follows Outlook)', 'Licht': 'Light', 'Donker': 'Dark',
     'Beheer': 'Manage', 'Versie {v}': 'Version {v}', 'Statussen toevoegen, hernoemen en koppelen aan categorieën': 'Add, rename and link statuses to categories', 'Back-up maken, terugzetten en exporteren naar Excel': 'Make a backup, restore and export to Excel',
@@ -1207,7 +1208,7 @@
     const me = ((m.userProfile && m.userProfile.emailAddress) || '').toLowerCase();
     const canLoad = typeof m.loadItemByIdAsync === 'function' && hasSet('1.15');
     const wantCat = k === 'done' ? DONE.cat : S(k).cat;
-    const catOk = canLoad ? await ensureCategory(wantCat, S(k).color) : false;
+    const catOk = canLoad ? await ensureCategory(wantCat, k === 'done' ? DONE.color : S(k).color) : false;
     let added = 0, changed = 0, catsSet = 0;
     state.busy = { done: 0, total: list.length }; render();
     for (const sel of list) {
@@ -1223,7 +1224,11 @@
         } catch (e) { console.warn('mail laden', e); loaded = null; }
       }
       let it = findById(sel.itemId, ctx.conversationId);
-      if (it) {
+      if (k === 'done') {
+        if (!it) { it = newItem(ctx, pickDefault('opmerking')); addLog(it, 'created', `Gemarkeerd als ${DONE.label} (meerdere mails tegelijk)`); added++; }
+        else if (it.status !== 'afgerond') { addLog(it, 'done', 'Afgerond'); changed++; }
+        it.status = 'afgerond'; it.doneAt = it.doneAt || new Date().toISOString();
+      } else if (it) {
         if (it.status === 'afgerond') { it.status = 'open'; it.doneAt = null; addLog(it, 'reopen', 'Heropend'); }
         if (it.type !== k) { addLog(it, 'type', `Status gewijzigd: ${S(it.type).label} → ${S(k).label}`); it.type = k; if (S(k).days && !it.deadline) it.deadline = defaultDeadline(k); changed++; }
       } else {
@@ -1244,7 +1249,7 @@
       state.busy.done++; render();
     }
     state.busy = null; render();
-    toast(t('{a} toegevoegd, {c} gewijzigd: {s}', { a: added, c: changed, s: S(k).label }) + (catsSet < list.length ? ' · ' + t('categorie volgt als je de mail opent') : ''));
+    toast(t('{a} toegevoegd, {c} gewijzigd: {s}', { a: added, c: changed, s: k === 'done' ? DONE.label : S(k).label }) + (catsSet < list.length ? ' · ' + t('categorie volgt als je de mail opent') : ''));
   }
   function multiView() {
     const list = state.multi;
@@ -1255,8 +1260,10 @@
     return h('div', { class: 'scroll' }, h('div', { class: 'pad stack' },
       h('div', null, h('b', null, t('{n} mails geselecteerd', { n: list.length })), nKnown ? h('span', { class: 'muted' }, ' · ' + t('{n} staan al in je overzicht', { n: nKnown })) : null),
       h('div', { class: 'hint' }, t('Klik op een status: alle geselecteerde mails krijgen die status en de categorie.')),
-      h('div', { class: 'qsgrid' }, visibleStatuses().map(st => h('button', { class: 'qs', type: 'button', 'data-status': st.key, onclick: () => bulkMark(st.key) },
-        swatch(statusHex(st.key)), h('span', { class: 'ql' }, st.label), h('small', null, st.days ? tn(st.days, '{n} werkdag', '{n} werkdagen') : t('geen deadline'))))),
+      h('div', { class: 'qsgrid' }, [...visibleStatuses().map(st => h('button', { class: 'qs', type: 'button', 'data-status': st.key, onclick: () => bulkMark(st.key) },
+        swatch(statusHex(st.key)), h('span', { class: 'ql' }, st.label), h('small', null, st.days ? tn(st.days, '{n} werkdag', '{n} werkdagen') : t('geen deadline')))),
+        h('button', { class: 'qs done', type: 'button', 'data-status': 'done', onclick: () => bulkMark('done') },
+          swatch(statusHex('done')), h('span', { class: 'ql' }, DONE.label), h('small', null, t('meteen afgerond')))]),
       h('div', { class: 'mlist' }, list.slice(0, 12).map((x, i) => h('div', { class: 'mrow' }, known[i] ? swatch(statusHex(itemKey(known[i]))) : h('span', { class: 'nodot' }),
         h('span', { class: 'ms' }, x.subject || t('(geen onderwerp)')), known[i] ? h('small', null, itemLabel(known[i])) : null)),
         list.length > 12 ? h('div', { class: 'meta' }, t('+ {n} meer', { n: list.length - 12 })) : null)));
@@ -1276,19 +1283,23 @@
     /* Nog niet gemarkeerd: één klik op een status en de mail staat in je overzicht */
     const fc = statusFromCats(state.ctxCats || []); const fromCat = fc && fc !== 'done' && STATUS[fc] ? fc : null;
     const mark = k => {
-      const n = newItem(ctx, k);
-      addLog(n, 'created', `Gemarkeerd als ${S(k).label}` + (ctx.isSent ? ' (vanuit Verzonden items)' : ''));
-      n.deadline = defaultDeadline(k); if (n.deadline) addLog(n, 'deadline', `Deadline: ${fmtDate(n.deadline)}`);
+      const done = k === 'done'; const type = done ? pickDefault('opmerking') : k;
+      const n = newItem(ctx, type);
+      addLog(n, 'created', `Gemarkeerd als ${done ? DONE.label : S(k).label}` + (ctx.isSent ? ' (vanuit Verzonden items)' : ''));
+      if (done) { n.status = 'afgerond'; n.doneAt = new Date().toISOString(); }
+      else { n.deadline = defaultDeadline(k); if (n.deadline) addLog(n, 'deadline', `Deadline: ${fmtDate(n.deadline)}`); }
       if (!Store.put(n)) return;
       applyCat(n); render();
-      toast(t('In je overzicht gezet: {s}', { s: S(k).label }), false, [t('Ongedaan maken'), () => {
+      toast(t('In je overzicht gezet: {s}', { s: done ? DONE.label : S(k).label }), false, [t('Ongedaan maken'), () => {
         const cur = isCurrent(n); Store.remove(n.id); if (cur) syncCategory(null); render(); }]);
     };
     return h('div', { class: 'scroll' }, h('div', { class: 'pad stack' },
       h('div', { class: 'hint' }, h('b', { class: 'muted' }, t('Nog niet in je overzicht. ')), t('Klik op een status: de mail staat direct in je overzicht.')),
       fromCat ? h('div', { class: 'hint' }, t('Deze mail heeft al de categorie "{c}".', { c: S(fromCat).cat })) : null,
-      h('div', { class: 'qsgrid' }, visibleStatuses().map(st => h('button', { class: 'qs' + (st.key === fromCat ? ' on' : ''), type: 'button', 'data-status': st.key, onclick: () => mark(st.key) },
-        swatch(statusHex(st.key)), h('span', { class: 'ql' }, st.label), h('small', null, st.days ? tn(st.days, '{n} werkdag', '{n} werkdagen') : t('geen deadline'))))),
+      h('div', { class: 'qsgrid' }, [...visibleStatuses().map(st => h('button', { class: 'qs' + (st.key === fromCat ? ' on' : ''), type: 'button', 'data-status': st.key, onclick: () => mark(st.key) },
+        swatch(statusHex(st.key)), h('span', { class: 'ql' }, st.label), h('small', null, st.days ? tn(st.days, '{n} werkdag', '{n} werkdagen') : t('geen deadline')))),
+        h('button', { class: 'qs done' + (fc === 'done' ? ' on' : ''), type: 'button', 'data-status': 'done', onclick: () => mark('done') },
+          swatch(statusHex('done')), h('span', { class: 'ql' }, DONE.label), h('small', null, t('meteen afgerond')))]),
       h('div', { class: 'hint' }, t('Opmerking, deadline of "aan wie" vul je daarna in.'))));
   }
 
