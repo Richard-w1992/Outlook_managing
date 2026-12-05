@@ -14,7 +14,7 @@
   const COLOR_KEY = 'mijnOpvolging.catColors';
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
-  const VERSION = '1.10.0';
+  const VERSION = '1.10.2';
   const CHUNK = 24000;
   const DATA_VERSION = 2;
   const MAX_AUTO_SNAPS = 7;
@@ -155,6 +155,8 @@
     'Elke status is een Outlook-categorie. Maak je hier een nieuwe status, dan maakt de add-in de categorie in Outlook. Die blijft staan, ook als je de add-in verwijdert. Je kunt ook een bestaande categorie kiezen.': 'Each status is an Outlook category. When you create a new status here, the add-in creates the category in Outlook. It stays, even if you remove the add-in. You can also pick an existing category.',
     '{a} toegevoegd, {c} gewijzigd: {s}': '{a} added, {c} changed: {s}', 'categorie volgt als je de mail opent': 'category follows when you open the email', 'Bezig… {d} van {n}': 'Working… {d} of {n}',
     '{n} mails geselecteerd': '{n} emails selected', '{n} staan al in je overzicht': '{n} already in your overview', 'Klik op een status: alle geselecteerde mails krijgen die status en de categorie.': 'Click a status: all selected emails get that status and category.', '+ {n} meer': '+ {n} more',
+    'Categorie uit Outlook': 'Category from Outlook', 'Mail met een status-categorie vanzelf in je overzicht zetten': 'Automatically add emails with a status category to your overview',
+    'Uit: je ziet de categorie en kiest zelf. Aan: een categorie via het lint of een snelle stap zet de mail meteen in je overzicht.': 'Off: you see the category and choose yourself. On: a category set via the ribbon or a quick step adds the email right away.',
     /* instellingen */
     'Taal': 'Language', 'Automatisch (taal van Outlook)': 'Automatic (Outlook language)', 'Thema': 'Theme', 'Automatisch (volgt Outlook)': 'Automatic (follows Outlook)', 'Licht': 'Light', 'Donker': 'Dark',
     'Beheer': 'Manage', 'Versie {v}': 'Version {v}', 'Statussen toevoegen, hernoemen en koppelen aan categorieën': 'Add, rename and link statuses to categories', 'Back-up maken, terugzetten en exporteren naar Excel': 'Make a backup, restore and export to Excel',
@@ -856,6 +858,7 @@
     return 'to';
   }
   const REPLY_ACT_KEY = 'mijnOpvolging.replyAct';
+  const AUTO_CAT_KEY = 'mijnOpvolging.autoCat';   /* mail met status-categorie vanzelf toevoegen (standaard uit) */
   /* Status na een ontvangen antwoord: Actie (of de eerste status die niet wacht) */
   const replyTarget = () => (STATUS.actie && !STATUS.actie.hidden ? 'actie' : (visibleStatuses().find(st => !st.waits && st.days) || {}).key);
   const roleOfItem = it => it.role || (it.direction === 'verstuurd' ? 'sent' : 'to');
@@ -890,7 +893,7 @@
     /* Categorie gezet met Outlook zelf (lint, rechtermuisklik, snelle stap)? Dan komt de mail vanzelf in je overzicht. */
     if (!it) {
       const cs = statusFromCats(state.ctxCats);
-      if (!cs || cs === 'done' || !ctx.itemId || MODE !== 'read') return null;
+      if (!cs || cs === 'done' || !ctx.itemId || MODE !== 'read' || !lsGet(AUTO_CAT_KEY, false)) return null;
       it = newItem(ctx, cs); it.deadline = defaultDeadline(cs); it.catSynced = cs; it.mailCats = { [ctx.itemId]: cs };
       addLog(it, 'created', `Toegevoegd via categorie in Outlook: ${S(cs).label}`);
       if (it.deadline) addLog(it, 'deadline', `Deadline: ${fmtDate(it.deadline)}`);
@@ -1010,8 +1013,9 @@
   }
   function deadlinePill(d) { const i = deadlineInfo(d); return h('span', { class: 'dl ' + i.cls }, i.text); }
 
-  function statusChips(value, onPick) {
-    return dropdown({ label: t('Status'), value, onChange: onPick, cls: 'wide', options: visibleStatuses(value).map(st => ({ value: st.key, label: st.label, hex: statusHex(st.key) })) });
+  function statusChips(value, onPick, withDone) {
+    return dropdown({ label: t('Status'), value, onChange: onPick, cls: 'wide', options: [...visibleStatuses(value).map(st => ({ value: st.key, label: st.label, hex: statusHex(st.key) })),
+      ...(withDone ? [{ value: 'done', label: DONE.label, hex: statusHex('done') }] : [])] });
   }
   function deadlinePicker(value, onPick, opts) {
     opts = opts || {};
@@ -1092,7 +1096,7 @@
         menuButton([['trash', t('Verwijderen uit overzicht'), () => Act.removeItem(it), true]])),
       currentNoteBox(it),
       !done ? h('div', { class: 'grid2' },
-        h('div', { class: 'field' }, h('span', { class: 'lbl' }, t('Status')), statusChips(it.type, k => Act.setType(it, k))),
+        h('div', { class: 'field' }, h('span', { class: 'lbl' }, t('Status')), statusChips(it.type, k => (k === 'done' ? Act.done(it) : Act.setType(it, k)), true)),
         S(it.type).delegate ? delegatedField(it.delegatedTo, v => Act.setDelegated(it, v)) : null) : null,
       !done ? h('div', { class: 'field' }, h('span', { class: 'lbl row', style: 'gap:8px' }, t('Deadline'), it.deadline ? daysLeft(it.deadline) : null, it.deadline ? h('span', { class: 'dlt' }, fmtDate(it.deadline)) : null),
         deadlinePicker(it.deadline, d => Act.setDeadline(it, d), { allowNone: true })) : null,
@@ -1270,6 +1274,7 @@
       return h('div', { class: 'scroll' }, h('div', { class: 'pad' }, detailView(it, { banner, showSubject: false })));
     }
     /* Nog niet gemarkeerd: één klik op een status en de mail staat in je overzicht */
+    const fc = statusFromCats(state.ctxCats || []); const fromCat = fc && fc !== 'done' && STATUS[fc] ? fc : null;
     const mark = k => {
       const n = newItem(ctx, k);
       addLog(n, 'created', `Gemarkeerd als ${S(k).label}` + (ctx.isSent ? ' (vanuit Verzonden items)' : ''));
@@ -1281,7 +1286,8 @@
     };
     return h('div', { class: 'scroll' }, h('div', { class: 'pad stack' },
       h('div', { class: 'hint' }, h('b', { class: 'muted' }, t('Nog niet in je overzicht. ')), t('Klik op een status: de mail staat direct in je overzicht.')),
-      h('div', { class: 'qsgrid' }, visibleStatuses().map(st => h('button', { class: 'qs', type: 'button', 'data-status': st.key, onclick: () => mark(st.key) },
+      fromCat ? h('div', { class: 'hint' }, t('Deze mail heeft al de categorie "{c}".', { c: S(fromCat).cat })) : null,
+      h('div', { class: 'qsgrid' }, visibleStatuses().map(st => h('button', { class: 'qs' + (st.key === fromCat ? ' on' : ''), type: 'button', 'data-status': st.key, onclick: () => mark(st.key) },
         swatch(statusHex(st.key)), h('span', { class: 'ql' }, st.label), h('small', null, st.days ? tn(st.days, '{n} werkdag', '{n} werkdagen') : t('geen deadline'))))),
       h('div', { class: 'hint' }, t('Opmerking, deadline of "aan wie" vul je daarna in.'))));
   }
@@ -1512,6 +1518,10 @@
         h('div', { class: 'field' }, h('span', { class: 'lbl' }, t('Thema')),
           dropdown({ label: t('Thema'), value: theme, cls: 'wide', options: [{ value: 'auto', label: t('Automatisch (volgt Outlook)') }, { value: 'light', label: t('Licht') }, { value: 'dark', label: t('Donker') }],
             onChange: v => { transition(() => { lsSet(THEME_KEY, v); applyTheme(); lastKey = screenKey(); renderNow(); }); } })),
+        MODE === 'read' ? h('div', { class: 'field' }, h('span', { class: 'lbl' }, t('Categorie uit Outlook')),
+          h('label', { class: 'cb' }, h('input', { type: 'checkbox', checked: lsGet(AUTO_CAT_KEY, false), 'aria-label': t('Categorie uit Outlook'), onchange: e => { lsSet(AUTO_CAT_KEY, e.target.checked); render(); } }),
+            t('Mail met een status-categorie vanzelf in je overzicht zetten')),
+          h('span', { class: 'hint' }, t('Uit: je ziet de categorie en kiest zelf. Aan: een categorie via het lint of een snelle stap zet de mail meteen in je overzicht.'))) : null,
         h('div', { class: 'field' }, h('span', { class: 'lbl' }, t('Antwoord ontvangen')),
           h('label', { class: 'cb' }, h('input', { type: 'checkbox', checked: lsGet(REPLY_ACT_KEY, true), 'aria-label': t('Antwoord ontvangen'), onchange: e => { lsSet(REPLY_ACT_KEY, e.target.checked); render(); } }),
             t('Status automatisch naar "{s}" met deadline van 1 werkdag', { s: S(replyTarget()).label })),
