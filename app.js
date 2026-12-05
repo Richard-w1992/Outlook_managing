@@ -14,7 +14,7 @@
   const COLOR_KEY = 'mijnOpvolging.catColors';
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
-  const VERSION = '1.11.0';
+  const VERSION = '1.11.1';
   const CHUNK = 24000;
   const DATA_VERSION = 2;
   const MAX_AUTO_SNAPS = 7;
@@ -161,6 +161,9 @@
     'Alleen opmerkingen': 'Notes only', 'Jouw mail': 'Your email', 'Ontvangen mail': 'Received email', 'Antwoord': 'Reply', 'E-mail': 'Email', 'Mail laden…': 'Loading email…',
     'Deze mail is nog niet gekoppeld. Open hem één keer vanuit Outlook met het paneel, dan kun je hem hier lezen.': 'This email is not linked yet. Open it once in Outlook with the pane, then you can read it here.',
     'Deze mail kan hier niet getoond worden (je Outlook-versie staat het niet toe, of de mail is verplaatst).': 'This email cannot be shown here (your Outlook version does not allow it, or the email was moved).', 'Openen in Outlook': 'Open in Outlook',
+    'Meerdere mails tegelijk werkt nog niet: installeer de add-in opnieuw met de nieuwste manifest.xml (versie 1.10 of hoger).': 'Multiple emails at once does not work yet: reinstall the add-in with the latest manifest.xml (version 1.10 or later).',
+    'Meerdere mails tegelijk': 'Multiple emails at once', 'Werkt: selecteer meerdere mails en kies een status in het paneel.': 'Works: select multiple emails and choose a status in the pane.',
+    'Werkt nog niet ({r}). Installeer de add-in opnieuw met de nieuwste manifest.xml.': 'Not working yet ({r}). Reinstall the add-in with the latest manifest.xml.',
     /* instellingen */
     'Taal': 'Language', 'Automatisch (taal van Outlook)': 'Automatic (Outlook language)', 'Thema': 'Theme', 'Automatisch (volgt Outlook)': 'Automatic (follows Outlook)', 'Licht': 'Light', 'Donker': 'Dark',
     'Beheer': 'Manage', 'Versie {v}': 'Version {v}', 'Statussen toevoegen, hernoemen en koppelen aan categorieën': 'Add, rename and link statuses to categories', 'Back-up maken, terugzetten en exporteren naar Excel': 'Make a backup, restore and export to Excel',
@@ -1257,10 +1260,13 @@
   /* ------------------------------------------------------------------ */
   /* Meerdere mails geselecteerd: allemaal tegelijk een status geven */
   const findById = (id, conv) => Store.items().find(i => i.mainItemId === id || (i.itemIds || []).includes(id)) || (conv ? Store.items().find(i => i.conversationId === conv) : null);
+  const MULTI = { state: 'onbekend', last: null };
   async function onSelection() {
-    const m = mb(); if (!m || !m.getSelectedItemsAsync) return;
+    const m = mb(); if (!m || !m.getSelectedItemsAsync || state.busy) return;
     let list = [];
-    try { list = (await pa(cb => m.getSelectedItemsAsync(cb))) || []; } catch (e) { console.warn('selectie', e); }
+    try { list = (await pa(cb => m.getSelectedItemsAsync(cb))) || []; MULTI.last = list.length; } catch (e) { console.warn('selectie', e); MULTI.last = 'fout: ' + ((e && e.message) || e); return; }
+    const sameAsBefore = state.multi && list.length === state.multi.length && list.every((x, i) => x.itemId === state.multi[i].itemId);
+    if (sameAsBefore) return;
     list = list.filter(x => !x.itemType || String(x.itemType).toLowerCase() === 'message');
     if (list.length > 1) { state.multi = list; state.tab = 'mail'; state.view = 'list'; render(); }
     else if (state.multi) { state.multi = null; refreshContext(); }
@@ -1333,7 +1339,8 @@
   function mailView() {
     if (state.multi && state.multi.length > 1) return multiView();
     const ctx = state.ctx;
-    if (!ctx) return h('div', { class: 'empty' }, h('div', { class: 'big' }, '✉️'), t('Selecteer een mail om een status, opmerking of deadline toe te voegen.'));
+    if (!ctx) return h('div', { class: 'empty' }, h('div', { class: 'big' }, '✉️'), t('Selecteer een mail om een status, opmerking of deadline toe te voegen.'),
+      MULTI.state !== 'ok' && MULTI.state !== 'onbekend' ? h('div', { class: 'hint', style: 'margin-top:10px' }, t('Meerdere mails tegelijk werkt nog niet: installeer de add-in opnieuw met de nieuwste manifest.xml (versie 1.10 of hoger).')) : null);
     const it = findForMail(ctx);
     if (it) {
       const justReplied = it.status === 'open' && it.replyItemId === ctx.itemId && (S(it.type).waits || it.replyPending);
@@ -1599,6 +1606,9 @@
           h('label', { class: 'cb' }, h('input', { type: 'checkbox', checked: lsGet(REPLY_ACT_KEY, true), 'aria-label': t('Antwoord ontvangen'), onchange: e => { lsSet(REPLY_ACT_KEY, e.target.checked); render(); } }),
             t('Status automatisch naar "{s}" met deadline van 1 werkdag', { s: S(replyTarget()).label })),
           h('span', { class: 'hint' }, t('Geldt voor statussen die wachten op een reactie, zoals Antwoord verwacht.'))),
+        MODE === 'read' ? h('div', { class: 'field' }, h('span', { class: 'lbl' }, t('Meerdere mails tegelijk')),
+          h('span', { class: 'hint' }, MULTI.state === 'ok' ? t('Werkt: selecteer meerdere mails en kies een status in het paneel.')
+            : t('Werkt nog niet ({r}). Installeer de add-in opnieuw met de nieuwste manifest.xml.', { r: MULTI.state }))) : null,
         h('div', { class: 'field' }, h('span', { class: 'lbl' }, t('Synchroniseren via je mailbox')),
           Sync.available() ? [
             h('label', { class: 'cb' }, h('input', { type: 'checkbox', checked: Sync.enabled(), 'aria-label': t('Synchroniseren via je mailbox'),
@@ -1749,13 +1759,21 @@
     }
     if (MODE !== 'dialog' && m) {
       try { if (Office.EventType.OfficeThemeChanged) m.addHandlerAsync(Office.EventType.OfficeThemeChanged, e => applyTheme(e && e.officeTheme)); } catch (e) { /* niet ondersteund */ }
-      if (m.addHandlerAsync && Office.EventType.ItemChanged && MODE === 'read') m.addHandlerAsync(Office.EventType.ItemChanged, ev => { if (!state.multi) refreshContext(ev); });
-      if (MODE === 'read' && m.addHandlerAsync && Office.EventType.SelectedItemsChanged && m.getSelectedItemsAsync && hasSet('1.13')) {
-        try { m.addHandlerAsync(Office.EventType.SelectedItemsChanged, () => onSelection()); } catch (e) { /* niet ondersteund */ }
+      const canMulti = () => MODE === 'read' && typeof m.getSelectedItemsAsync === 'function';
+      if (m.addHandlerAsync && Office.EventType.ItemChanged && MODE === 'read') m.addHandlerAsync(Office.EventType.ItemChanged, async ev => {
+        if (canMulti()) { await onSelection(); if (state.multi) return; }
+        refreshContext(ev);
+      });
+      if (!canMulti()) MULTI.state = 'geen';
+      else if (!m.addHandlerAsync || !Office.EventType.SelectedItemsChanged) MULTI.state = 'geen-event';
+      else {
+        try { m.addHandlerAsync(Office.EventType.SelectedItemsChanged, () => onSelection(), r => { MULTI.state = r && r.status === Office.AsyncResultStatus.Failed ? 'event-geweigerd: ' + ((r.error && r.error.message) || '') : 'ok'; }); }
+        catch (e) { MULTI.state = 'event-fout: ' + e.message; }
         onSelection();
       }
       loadCategoryColors().then(() => render()).catch(() => {});
       if (MODE === 'read') setInterval(async () => {
+        if (!document.hidden && !state.busy && (!state.ctx || state.multi) && canMulti()) { await onSelection(); return; }   /* reservecontrole als Outlook geen seintje geeft */
         if (document.hidden || !state.ctx || state.ctx.compose || POP || document.querySelector('.overlay')) return;
         const cats = await currentCats();
         if (cats.join('|') === (state.ctxCats || []).join('|')) return;

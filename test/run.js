@@ -385,7 +385,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await pick(p, 'Thema', 'dark');
   check(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'thema handmatig op donker');
   await pick(p, 'Thema', 'auto');
-  check(await p.locator('text=Versie 1.11.0').count() === 1, 'versienummer zichtbaar in Instellingen');
+  check(await p.locator('text=Versie 1.11.1').count() === 1, 'versienummer zichtbaar in Instellingen');
   /* taal */
   await pick(p, 'Taal', 'en');
   check(await p.locator('h3', { hasText: 'Settings' }).count() === 1 && await p.locator('button.dd[aria-label="Language"]').count() === 1, 'taal Engels: instellingen in het Engels');
@@ -631,6 +631,12 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
     const calls = await q.evaluate(() => window.__CALLS);
     check(calls.filter(x => x[0] === 'load').length === 3 && calls.filter(x => x[0] === 'unload').length === 3, 'elke mail netjes geladen en weer vrijgegeven');
     check(await q.locator('.toast', { hasText: '2 toegevoegd, 1 gewijzigd' }).count() === 1, 'melding: 2 toegevoegd, 1 gewijzigd');
+    /* Outlook geeft alleen "andere mail geselecteerd" door (geen selectie-seintje): toch meerdere mails */
+    await q.evaluate(d => { window.__SELECTED = d; window.__selectItem(null); }, [m1, m3]); await q.waitForTimeout(300);
+    check(await q.locator('text=2 mails geselecteerd').count() === 1, 'ook zonder selectie-seintje: paneel ziet de meerdere mails');
+    await q.click('button[aria-label="Instellingen"]'); await q.waitForTimeout(150);
+    check(await q.locator('text=Werkt: selecteer meerdere mails').count() === 1, 'Instellingen: "Meerdere mails tegelijk: werkt"');
+    await q.click('button[aria-label="Instellingen"]'); await q.waitForTimeout(150);
     await q.evaluate(d => window.__selectMany(d), [m2]); await q.waitForTimeout(300);
     check(await q.locator('.curnote').count() === 1 && await ddVal(q, 'Status') === 'actie', 'terug naar één mail: gewone weergave');
     await c.close();
