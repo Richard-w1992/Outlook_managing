@@ -576,3 +576,8 @@ input[type=checkbox]:checked:after{content:"";width:8px;height:4px;border:2px so
 .curnote.nw>svg{margin-top:0}
 .curnote.nw .ta.note1{min-height:30px;padding:6px 0}
 .curnote.nw .nsaved{margin-top:0}
+/* v1.15: categorie verwijderen in de keuzelijst, rustiger instellingen */
+.ddsep{height:1px;background:var(--st);margin:4px 2px}
+.ddo.danger,.ddo.danger svg{color:var(--red)}
+.setopts{display:flex;flex-direction:column;gap:8px}
+.setopts .lbl{margin-bottom:0}
