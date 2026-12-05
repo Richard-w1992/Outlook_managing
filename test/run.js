@@ -134,7 +134,22 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   check((await items(p)).find(i => i.id === del.id).status === 'afgerond', 'categorie "Afgerond" via snelle stap wordt overgenomen');
   await p.evaluate(d => window.__selectItem(d), { itemId: 'in-4', subject: 'Budget 2027', from: SANNE, to: [ME], date: iso(-20), categories: ['Wacht op info'] });
   await p.waitForTimeout(200);
-  check(await ddVal(p, 'Status') === 'wachtinfo' && await p.locator('text=heeft al de categorie').count() === 1, 'bestaande categorie wordt voorgeselecteerd');
+  const bud = (await items(p)).find(i => i.subject === 'Budget 2027');
+  check(bud && bud.type === 'wachtinfo' && bud.log.some(e => /via categorie in Outlook/.test(e.text)), 'categorie gezet in Outlook (lint/rechtermuisklik): mail staat vanzelf in het overzicht');
+  check(await ddVal(p, 'Status') === 'wachtinfo' && await p.locator('.curnote').count() === 1, 'paneel toont de mail met status Wacht op info');
+  /* categorie kiezen terwijl de mail al open staat: paneel pakt het op zonder opnieuw te klikken */
+  await p.evaluate(d => window.__selectItem(d), { itemId: 'in-5', subject: 'Verhuizing archief', from: SANNE, to: [ME], date: iso(-10) });
+  await p.waitForTimeout(200);
+  check(await p.locator('text=Nog niet in je overzicht').count() === 1, 'mail zonder categorie: nog niet in het overzicht');
+  await p.evaluate(() => Office.context.mailbox.item._cats.push('Actie'));
+  await p.waitForTimeout(3500);
+  const arch = (await items(p)).find(i => i.subject === 'Verhuizing archief');
+  check(arch && arch.type === 'actie' && await ddVal(p, 'Status') === 'actie', 'categorie via het lint terwijl de mail open staat: verschijnt binnen enkele seconden');
+  await p.evaluate(() => { const c = Office.context.mailbox.item._cats; c.splice(0, c.length, 'Afgerond'); });
+  await p.waitForTimeout(3500);
+  check((await items(p)).find(i => i.subject === 'Verhuizing archief').status === 'afgerond', 'categorie Afgerond via het lint: mail wordt afgerond');
+  await p.evaluate(id => { const d = JSON.parse(localStorage.getItem('mijnOpvolging.v1')); for (const k of Object.keys(d.items)) if (['Budget 2027', 'Verhuizing archief'].includes(d.items[k].subject)) { delete d.items[k]; (d.deleted = d.deleted || {})[k] = new Date(Date.now() + 1000).toISOString(); } localStorage.setItem('mijnOpvolging.v1', JSON.stringify(d)); });
+  await p.reload(); await p.waitForSelector('#app .topnav');
 
   /* 5. Verzonden mail achteraf markeren ------------------------------ */
   console.log('5. Verzonden mail achteraf markeren');
@@ -169,6 +184,8 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await p.close();
   p = await open('read', { itemId: 'reply-1', conversationId: 'conv-1', subject: 'RE: Offerte project Zonnepark', from: JAN, to: [ME], date: iso(5), categories: ['Antwoord verwacht'] });
   check(await p.locator('.topnav .tab.on', { hasText: 'Overzicht' }).count() === 1, 'laatst gekozen tabblad wordt onthouden');
+  check(await ddVal(p, 'Filter op map') === 'in', 'mail uit Postvak IN: overzicht start in Postvak IN');
+  await pick(p, 'Filter op map', '');
   const groups = await p.locator('.grp').allInnerTexts();
   check(/te laat/i.test(groups[0]), 'eerste groep is "Te laat"');
   check(await p.locator('.it').count() === 9, 'alle 9 open mails in de lijst');
@@ -180,6 +197,8 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await p.waitForTimeout(250);
   check(await p.locator('.topnav .tab.on', { hasText: 'Deze mail' }).count() === 1 && await p.locator('.curnote textarea').inputValue() === 'Bellen als er niks komt', 'paneel springt mee naar de gekozen mail');
   await p.click('.topnav .tab:has-text("Overzicht")'); await p.waitForTimeout(100);
+  check(await ddVal(p, 'Filter op map') === 'sent', 'verzonden mail: overzicht opent in Verzonden items');
+  await pick(p, 'Filter op map', '');
   await shot(p, '04-overzicht-paneel.png');
   await p.click('.filter:has-text("Te laat")');
   check(await p.locator('.it').count() === 2, 'filter Te laat: 2 mails');
@@ -319,7 +338,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await pick(p, 'Thema', 'dark');
   check(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'thema handmatig op donker');
   await pick(p, 'Thema', 'auto');
-  check(await p.locator('text=Versie 1.7.0').count() === 1, 'versienummer zichtbaar in Instellingen');
+  check(await p.locator('text=Versie 1.8.0').count() === 1, 'versienummer zichtbaar in Instellingen');
   /* taal */
   await pick(p, 'Taal', 'en');
   check(await p.locator('h3', { hasText: 'Settings' }).count() === 1 && await p.locator('button.dd[aria-label="Language"]').count() === 1, 'taal Engels: instellingen in het Engels');
@@ -442,10 +461,19 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
     await a.evaluate(d => window.__selectItem(d), { itemId: 'to-1', conversationId: 'c-to', subject: 'Vraag over factuur', from: JAN, to: [ME], date: iso(-80) });
     await a.waitForTimeout(200); await a.click('button.b.p:has-text("Opslaan")'); await a.waitForTimeout(200);
     await a.evaluate(d => window.__selectItem(d), { itemId: 'snt-1', conversationId: 'c-snt', subject: 'Contract verlenging', from: ME, to: [JAN], date: iso(-70), categories: ['Antwoord verwacht'] });
-    await a.waitForTimeout(200); await a.click('button.b.p:has-text("Opslaan")'); await a.waitForTimeout(200);
+    await a.waitForTimeout(300);
     const roles = Object.fromEntries((await items(a)).map(i => [i.subject, i.role]));
     check(roles['Ter info: budget'] === 'cc' && roles['Vraag over factuur'] === 'to' && roles['Contract verlenging'] === 'sent', 'map herkend: CC, Postvak IN, Verzonden (' + JSON.stringify(roles) + ')');
     await a.click('.topnav .tab:has-text("Overzicht")'); await a.waitForTimeout(200);
+    check(await ddVal(a, 'Filter op map') === 'sent', 'verzonden mail geselecteerd: overzicht opent in Verzonden items');
+    check(await a.locator('text=Contract verlenging').count() === 1 && await a.locator('text=Vraag over factuur').count() === 0, 'alleen verzonden mails zichtbaar');
+    await a.evaluate(d => window.__selectItem(d), { itemId: 'to-1', conversationId: 'c-to', subject: 'Vraag over factuur', from: JAN, to: [ME], date: iso(-80) });
+    await a.waitForTimeout(250); await a.click('.topnav .tab:has-text("Overzicht")'); await a.waitForTimeout(200);
+    check(await ddVal(a, 'Filter op map') === 'in', 'mail uit Postvak IN geselecteerd: overzicht opent in Postvak IN');
+    check(await a.locator('text=Vraag over factuur').count() === 1 && await a.locator('text=Ter info: budget').count() === 1 && await a.locator('text=Contract verlenging').count() === 0, 'Postvak IN toont aan mij + CC, geen verzonden');
+    await a.click('button[title="Groot venster"]'); await a.waitForTimeout(200);
+    const durl = await a.evaluate(() => window.__DIALOG || '');
+    check(/folder=in/.test(durl), 'groot venster opent ook in Postvak IN (' + durl.split('?')[1] + ')');
     const rows = () => a.locator('.ovlist .row, .list .row, [data-id]').count();
     const all = await a.locator('.ovrow, .row').count();
     await pick(a, 'Filter op map', 'cc');

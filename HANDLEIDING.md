@@ -1,4 +1,4 @@
-# Mijn opvolging – handleiding (versie 1.7)
+# Mijn opvolging – handleiding (versie 1.8)
 
 Met deze add-in voor de **nieuwe Outlook** geef je mails een **status**, schrijf je er een **opmerking** bij, zet je een **deadline**, en zie je alles in één overzicht. Per mail houdt een **logboek** bij wat er gebeurd is.
 
@@ -116,8 +116,15 @@ Tabblad **Overzicht** in het paneel:
 
 ---
 
+### Categorie kiezen met Outlook zelf
+Je kunt ook de gewone Outlook-knop **Categoriseren** gebruiken: in het lint, met de rechtermuisknop of met een snelle stap. Kies je een categorie die bij een status hoort (bijvoorbeeld *Actie* of *Antwoord verwacht*), dan zet de add-in de mail vanzelf in je overzicht, met de standaard deadline. Kies je *Afgerond*, dan wordt hij afgerond.
+- Dit gebeurt zodra de mail geselecteerd is terwijl het paneel open staat (vastgepind). Staat de mail al open, dan ziet het paneel het binnen een paar seconden.
+- Mails die je een categorie geeft terwijl het paneel dicht is, komen erbij zodra je ze een keer selecteert met het paneel open. Zonder IT kan de add-in je mailbox niet zelf doorzoeken.
+
 ### Filter op map
-In het overzicht kies je met **Filter op map** wat je ziet: *Alle mappen*, *Postvak IN (aan mij)*, *CC* of *Verzonden items*. De add-in kan de echte Outlook-map niet uitlezen. Daarom kijkt hij naar de mail zelf: heb jij hem verstuurd, staat jouw adres bij *Aan* of staat het bij *CC*?
+Het overzicht opent in de map waar je staat: selecteer je een mail in *Verzonden items*, dan staat het filter op *Verzonden items*. Selecteer je een mail in *Postvak IN*, dan staat het op *Postvak IN* (aan mij + CC). Dit geldt ook voor het grote overzicht. Daarna kun je het filter zelf wijzigen.
+
+In het overzicht kies je met **Filter op map** wat je ziet: *Alle mappen*, *Postvak IN* (met daaronder *Aan mij* en *CC*) of *Verzonden items*. De add-in kan de echte Outlook-map niet uitlezen. Daarom kijkt hij naar de mail zelf: heb jij hem verstuurd, staat jouw adres bij *Aan* of staat het bij *CC*?
 
 ### Synchroniseren (Outlook op het web en andere pc's)
 - **Statussen** staan als Outlook-categorie op de mail zelf. Die zie je overal, ook in Outlook op het web en op je telefoon.
