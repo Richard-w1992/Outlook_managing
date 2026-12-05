@@ -335,15 +335,19 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   console.log('8. Back-up en herstel');
   const total = (await items(p)).length;
   await p.click('button[title="Back-up en herstel"]');
-  const [dl] = await Promise.all([p.waitForEvent('download'), p.click('button:has-text("Back-up downloaden")')]);
+  await p.click('button:has-text("Back-up downloaden")'); await p.waitForTimeout(150);
+  check(await p.locator('.overlay:has-text("bedrijfsgegevens")').count() === 1, 'back-up: eerst waarschuwing over bedrijfsgegevens');
+  const [dl] = await Promise.all([p.waitForEvent('download'), okModal(p)]);
   const bpath = path.join(require('os').tmpdir(), dl.suggestedFilename());
   await dl.saveAs(bpath);
   const backup = JSON.parse(fs.readFileSync(bpath, 'utf8'));
   check(dl.suggestedFilename().startsWith('mijn-opvolging-backup-') && Object.keys(backup.data.items).length === total && backup.format === 2, `back-upbestand met alle ${total} mails`);
   check(!!(await data(p)).lastBackup, 'datum laatste back-up opgeslagen');
-  await p.click('button:has-text("Kopiëren")'); await p.waitForTimeout(200);
+  await p.click('button:has-text("Kopiëren")'); await p.waitForTimeout(150); await okModal(p); await p.waitForTimeout(200);
   check((await p.evaluate(() => navigator.clipboard.readText())).includes('"app": "mijn-opvolging"'), 'back-up gekopieerd naar klembord');
-  const [csv] = await Promise.all([p.waitForEvent('download'), p.click('button:has-text("Exporteren (.csv)")')]);
+  await p.click('button:has-text("Exporteren (.csv)")'); await p.waitForTimeout(150);
+  check(await p.locator('.overlay:has-text("bedrijfsgegevens")').count() === 1, 'Excel-export: eerst waarschuwing over bedrijfsgegevens');
+  const [csv] = await Promise.all([p.waitForEvent('download'), okModal(p)]);
   const cpath = path.join(require('os').tmpdir(), csv.suggestedFilename()); await csv.saveAs(cpath);
   const csvText = fs.readFileSync(cpath, 'utf8');
   check(csvText.startsWith('﻿Onderwerp;Status') && csvText.includes('Sanne akkoord') && csvText.includes('Kees (IT)'), 'Excel-export bevat opmerking en gedelegeerd aan');
@@ -417,7 +421,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await pick(p, 'Thema', 'dark');
   check(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'thema handmatig op donker');
   await pick(p, 'Thema', 'auto');
-  check(await p.locator('text=Versie 1.16.6').count() === 1, 'versienummer zichtbaar in Instellingen');
+  check(await p.locator('text=Versie 1.17.0').count() === 1, 'versienummer zichtbaar in Instellingen');
   /* taal */
   await pick(p, 'Taal', 'en');
   check(await p.locator('h3', { hasText: 'Settings' }).count() === 1 && await p.locator('button.dd[aria-label="Language"]').count() === 1, 'taal Engels: instellingen in het Engels');
@@ -516,7 +520,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   check(c13.some(c => c[0] === 'master+' && c[1].includes('Bestaat niet')) && c13.some(c => c[0] === 'cat+' && c[1].includes('Bestaat niet')), 'ontbrekende categorie wordt bij eerste gebruik aangemaakt');
   await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('mijnOpvolging.v1')); d.statuses.find(x => x.key === 'antwoord').cat = 'Antwoord verwacht'; localStorage.setItem('mijnOpvolging.v1', JSON.stringify(d)); });
   await p.reload(); await p.waitForSelector('#app .topnav');
-  const [dl13] = await Promise.all([p.waitForEvent('download'), (async () => { await p.click('.topnav .tab:has-text("Overzicht")'); await p.click('button[title="Back-up en herstel"]'); await p.click('button:has-text("Back-up downloaden")'); })()]);
+  const [dl13] = await Promise.all([p.waitForEvent('download'), (async () => { await p.click('.topnav .tab:has-text("Overzicht")'); await p.click('button[title="Back-up en herstel"]'); await p.click('button:has-text("Back-up downloaden")'); await p.waitForTimeout(150); await okModal(p); })()]);
   const b13 = JSON.parse(fs.readFileSync(await dl13.path(), 'utf8'));
   check(b13.data.statuses.some(x => x.label === 'Bellen'), 'statussen gaan mee in de back-up');
   await p.close();
@@ -732,8 +736,8 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
       const sig = await q.locator('iframe.mailframe').evaluate(f => { const d = f.contentDocument, cs = e => getComputedStyle(d.getElementById(e)); return { bg: cs('sig').backgroundColor, fg: cs('sigt').color }; });
       check(sig.bg === 'rgba(0, 0, 0, 0)' && parseInt(sig.fg.match(/\d+/)[0], 10) > 180, 'leesvenster: na wisselen naar donker thema wordt de mail opnieuw gekleurd, wit vlak wordt niet zwart (' + JSON.stringify(sig) + ')');
       await q.evaluate(p => { if (p === null) localStorage.removeItem('mijnOpvolging.theme'); else localStorage.setItem('mijnOpvolging.theme', p); window.__fire('officeThemeChanged', {}); }, prevTheme); await q.waitForTimeout(300); }
-    await q.click('.extbar button'); await q.waitForTimeout(500);
-    check(pixelHits > 0 && await q.locator('.extbar').count() === 0, 'leesvenster: "Toch tonen" laadt externe afbeeldingen');
+    check(await q.locator('.extbar button:has-text("Toch tonen")').count() === 0 && await q.locator('.extbar button:has-text("Openen in Outlook")').count() === 1, 'leesvenster: externe afbeeldingen kunnen niet geladen worden, alleen "Openen in Outlook"');
+    await q.waitForTimeout(300); check(pixelHits === 0, 'leesvenster: ook daarna geen verzoek naar buiten');
     await q.click('.back'); await q.waitForTimeout(150);
     await q.locator('.it:has-text("Uit overzicht afronden")').hover(); await q.locator('.it:has-text("Uit overzicht afronden") .qab[aria-label="Afgerond"]').click();
     await q.evaluate(() => { window.__LOAD_FAIL = false; });

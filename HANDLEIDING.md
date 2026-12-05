@@ -229,3 +229,8 @@ Open het overzicht en klik op het **schild-icoon** 🛡.
 ## Nieuw in manifest 1.13
 - Op het lint staat nog maar één knop: **Mijn opvolging**. Die opent direct het paneel, zonder uitklapmenu. Het grote overzicht open je in het paneel met het pijltje ↗ rechtsboven.
 - **Eenmalig opnieuw installeren nodig:** download de nieuwe manifest.xml en installeer hem zoals bovenaan beschreven. Je gegevens blijven bewaard.
+
+## Nieuw in v1.17.0 — extra beveiliging
+- **Slot op de add-in:** de add-in mag technisch alleen nog met zijn eigen website en met Microsoft (Office.js) praten. Ook als er ooit per ongeluk iets in de code zou komen, kan die geen gegevens naar een andere server sturen.
+- **Externe afbeeldingen worden nooit geladen** in het leesvenster (de knop "Toch tonen" is weg). Wil je ze zien, klik dan op **Openen in Outlook**. Afbeeldingen die in de mail zelf zitten, blijven gewoon zichtbaar.
+- **Waarschuwing bij back-up, kopiëren en Excel-export:** je krijgt eerst de melding dat het bestand bedrijfsgegevens bevat en alleen op je werk-OneDrive of werk-pc hoort.

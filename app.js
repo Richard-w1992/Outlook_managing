@@ -15,7 +15,7 @@
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
   const AUTO_DL_KEY = 'mijnOpvolging.autoDeadline';   /* standaard deadline per status (standaard uit) */
-  const VERSION = '1.16.6';
+  const VERSION = '1.17.0';
   const CHUNK = 24000;
   const DATA_VERSION = 2;
   const MAX_AUTO_SNAPS = 7;
@@ -221,12 +221,12 @@
   }
 
   const params = new URLSearchParams(location.search);
-  const MODE = window.MO_MODE || params.get('mode') || 'read';           // compose | read | dialog | command (lintknop zonder paneel)
+  const MODE = window.MO_MODE || document.documentElement.dataset.mode || params.get('mode') || 'read';           // compose | read | dialog | command (lintknop zonder paneel)
   const savedTab = (() => { try { return localStorage.getItem(TAB_KEY); } catch (e) { return null; } })();
   const state = {
     tab: MODE === 'dialog' ? 'overzicht' : (params.get('tab') || savedTab || 'mail'),
     ctx: null, ctxCats: [], filter: 'open', search: '', selectedId: null, onlyNotes: (() => { try { return localStorage.getItem('mijnOpvolging.onlyNotes') !== 'false'; } catch (e) { return true; } })(),
-    view: 'list', extImgs: {}, editingNote: null, restore: null, wide: MODE === 'dialog',
+    view: 'list', editingNote: null, restore: null, wide: MODE === 'dialog',
     compose: null, form: null, statusFilter: '', folder: MODE === 'dialog' ? (params.get('folder') || '') : '', editStatus: null,
   };
 
@@ -771,6 +771,9 @@
       return '﻿' + rows.map(r => r.map(q).join(';')).join('\r\n');
     },
   };
+  /* Waarschuwing voordat bedrijfsgegevens de add-in verlaten (back-up, kopiëren, Excel) */
+  const confirmSensitive = action => ask(h('div', null, h('p', null, h('b', null, t('Let op: bedrijfsgegevens'))), h('p', null, t('Dit bestand bevat bedrijfsgegevens: onderwerpen, namen, opmerkingen en logboeken. Bewaar het alleen op je werk-OneDrive of je werk-pc, nooit op een privé-locatie, usb-stick of in privé-mail.'))),
+    { title: action, ok: t('Ik begrijp het, doorgaan') });
   function download(name, text, mime) {
     try {
       const blob = new Blob([text], { type: mime });
@@ -1368,14 +1371,12 @@
       /* Privacy: externe afbeeldingen (trackingpixels) en andere externe inhoud standaard blokkeren; alleen wat in de mail zelf zit (data:) mag.
          Donker thema: kleuren aanpassen zoals Outlook dat doet (lichte achtergronden donker, donkere tekst licht); afbeeldingen blijven zoals ze zijn. */
       const dark = document.documentElement.dataset.theme === 'dark';
-      const showExt = !!state.extImgs[id];
-      const pm = prepMail(b.html || '', dark, showExt);
-      const csp = showExt ? "default-src 'none'; img-src * data: blob:; style-src 'unsafe-inline' *; font-src * data:; media-src *"
-        : "default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:";
-      if (pm.ext && !showExt) extBar = h('div', { class: 'extbar' }, icon('eyeoff', 'sm'),
-        h('span', null, t('{n} externe afbeelding(en) geblokkeerd voor je privacy.', { n: pm.ext })),
-        h('button', { class: 'b sub sm', type: 'button', onclick: () => { state.extImgs[id] = true; render(); } }, t('Toch tonen')));
-      else if (pm.missing) extBar = h('div', { class: 'extbar', title: diagText(b.diag) }, icon('eyeoff', 'sm'), h('span', null, t('{n} afbeelding(en) uit de mail konden hier niet geladen worden. Open de mail in Outlook om ze te zien.', { n: pm.missing })));
+      /* Externe afbeeldingen worden nooit geladen (privacy en bedrijfsgegevens): het slot in app.html staat het ook niet toe */
+      const pm = prepMail(b.html || '', dark, false);
+      const csp = "default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:";
+      if (pm.ext) extBar = h('div', { class: 'extbar' }, icon('eyeoff', 'sm'),
+        h('span', null, t('{n} externe afbeelding(en) niet geladen, ter bescherming van je gegevens. Wil je ze zien, open de mail dan in Outlook.', { n: pm.ext })),
+        h('button', { class: 'b sub sm', type: 'button', onclick: () => openMail(id) }, t('Openen in Outlook')));
       const pageBg = dark ? (getComputedStyle(document.documentElement).getPropertyValue('--card').trim() || '#252525') : '#ffffff';
       const baseCss = 'html{background:' + pageBg + '}body{margin:0;padding:18px 22px;font:14px/1.55 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:' + (dark ? '#e6e6e6' : '#242424') + ';background:transparent;word-wrap:break-word}img{max-width:100%;height:auto}img[data-mo-blocked]{background:rgba(128,128,128,.14);outline:1px dashed rgba(128,128,128,.45);outline-offset:-1px}' + (dark ? 'a{color:#60a9e8}' : '');
       frame.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + csp + '"><base target="_blank"><style>' + baseCss + '</style>' + pm.head + '</head><body>' + pm.body + '</body></html>';
@@ -2130,15 +2131,17 @@
           h('div', { class: 'meta' }, t('{a} mails · {b} open · {c} opmerkingen · {k} kB', { a: sum.items, b: sum.open, c: sum.notes, k: Store.sizeKB() })),
           h('div', { class: 'meta' }, t('Laatste back-up: '), Store.data.lastBackup ? fmtTs(Store.data.lastBackup) : t('nog nooit')),
           h('div', { class: 'row' },
-            h('button', { class: 'b p', type: 'button', onclick: () => {
+            h('button', { class: 'b p', type: 'button', onclick: async () => {
+              if (!(await confirmSensitive(t('Back-up downloaden')))) return;
               if (download(Backup.fileName(), Backup.build(), 'application/json')) { Backup.markDone(); toast('Back-up gedownload. Bewaar hem in je OneDrive-map.'); render(); }
               else toast('Downloaden lukt niet. Gebruik "Kopiëren".', true);
             } }, icon('save'), t('Back-up downloaden')),
             h('button', { class: 'b', type: 'button', onclick: async () => {
-              if (await copyText(Backup.build())) { Backup.markDone(); toast('Back-up gekopieerd. Plak hem in een mail aan jezelf of in een document.'); render(); }
+              if (!(await confirmSensitive(t('Kopiëren')))) return;
+              if (await copyText(Backup.build())) { Backup.markDone(); toast('Back-up gekopieerd. Plak hem alleen in je werkmail aan jezelf of een document op je werk-OneDrive.'); render(); }
               else toast('Kopiëren lukt niet in deze versie van Outlook.', true);
             } }, icon('copy'), t('Kopiëren'))),
-          h('div', { class: 'hint' }, t('Tip: bewaar het bestand in je OneDrive-map, dan staat het automatisch veilig in de cloud. Lukt downloaden niet, kies dan "Kopiëren" en plak de tekst in een mail aan jezelf.'))),
+          h('div', { class: 'hint' }, t('Bewaar het bestand alleen in je werk-OneDrive, dan staat het veilig binnen je bedrijf. Lukt downloaden niet, kies dan "Kopiëren" en plak de tekst in een mail aan je eigen werkadres.'))),
         h('div', { class: 'card' },
           h('h3', null, t('Herstellen')),
           r ? restorePreview(r) : [
@@ -2156,7 +2159,8 @@
         h('div', { class: 'card' },
           h('h3', null, t('Exporteren naar Excel')),
           h('div', { class: 'hint' }, t('Een overzicht van al je mails, opmerkingen en logboeken om te lezen, filteren of bewaren. Een Excel-bestand kun je niet gebruiken om te herstellen; gebruik daarvoor de back-up.')),
-          h('div', { class: 'row' }, h('button', { class: 'b', type: 'button', onclick: () => {
+          h('div', { class: 'row' }, h('button', { class: 'b', type: 'button', onclick: async () => {
+            if (!(await confirmSensitive(t('Exporteren (.csv)')))) return;
             if (download(`mijn-opvolging-${today()}.csv`, Backup.csv(), 'text/csv;charset=utf-8')) toast('Excel-bestand gedownload.');
             else toast('Downloaden lukt niet in deze versie van Outlook.', true);
           } }, icon('sheet'), t('Exporteren (.csv)')))))));
