@@ -15,7 +15,7 @@
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
   const AUTO_DL_KEY = 'mijnOpvolging.autoDeadline';   /* standaard deadline per status (standaard uit) */
-  const VERSION = '1.23.0';
+  const VERSION = '1.24.0';
   const CHUNK = 24000;
   const DATA_VERSION = 3;
   const MAX_AUTO_SNAPS = 7;
@@ -1876,12 +1876,10 @@
   const receivedTs = it => it.mailDate || it.created || '';
   const sortReceived = items => items.slice().sort((a, b) => receivedTs(b).localeCompare(receivedTs(a)));
   function sortBar() {
-    const cur = lsGet(SORT_KEY, 'deadline');
-    const b = (v, label, tip) => h('button', { class: 'sortb' + (cur === v ? ' on' : ''), type: 'button', 'aria-pressed': cur === v ? 'true' : 'false', title: tip, 'data-sort': v,
-      onclick: () => { lsSet(SORT_KEY, v); render(); } }, label);
-    return h('div', { class: 'sortbar', role: 'group', 'aria-label': t('Sorteren') }, h('span', { class: 'sl' }, t('Sorteren op')),
-      b('deadline', t('Prioriteit'), t('Eerst wat het meest haast heeft: te laat, vandaag, dan de dagen die resteren')),
-      b('ontvangen', t('Datum ontvangen'), t('Nieuwste mail bovenaan')));
+    return h('div', { class: 'sortbar' }, h('span', { class: 'sl' }, t('Sorteren op')),
+      dropdown({ label: t('Sorteren'), value: lsGet(SORT_KEY, 'deadline'), cls: 'subtle',
+        options: [{ value: 'deadline', label: t('Prioriteit') }, { value: 'ontvangen', label: t('Datum ontvangen') }],
+        onChange: v => { lsSet(SORT_KEY, v); render(); } }));
   }
   function sortItems(items) {
     const order = Object.fromEntries(BUCKETS.map((b, i) => [b[0], i]));

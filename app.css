@@ -831,13 +831,13 @@ button:disabled{cursor:not-allowed}
 [data-ui=read] .qsgrid .qs.done{margin-top:8px}
 [data-ui=read] .topnav .tab:not(.on):after{display:none}
 
-/* v1.22.0: sorteerknop in het overzicht */
-.sortbar{display:flex;align-items:center;gap:6px;padding:6px 12px 0;font-size:12px;color:var(--t3)}
-.sortbar .sl{margin-right:2px}
-.sortb{border:1px solid var(--st2);background:var(--bg);color:var(--t2);font:inherit;font-size:12px;border-radius:999px;padding:3px 10px;cursor:pointer}
-.sortb:hover{background:var(--hover)}
-.sortb.on{background:var(--sel-bg);border-color:var(--sel-st);color:var(--sel-fg);font-weight:600}
+/* v1.22.0: sorteren in het overzicht, subtiel */
+.sortbar{display:flex;align-items:center;gap:4px;padding:6px 12px 0;font-size:12px;color:var(--t3)}
 .ovtools.wide .sortbar{padding:6px 0 0}
+.dd.subtle{min-height:24px;padding:0 4px 0 6px;border:0;background:none;color:var(--t1);font-size:12px;font-weight:600;gap:2px;border-radius:4px}
+.dd.subtle:hover{background:var(--hover);border:0}
+.dd.subtle[aria-expanded=true]{box-shadow:none;background:var(--hover)}
+.dd.subtle .chev{color:var(--t3)}
 
 /* v1.23.0: rustiger Afgerond en Verwijderen */
 :root{--btn-done:#4a7f57;--btn-done-st:#3f7049;--btn-del:#a85a52;--btn-del-st:#97504a}
@@ -846,3 +846,6 @@ button:disabled{cursor:not-allowed}
 .qs.done:hover{background:var(--btn-done);filter:brightness(1.08)}
 .qs.del,.b.del{background:var(--btn-del);border-color:var(--btn-del-st);color:#fff}
 .qs.del:hover,.b.del:hover{background:var(--btn-del);filter:brightness(1.08)}
+
+/* v1.24.0: tekst in Afgerond en Verwijderen niet meer afgeknipt */
+.qsgrid .qs.done .ql,.qsgrid .qs.del .ql{line-height:1.35;overflow:visible;padding:1px 0}

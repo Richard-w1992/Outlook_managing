@@ -260,11 +260,11 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   check(await p.locator('.it .ln', { hasText: 'Bellen als er niks komt' }).count() === 1, 'huidige opmerking zichtbaar in de lijst');
   { const subj = async () => (await p.locator('.it .s').allInnerTexts());
     const first = await subj();
-    await p.click('.sortb[data-sort="ontvangen"]'); await p.waitForTimeout(150);
+    await p.click('button.dd[aria-label="Sorteren"]'); await p.click('.popover .ddo[data-value="ontvangen"]'); await p.waitForTimeout(150);
     const byDate = await subj();
     const exp = (await items(p)).filter(i => i.status !== 'afgerond').sort((x, y) => (y.mailDate || y.created || '').localeCompare(x.mailDate || x.created || '')).map(i => i.subject.replace(/^\s*(re|aw|antw|fw|fwd)\s*:\s*/i, ''));
     check(await p.locator('.grp').count() === 0 && byDate.length === 9 && JSON.stringify(byDate) === JSON.stringify(exp), 'sorteren op datum ontvangen: nieuwste bovenaan, zonder groepen');
-    await p.click('.sortb[data-sort="deadline"]'); await p.waitForTimeout(150);
+    await p.click('button.dd[aria-label="Sorteren"]'); await p.click('.popover .ddo[data-value="deadline"]'); await p.waitForTimeout(150);
     check(await p.locator('.grp').count() > 0 && JSON.stringify(await subj()) === JSON.stringify(first), 'sorteren op prioriteit: weer groepen en dezelfde volgorde als eerst'); }
   await p.click('button[aria-label="Instellingen"]'); await p.waitForTimeout(120);
   await p.locator('input[aria-label="Opmerking tonen in de lijst van het zijpaneel"]').uncheck(); await p.waitForTimeout(100);
@@ -465,7 +465,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await pick(p, 'Thema', 'dark');
   check(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'thema handmatig op donker');
   await pick(p, 'Thema', 'auto');
-  check(await p.locator('text=Versie 1.23.0').count() === 1, 'versienummer zichtbaar in Instellingen');
+  check(await p.locator('text=Versie 1.24.0').count() === 1, 'versienummer zichtbaar in Instellingen');
   /* taal */
   await pick(p, 'Taal', 'en');
   check(await p.locator('h3', { hasText: 'Settings' }).count() === 1 && await p.locator('button.dd[aria-label="Language"]').count() === 1, 'taal Engels: instellingen in het Engels');
@@ -921,7 +921,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
     await q.goto(`${BASE}app.html?mode=read`); await q.waitForSelector('#app .topnav'); await q.waitForTimeout(200);
     check(await q.locator('.tab.on', { hasText: 'Deze mail' }).count() === 1 && await q.locator('button[title="Groot venster"]').count() === 1, 'pijltje voor groot venster ook bij Deze mail');
     await q.waitForSelector('.updbar', { timeout: 6000 }).catch(() => {});
-    check(await q.locator('.updbar', { hasText: '9.9.9' }).count() === 1 && await q.locator('.updbar', { hasText: '1.23.0' }).count() === 1, 'melding nieuwe versie met versienummers in het paneel');
+    check(await q.locator('.updbar', { hasText: '9.9.9' }).count() === 1 && await q.locator('.updbar', { hasText: '1.24.0' }).count() === 1, 'melding nieuwe versie met versienummers in het paneel');
     check(await q.evaluate(() => /9\.9\.9/.test(window.__NOTICE || '')), 'melding nieuwe versie ook als balk in Outlook');
     await shot(q, '23-nieuwe-versie.png');
     await q.locator('.updbar button').click(); await q.waitForTimeout(150);

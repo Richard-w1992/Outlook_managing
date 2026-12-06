@@ -277,3 +277,7 @@ Open het overzicht en klik op het **schild-icoon** 🛡.
 ## Nieuw in v1.23.0
 - **Logboek zonder inklappen:** er is alleen nog een lijst met eerdere opmerkingen, altijd zichtbaar. Heb je nog geen eerdere opmerking, dan staat er niets. Bewerken, Verwijderen en Terugzetten werken zoals eerder.
 - **Rustigere kleuren** voor Afgerond (gedempt groen) en Verwijderen (gedempt rood), in licht en donker thema.
+
+## Nieuw in v1.24.0
+- **Sorteren is subtieler:** in het overzicht staat *Sorteren op* met een kleine keuzelijst (**Prioriteit** of **Datum ontvangen**) in plaats van twee knoppen.
+- **Tekst in Afgerond en Verwijderen** wordt niet meer onderaan afgeknipt (de staart van de g en de j).
