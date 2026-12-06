@@ -830,3 +830,11 @@ button:disabled{cursor:not-allowed}
 [data-ui=read] .qsgrid .qs.done,[data-ui=read] .qsgrid .qs.del{height:38px;min-height:38px;border-radius:6px;font-size:13px}
 [data-ui=read] .qsgrid .qs.done{margin-top:8px}
 [data-ui=read] .topnav .tab:not(.on):after{display:none}
+
+/* v1.22.0: sorteerknop in het overzicht */
+.sortbar{display:flex;align-items:center;gap:6px;padding:6px 12px 0;font-size:12px;color:var(--t3)}
+.sortbar .sl{margin-right:2px}
+.sortb{border:1px solid var(--st2);background:var(--bg);color:var(--t2);font:inherit;font-size:12px;border-radius:999px;padding:3px 10px;cursor:pointer}
+.sortb:hover{background:var(--hover)}
+.sortb.on{background:var(--sel-bg);border-color:var(--sel-st);color:var(--sel-fg);font-weight:600}
+.ovtools.wide .sortbar{padding:6px 0 0}

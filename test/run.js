@@ -125,6 +125,12 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await p.click('.ev button:has-text("Opslaan")'); await p.waitForTimeout(100);
   check(await p.locator('.loghead input[type=checkbox]').count() === 0 && await p.locator('.ev.sys, .ev.reply').count() === 0 && await p.locator('.ev.note').count() >= 1, 'logboek: alleen opmerkingen, geen vinkje meer');
   check((await items(p))[0].log.some(e => e.kind === 'note' && e.edited && e.text.includes('bevestigd')), 'eerdere opmerking bewerkt');
+  { const before = (await items(p))[0]; const cur = before.note.text; const oldE = before.log.find(e => e.kind === 'note' && e.edited);
+    await p.locator('.ev.note', { hasText: 'bevestigd' }).locator('button[title="Terugzetten als huidige opmerking"]').click(); await p.waitForTimeout(150);
+    const after = (await items(p))[0];
+    check(after.note.text === oldE.text && after.log.some(e => e.kind === 'note' && e.text === cur) && !after.log.some(e => e.id === oldE.id), 'eerdere opmerking terugzetten: wordt de huidige, de oude huidige gaat naar het logboek');
+    await p.locator('.ev.note', { hasText: cur }).locator('button[title="Terugzetten als huidige opmerking"]').click(); await p.waitForTimeout(150);
+    check((await items(p))[0].note.text === cur, 'en weer terug'); }
   await p.evaluate(d => window.__selectItem(d), { itemId: 'reply-1', conversationId: 'conv-1', subject: 'RE: Offerte project Zonnepark', from: JAN, to: [ME], date: iso(5), categories: ['Antwoord verwacht'] });
   await p.waitForTimeout(200);
   check((await items(p))[0].seenReplies.filter(x => x === 'reply-1').length === 1, 'antwoord niet dubbel verwerkt');
@@ -253,6 +259,22 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   check(await p.locator('.it').count() === 9, 'alle 9 open mails in de lijst');
   check((await items(p)).find(i => i.subject === 'Factuur 2026-118').type === 'antwoord' && !(await data(p)).statuses.some(x => x.key === 'wachtinfo'), 'oude status "Wacht op info" omgezet naar Antwoord verwacht');
   check(await p.locator('.it .ln', { hasText: 'Bellen als er niks komt' }).count() === 1, 'huidige opmerking zichtbaar in de lijst');
+  { const subj = async () => (await p.locator('.it .s').allInnerTexts());
+    const first = await subj();
+    await p.click('.sortb[data-sort="ontvangen"]'); await p.waitForTimeout(150);
+    const byDate = await subj();
+    const exp = (await items(p)).filter(i => i.status !== 'afgerond').sort((x, y) => (y.mailDate || y.created || '').localeCompare(x.mailDate || x.created || '')).map(i => i.subject.replace(/^\s*(re|aw|antw|fw|fwd)\s*:\s*/i, ''));
+    check(await p.locator('.grp').count() === 0 && byDate.length === 9 && JSON.stringify(byDate) === JSON.stringify(exp), 'sorteren op datum ontvangen: nieuwste bovenaan, zonder groepen');
+    await p.click('.sortb[data-sort="deadline"]'); await p.waitForTimeout(150);
+    check(await p.locator('.grp').count() > 0 && JSON.stringify(await subj()) === JSON.stringify(first), 'sorteren op prioriteit: weer groepen en dezelfde volgorde als eerst'); }
+  await p.click('button[aria-label="Instellingen"]'); await p.waitForTimeout(120);
+  await p.locator('input[aria-label="Opmerking tonen in de lijst van het zijpaneel"]').uncheck(); await p.waitForTimeout(100);
+  await p.click('button[aria-label="Instellingen"]'); await p.waitForTimeout(150);
+  check(await p.locator('.it .ln').count() === 0 && await p.locator('.it').count() === 9, 'instelling uit: geen opmerkingen in de lijst van het paneel');
+  await p.click('button[aria-label="Instellingen"]'); await p.waitForTimeout(120);
+  await p.locator('input[aria-label="Opmerking tonen in de lijst van het zijpaneel"]').check(); await p.waitForTimeout(100);
+  await p.click('button[aria-label="Instellingen"]'); await p.waitForTimeout(150);
+  check(await p.locator('.it .ln', { hasText: 'Bellen als er niks komt' }).count() === 1, 'instelling weer aan: opmerking weer zichtbaar');
   check(await p.locator('.it:has-text("Contract leverancier") .due.late span').innerText() === '3 dg te laat', 'deadline rood met "3 dg te laat"');
   check(await p.locator('.it:has-text("Jaarplanning 2027") .due.today b').innerText() === 'Vandaag', 'deadline vandaag oranje: "Vandaag"');
   check(/^over \d+ dg$/.test(await p.locator('.it:has-text("Kerstpakketten") .due span').innerText()), 'ruim op tijd: "over 6 dg"');
@@ -444,7 +466,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await pick(p, 'Thema', 'dark');
   check(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'thema handmatig op donker');
   await pick(p, 'Thema', 'auto');
-  check(await p.locator('text=Versie 1.21.0').count() === 1, 'versienummer zichtbaar in Instellingen');
+  check(await p.locator('text=Versie 1.22.0').count() === 1, 'versienummer zichtbaar in Instellingen');
   /* taal */
   await pick(p, 'Taal', 'en');
   check(await p.locator('h3', { hasText: 'Settings' }).count() === 1 && await p.locator('button.dd[aria-label="Language"]').count() === 1, 'taal Engels: instellingen in het Engels');
@@ -901,7 +923,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
     await q.goto(`${BASE}app.html?mode=read`); await q.waitForSelector('#app .topnav'); await q.waitForTimeout(200);
     check(await q.locator('.tab.on', { hasText: 'Deze mail' }).count() === 1 && await q.locator('button[title="Groot venster"]').count() === 1, 'pijltje voor groot venster ook bij Deze mail');
     await q.waitForSelector('.updbar', { timeout: 6000 }).catch(() => {});
-    check(await q.locator('.updbar', { hasText: '9.9.9' }).count() === 1 && await q.locator('.updbar', { hasText: '1.21.0' }).count() === 1, 'melding nieuwe versie met versienummers in het paneel');
+    check(await q.locator('.updbar', { hasText: '9.9.9' }).count() === 1 && await q.locator('.updbar', { hasText: '1.22.0' }).count() === 1, 'melding nieuwe versie met versienummers in het paneel');
     check(await q.evaluate(() => /9\.9\.9/.test(window.__NOTICE || '')), 'melding nieuwe versie ook als balk in Outlook');
     await shot(q, '23-nieuwe-versie.png');
     await q.locator('.updbar button').click(); await q.waitForTimeout(150);

@@ -15,7 +15,7 @@
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
   const AUTO_DL_KEY = 'mijnOpvolging.autoDeadline';   /* standaard deadline per status (standaard uit) */
-  const VERSION = '1.21.0';
+  const VERSION = '1.22.0';
   const CHUNK = 24000;
   const DATA_VERSION = 3;
   const MAX_AUTO_SNAPS = 7;
@@ -180,7 +180,7 @@
     'Uit je overzicht gehaald. De categorie staat nog op de mail; haal hem daar weg in Outlook.': 'Removed from your overview. The category is still on the email; remove it there in Outlook.',
     'Beheer': 'Manage', 'Versie {v}': 'Version {v}', 'Statussen toevoegen, hernoemen en koppelen aan categorieën': 'Add, rename and link statuses to categories', 'Back-up maken en terugzetten': 'Make a backup and restore',
     'De knoppen in het lint volgen altijd de taal van Outlook.': 'The ribbon buttons always follow the Outlook language.', 'Taal: {l}': 'Language: {l}', 'Thema: {l}': 'Theme: {l}',
-    'Uitleg bij de opties': 'Help for the options', 'Kies je een status met een termijn, dan vult de add-in zelf een deadline in (aantal werkdagen vanaf vandaag). Uit: je kiest de deadline altijd zelf.': 'If you pick a status with a time limit, the add-in fills in a deadline itself (a number of working days from today). Off: you always choose the deadline yourself.', 'Komt er antwoord op een mail waarop je wacht, dan springt de status vanzelf naar deze status, omdat de bal weer bij jou ligt.': 'When a reply arrives to an email you were waiting on, the status switches to this status automatically, because the ball is back in your court.', 'Geef je een mail in Outlook zelf een categorie die bij een status hoort, dan komt hij ook vanzelf in je overzicht. Uit: alleen via de knoppen in deze add-in.': 'If you give an email a category in Outlook that belongs to a status, it also lands in your overview automatically. Off: only via the buttons in this add-in.', 'Toont onder een mail in het overzicht een voorbeeld van de inhoud. Externe afbeeldingen worden nooit geladen.': 'Shows a preview of the content under an email in the overview. External images are never loaded.', 'Een klik op een mail in je overzicht opent die mail ook in een apart Outlook-venster.': 'Clicking an email in your overview also opens that email in a separate Outlook window.', 'Uit: een mail die je afrondt verdwijnt na korte tijd uit je overzicht, met opmerking en logboek. Aan: hij blijft staan onder Afgerond (kost wel opslagruimte).': 'Off: an email you complete disappears from your overview shortly after, with note and log. On: it stays under Completed (this does use storage).', 'Bewaart een compacte kopie van je gegevens (maximaal 32 kB) in je eigen mailbox, zodat je overzicht ook op een andere computer of in Outlook op het web klopt. Er gaat niets naar een externe server.': 'Stores a compact copy of your data (maximum 32 kB) in your own mailbox, so your overview is also correct on another computer or in Outlook on the web. Nothing is sent to an external server.', 'Nieuwe versie {v} beschikbaar (jij hebt {c}). Sluit Outlook helemaal af en open het opnieuw om te updaten.': 'New version {v} available (you have {c}). Close Outlook completely and reopen it to update.', 'Sluiten': 'Close',
+    'Terugzetten als huidige opmerking':'Restore as current note', 'Opmerking tonen in de lijst van het zijpaneel':'Show note in the side panel list', 'Toont onder elke mail in de lijst je opmerking in een geel kaartje. Uit: de lijst wordt korter en past meer mails; de opmerking staat nog wel bij het detail.':'Shows your note under each email in the list in a yellow card. Off: the list gets shorter and fits more emails; the note is still shown in the detail.', 'Sorteren':'Sort', 'Sorteren op':'Sort by', 'Prioriteit':'Priority', 'Datum ontvangen':'Date received', 'Eerst wat het meest haast heeft: te laat, vandaag, dan de dagen die resteren':'Most urgent first: overdue, today, then the days remaining', 'Nieuwste mail bovenaan':'Newest email on top', 'Uitleg bij de opties': 'Help for the options', 'Kies je een status met een termijn, dan vult de add-in zelf een deadline in (aantal werkdagen vanaf vandaag). Uit: je kiest de deadline altijd zelf.': 'If you pick a status with a time limit, the add-in fills in a deadline itself (a number of working days from today). Off: you always choose the deadline yourself.', 'Komt er antwoord op een mail waarop je wacht, dan springt de status vanzelf naar deze status, omdat de bal weer bij jou ligt.': 'When a reply arrives to an email you were waiting on, the status switches to this status automatically, because the ball is back in your court.', 'Geef je een mail in Outlook zelf een categorie die bij een status hoort, dan komt hij ook vanzelf in je overzicht. Uit: alleen via de knoppen in deze add-in.': 'If you give an email a category in Outlook that belongs to a status, it also lands in your overview automatically. Off: only via the buttons in this add-in.', 'Toont onder een mail in het overzicht een voorbeeld van de inhoud. Externe afbeeldingen worden nooit geladen.': 'Shows a preview of the content under an email in the overview. External images are never loaded.', 'Een klik op een mail in je overzicht opent die mail ook in een apart Outlook-venster.': 'Clicking an email in your overview also opens that email in a separate Outlook window.', 'Uit: een mail die je afrondt verdwijnt na korte tijd uit je overzicht, met opmerking en logboek. Aan: hij blijft staan onder Afgerond (kost wel opslagruimte).': 'Off: an email you complete disappears from your overview shortly after, with note and log. On: it stays under Completed (this does use storage).', 'Bewaart een compacte kopie van je gegevens (maximaal 32 kB) in je eigen mailbox, zodat je overzicht ook op een andere computer of in Outlook op het web klopt. Er gaat niets naar een externe server.': 'Stores a compact copy of your data (maximum 32 kB) in your own mailbox, so your overview is also correct on another computer or in Outlook on the web. Nothing is sent to an external server.', 'Nieuwe versie {v} beschikbaar (jij hebt {c}). Sluit Outlook helemaal af en open het opnieuw om te updaten.': 'New version {v} available (you have {c}). Close Outlook completely and reopen it to update.', 'Sluiten': 'Close',
   };
   /* Logboekregels worden in het Nederlands bewaard en bij tonen vertaald */
   const EN_LOG = [
@@ -1113,6 +1113,8 @@
   /* ------------------------------------------------------------------ */
   const KEEP_DONE_KEY = 'mijnOpvolging.keepDone';
   const PANE_PREVIEW_KEY = 'mijnOpvolging.panePreview';   // zijpaneel: mailvoorbeeld onder het detail (standaard aan)
+  const SORT_KEY = 'mijnOpvolging.sort';   // overzicht: 'deadline' (standaard) of 'ontvangen'
+  const NOTE_LIST_KEY = 'mijnOpvolging.listNote';   // zijpaneel: opmerking in de lijst tonen (standaard aan)
   const OPEN_CLICK_KEY = 'mijnOpvolging.openOnClick';   // paneel: klik op een mail in het overzicht opent hem ook in Outlook
   const purgeOn = () => MODE !== 'dialog' && !lsGet(KEEP_DONE_KEY, false);
   async function setCatOnMail(id, want) {
@@ -1208,6 +1210,14 @@
       const e = it.log.find(x => x.id === id); if (!e) return;
       text = (text || '').trim(); if (!text) return;
       e.text = text; e.edited = new Date().toISOString(); Store.put(seen(it));
+    },
+    /* Eerdere opmerking weer de huidige maken; de huidige gaat naar het logboek */
+    restoreNote(it, id) {
+      const i = (it.log || []).findIndex(x => x.id === id && x.kind === 'note'); if (i < 0) return;
+      const e = it.log.splice(i, 1)[0];
+      if (it.note && it.note.text) it.log.push(Object.assign({}, it.note, { kind: 'note' }));
+      it.note = { id: e.id, ts: e.ts, text: e.text };
+      sortLog(it); state.editingNote = null; Store.put(seen(it)); render();
     },
     deleteNote(it, id) {
       ask(t('Deze eerdere opmerking uit het logboek verwijderen?'), { ok: t('Verwijderen'), danger: true }).then(y => { if (!y) return;
@@ -1467,6 +1477,7 @@
       h('span', { class: 'dot' }, icon(EV_ICON[e.kind] || 'note', 'sm')),
       h('div', { class: 'when' }, fmtTs(e.ts), isNote ? t(' · opmerking') : null, e.edited ? h('span', { class: 'edited' }, t(' · bewerkt')) : null,
         isNote ? h('span', { class: 'acts' },
+          h('button', { class: 'iconbtn', title: t('Terugzetten als huidige opmerking'), 'aria-label': t('Terugzetten als huidige opmerking'), type: 'button', onclick: () => Act.restoreNote(it, e.id) }, icon('undo', 'sm')),
           h('button', { class: 'iconbtn', title: t('Bewerken'), 'aria-label': t('Bewerken'), type: 'button', onclick: () => { state.editingNote = e.id; render(); } }, icon('pen', 'sm')),
           h('button', { class: 'iconbtn', title: t('Verwijderen'), 'aria-label': t('Verwijderen'), type: 'button', onclick: () => Act.deleteNote(it, e.id) }, icon('trash', 'sm'))) : null),
       h('div', { class: 'tx' }, isNote ? e.text : tLog(e.text)));
@@ -1877,6 +1888,16 @@
   /* ------------------------------------------------------------------ */
   /* Weergave: Overzicht                                                 */
   /* ------------------------------------------------------------------ */
+  const receivedTs = it => it.mailDate || it.created || '';
+  const sortReceived = items => items.slice().sort((a, b) => receivedTs(b).localeCompare(receivedTs(a)));
+  function sortBar() {
+    const cur = lsGet(SORT_KEY, 'deadline');
+    const b = (v, label, tip) => h('button', { class: 'sortb' + (cur === v ? ' on' : ''), type: 'button', 'aria-pressed': cur === v ? 'true' : 'false', title: tip, 'data-sort': v,
+      onclick: () => { lsSet(SORT_KEY, v); render(); } }, label);
+    return h('div', { class: 'sortbar', role: 'group', 'aria-label': t('Sorteren') }, h('span', { class: 'sl' }, t('Sorteren op')),
+      b('deadline', t('Prioriteit'), t('Eerst wat het meest haast heeft: te laat, vandaag, dan de dagen die resteren')),
+      b('ontvangen', t('Datum ontvangen'), t('Nieuwste mail bovenaan')));
+  }
   function sortItems(items) {
     const order = Object.fromEntries(BUCKETS.map((b, i) => [b[0], i]));
     return items.slice().sort((a, b) => {
@@ -1950,17 +1971,20 @@
     const doneHint = state.filter === 'afgerond' && !lsGet(KEEP_DONE_KEY, false) ? h('div', { class: 'hint', style: 'padding:10px 14px 0' },
       t('Afgeronde mails gaan uit de add-in zodra de categorie Afgerond op de mail staat; in Outlook blijven ze die categorie houden. Staat hier nog een mail, open hem dan één keer met het paneel.')) : null;
     const base = all.filter(i => matchFilter(i, state.filter, true) && matchSearch(i, state.search));
-    const shown = sortItems(base.filter(i => (!state.statusFilter || i.type === state.statusFilter) && (!state.noteFilter || hasNote(i))));
-    const groups = BUCKETS.map(([k, label]) => [k, label, shown.filter(i => bucket(i) === k)]).filter(g => g[2].length);
+    const byRecv = lsGet(SORT_KEY, 'deadline') === 'ontvangen';
+    const picked = base.filter(i => (!state.statusFilter || i.type === state.statusFilter) && (!state.noteFilter || hasNote(i)));
+    const shown = byRecv ? sortReceived(picked) : sortItems(picked);
+    const groups = byRecv ? (shown.length ? [['recv', null, shown]] : []) : BUCKETS.map(([k, label]) => [k, label, shown.filter(i => bucket(i) === k)]).filter(g => g[2].length);
     return h('div', { class: 'ovl', style: 'display:flex;flex-direction:column;min-height:0;flex:1' },
       h('div', { class: 'ovtools' + (wide ? ' wide' : '') },
         wide ? null : kpiBar(false),
         wide ? null : searchBox(false),
         folderSegs(),
+        sortBar(),
         statusBar(base)),
       h('div', { class: 'scroll' }, doneHint,
         groups.length ? groups.map(([k, label, list]) => [
-          h('div', { class: 'grp' + (k === 'telaat' ? ' late' : '') }, t(label), h('span', { class: 'n' }, String(list.length))),
+          label ? h('div', { class: 'grp' + (k === 'telaat' ? ' late' : '') }, t(label), h('span', { class: 'n' }, String(list.length))) : null,
           list.map(it => listRow(it))])
         : h('div', { class: 'empty' },
             all.length ? t('Niets gevonden.') :
@@ -1991,7 +2015,7 @@
       h('div', { class: 'mid' },
         h('div', { class: 's' }, listSubj(it.subject)),
         h('div', { class: 'c' }, who),
-        note ? h('div', { class: 'ln' }, icon('pen', 'sm'), h('span', { class: 'lnt' }, note))
+        note && (state.wide || lsGet(NOTE_LIST_KEY, true)) ? h('div', { class: 'ln' }, icon('pen', 'sm'), h('span', { class: 'lnt' }, note))
           : state.wide && it.delegatedTo ? h('div', { class: 'ln' }, '→ ', t('gedelegeerd aan {n}', { n: it.delegatedTo })) : null),
       h('div', { class: 'right' }, dueBlock(it)), qa);
   }
@@ -2132,6 +2156,7 @@
       [t('Na een antwoord status naar "{s}"', { s: S(replyTarget()).label }), t('Komt er antwoord op een mail waarop je wacht, dan springt de status vanzelf naar deze status, omdat de bal weer bij jou ligt.')]]
     if (MODE === 'read') rows.push(
       [t('Mail met een status-categorie vanzelf toevoegen'), t('Geef je een mail in Outlook zelf een categorie die bij een status hoort, dan komt hij ook vanzelf in je overzicht. Uit: alleen via de knoppen in deze add-in.')],
+      [t('Opmerking tonen in de lijst van het zijpaneel'), t('Toont onder elke mail in de lijst je opmerking in een geel kaartje. Uit: de lijst wordt korter en past meer mails; de opmerking staat nog wel bij het detail.')],
       [t('Mailvoorbeeld tonen in het zijpaneel'), t('Toont onder een mail in het overzicht een voorbeeld van de inhoud. Externe afbeeldingen worden nooit geladen.')],
       [t('Klik op een mail in het overzicht opent hem ook in Outlook'), t('Een klik op een mail in je overzicht opent die mail ook in een apart Outlook-venster.')],
       [t('Afgeronde mails bewaren'), t('Uit: een mail die je afrondt verdwijnt na korte tijd uit je overzicht, met opmerking en logboek. Aan: hij blijft staan onder Afgerond (kost wel opslagruimte).')]);
@@ -2165,6 +2190,7 @@
           opt(AUTO_DL_KEY, false, t('Standaard deadline bij een nieuwe status')),
           opt(REPLY_ACT_KEY, true, t('Na een antwoord status naar "{s}"', { s: S(replyTarget()).label })),
           MODE === 'read' ? opt(AUTO_CAT_KEY, false, t('Mail met een status-categorie vanzelf toevoegen')) : null,
+          MODE === 'read' ? opt(NOTE_LIST_KEY, true, t('Opmerking tonen in de lijst van het zijpaneel')) : null,
           MODE === 'read' ? opt(PANE_PREVIEW_KEY, true, t('Mailvoorbeeld tonen in het zijpaneel')) : null,
           MODE === 'read' ? opt(OPEN_CLICK_KEY, false, t('Klik op een mail in het overzicht opent hem ook in Outlook')) : null,
           MODE === 'read' ? opt(KEEP_DONE_KEY, false, t('Afgeronde mails bewaren'), on => { if (!on) schedulePurge(500); }) : null,

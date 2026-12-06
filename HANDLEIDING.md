@@ -268,3 +268,8 @@ Open het overzicht en klik op het **schild-icoon** 🛡.
 - **Geen uitlegtekst meer** onder de knoppen ("Geef een status…", "Deadline, opmerking en aan wie…", "Deze mail heeft al de categorie…"). De gekozen status is gemarkeerd.
 - **Overzicht:** open, te laat en vandaag staan als één regel tekst in plaats van drie vakjes, en de filters zijn lichter en kleiner.
 - **Tabs:** slankere balk met één dunne lijn onder het actieve tabblad.
+
+## Nieuw in v1.22.0
+- **Eerdere opmerking terugzetten:** in het logboek staat bij elke eerdere opmerking naast Bewerken en Verwijderen een knop **Terugzetten als huidige opmerking**. De opmerking wordt dan de huidige; de opmerking die er stond gaat naar het logboek.
+- **Instelling voor opmerkingen in de lijst:** *Opmerking tonen in de lijst van het zijpaneel* (Instellingen, standaard aan). Zet je dit uit, dan is de lijst korter en past er meer in. Bij het detail en in het grote venster blijft de opmerking gewoon staan.
+- **Sorteerknop in het overzicht:** kies **Prioriteit** (te laat, vandaag, daarna de dagen die resteren, met groepen) of **Datum ontvangen** (nieuwste mail bovenaan, één lijst zonder groepen). Je keuze wordt onthouden.
