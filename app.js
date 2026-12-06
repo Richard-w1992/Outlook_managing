@@ -15,7 +15,7 @@
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
   const AUTO_DL_KEY = 'mijnOpvolging.autoDeadline';   /* standaard deadline per status (standaard uit) */
-  const VERSION = '1.18.1';
+  const VERSION = '1.19.0';
   const CHUNK = 24000;
   const DATA_VERSION = 2;
   const MAX_AUTO_SNAPS = 7;
@@ -173,7 +173,7 @@
     'Taal': 'Language', 'Automatisch (taal van Outlook)': 'Automatic (Outlook language)', 'Thema': 'Theme', 'Automatisch (volgt Outlook)': 'Automatic (follows Outlook)', 'Licht': 'Light', 'Donker': 'Dark',
     'Automatisch': 'Automatic', 'Opties': 'Options', 'Standaard deadline bij een nieuwe status': 'Default deadline for a new status',
     'Na een antwoord status naar "{s}"': 'After a reply, set status to "{s}"', 'Mail met een status-categorie vanzelf toevoegen': 'Automatically add emails with a status category',
-    'Afgeronde mails bewaren': 'Keep completed emails', 'Mailvoorbeeld tonen in het zijpaneel': 'Show email preview in the side pane', 'Klik op een mail in het overzicht opent hem ook in Outlook': 'Clicking an email in the overview also opens it in Outlook',
+    'Afgeronde mails bewaren': 'Keep completed emails', 'Wordt automatisch bewaard': 'Saved automatically', 'Schrijf hier wat je moet onthouden…': 'Write what you need to remember…', 'Mailvoorbeeld tonen in het zijpaneel': 'Show email preview in the side pane', 'Klik op een mail in het overzicht opent hem ook in Outlook': 'Clicking an email in the overview also opens it in Outlook',
     'Meerdere mails tegelijk werkt nog niet ({r}). Installeer de add-in opnieuw met de nieuwste manifest.xml.': 'Multiple emails at once does not work yet ({r}). Reinstall the add-in with the latest manifest.xml.',
     'Categorie verwijderen': 'Remove category', 'De categorie van deze mail verwijderen?': 'Remove the category from this email?',
     'De mail gaat uit je overzicht, inclusief opmerking en logboek.': 'The email leaves your overview, including note and log.', 'Categorie verwijderd': 'Category removed',
@@ -1499,8 +1499,8 @@
   function noteBox(it, wide) {
     const sess = { id: null, last: noteText(it) };
     let timer = null;
-    const st = h('span', { class: 'nsaved' + (wide ? '' : ' below') }, wide ? t('wordt automatisch bewaard') : null);
-    const okMsg = moved => { st.className = 'nsaved ok' + (wide ? '' : ' below'); st.innerHTML = ''; st.append(icon('check', 'sm'), moved ? t('Opgeslagen — vorige opmerking staat in het logboek') : t('Opgeslagen')); };
+    const st = h('span', { class: 'nsaved' }, icon('check', 'sm'), t('Wordt automatisch bewaard'));
+    const okMsg = moved => { st.className = 'nsaved ok'; st.innerHTML = ''; st.append(icon('check', 'sm'), moved ? t('Opgeslagen — vorige opmerking staat in het logboek') : t('Opgeslagen')); };
     const save = () => {
       clearTimeout(timer); const v = ta.value.trim(); if (v === sess.last) return;
       if (sess.id && it.note && it.note.id === sess.id) {
@@ -1514,14 +1514,14 @@
       sess.id = it.note ? it.note.id : null; sess.last = v; okMsg(sess.moved);
     };
     const grow = () => { ta.style.height = 'auto'; ta.style.height = Math.min(220, ta.scrollHeight + 2) + 'px'; };
-    const ta = h('textarea', { class: 'ta note1', rows: 1, 'aria-label': t('Opmerking'), placeholder: wide ? t('Opmerking toevoegen…') : t('Schrijf hier je opmerking…'), value: noteText(it),
+    const ta = h('textarea', { class: 'ta note1', rows: 1, 'aria-label': t('Opmerking'), placeholder: t('Schrijf hier wat je moet onthouden…'), value: noteText(it),
       oninput: () => { grow(); clearTimeout(timer); timer = setTimeout(save, 1000); },
       onblur: () => { const before = sess.last; save(); if (sess.last === before && !sess.id) return; setTimeout(() => { const a = document.activeElement; if (!POP && !document.querySelector('.overlay') && (!a || !/^(TEXTAREA|INPUT)$/.test(a.tagName))) render(); }, 350); },
       onkeydown: e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save(); } } });
     requestAnimationFrame(grow);
-    if (wide) return h('div', { class: 'curnote nw' }, icon('pen', 'sm'), ta, st);
-    return h('div', { class: 'curnote' },
-      h('div', { class: 'lab' }, t('Opmerking'), it.note ? h('em', null, t('bijgewerkt {t}', { t: fmtTs(it.note.ts).split(' · ').pop() })) : null),
+    return h('div', { class: 'curnote notecard' + (wide ? ' nw' : '') },
+      h('div', { class: 'nh' }, h('span', { class: 'nb' }, icon('pen', 'sm')), h('b', null, t('Opmerking')),
+        it.note ? h('em', null, t('bijgewerkt {t}', { t: tsPlain(it.note.ts) })) : null),
       ta, st);
   }
   /* Logboek: ingeklapt tot de laatste opmerking (paneel) of één regel (groot venster) */
@@ -1558,6 +1558,7 @@
     return h('div', { class: 'stack dp' },
       opts.banner || null,
       h('div', { class: 'dhead' }, h('h2', null, it.subject), h('div', { class: 'who' }, whoLine(it))),
+      noteBox(it, false),
       !done ? [
         h('div', { class: 'ctl2' },
           statusChips(it.type, k => (k === 'done' ? Act.done(it) : Act.setType(it, k)), true, () => Act.removeCategory(it)),
@@ -1570,7 +1571,6 @@
              : h('button', { class: 'b done pri', type: 'button', onclick: () => Act.done(it) }, icon('check'), t('Afgerond')),
         mailId ? h('button', { class: 'b', type: 'button', onclick: () => openMail(mailId) }, icon('open'), t('Open mail')) : null),
       h('button', { class: 'b del', type: 'button', 'data-act': 'del', onclick: () => Act.removeCategory(it) }, icon('trash'), t('Verwijderen')),
-      noteBox(it, false),
       logBox(it, false),
       opts.showOpen && lsGet(PANE_PREVIEW_KEY, true) ? mailReader(it) : null);
   }
@@ -1584,6 +1584,7 @@
       h('div', { class: 'dwh' },
         h('h2', null, it.subject),
         h('div', { class: 'meta' }, `${contactShort(it)} — ${sent ? t('verstuurd') : t('ontvangen')} ${tsPlain(it.mailDate)}` + (folder ? ' · ' + t(folder) : '') + (it.delegatedTo ? t(' · gedelegeerd aan {n}', { n: it.delegatedTo }) : '')),
+        noteBox(it, true),
         h('div', { class: 'tb' },
           !done ? [
             statusChips(it.type, k => (k === 'done' ? Act.done(it) : Act.setType(it, k)), true, () => Act.removeCategory(it)),
@@ -1596,7 +1597,6 @@
           mailId ? h('button', { class: 'b ghost', type: 'button', onclick: () => openMail(mailId) }, icon('open'), t('Open in Outlook')) : null,
           menuButton([['trash', t('Verwijderen uit overzicht'), () => Act.removeItem(it), true]])),
         !done && S(it.type).delegate ? delegatedField(it.delegatedTo, v => Act.setDelegated(it, v)) : null,
-        noteBox(it, true),
         logBox(it, true)),
       h('div', { class: 'dwm' }, mailReader(it, true)));
   }
@@ -1983,7 +1983,7 @@
       h('div', { class: 'mid' },
         h('div', { class: 's' }, listSubj(it.subject)),
         h('div', { class: 'c' }, who),
-        note ? h('div', { class: 'ln' }, icon('pen', 'sm'), note)
+        note ? h('div', { class: 'ln' }, icon('pen', 'sm'), h('span', { class: 'lnt' }, note))
           : state.wide && it.delegatedTo ? h('div', { class: 'ln' }, '→ ', t('gedelegeerd aan {n}', { n: it.delegatedTo })) : null),
       h('div', { class: 'right' }, dueBlock(it)), qa);
   }

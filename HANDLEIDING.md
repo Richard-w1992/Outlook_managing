@@ -250,3 +250,9 @@ Open het overzicht en klik op het **schild-icoon** 🛡.
 
 ## Nieuw in v1.18.1
 - **Mailvoorbeeld in het zijpaneel is weer terug**, zoals het was, maar nu als instelling: **Instellingen → Mailvoorbeeld tonen in het zijpaneel** (standaard aan). Zet je dit uit, dan staat er alleen nog een voorbeeld in het grote overzicht.
+
+## Nieuw in v1.19.0 — opvallende opmerking
+- De **opmerking** is nu een eigen kaart met een warme gele tint en een gele rand links, zodat hij opvalt.
+- Hij staat **bovenaan het detail**, direct onder het onderwerp, in het paneel en in het grote venster. Je ziet je opmerking dus meteen als je een mail opent.
+- In het kaartje staat "Opmerking" met wanneer hij is bijgewerkt, daaronder je tekst in een groter lettertype, en onderaan dat hij automatisch wordt bewaard.
+- In de **lijst** staat de opmerking van een mail in een klein geel kaartje in plaats van grijze tekst, zodat je in één oogopslag ziet welke mails een opmerking hebben.
