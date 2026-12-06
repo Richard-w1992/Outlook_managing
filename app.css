@@ -794,3 +794,14 @@ button:disabled{cursor:not-allowed}
 .it .ln{width:fit-content;max-width:100%;min-width:0;background:var(--nc);border:1px solid var(--ns);border-left:3px solid var(--nb);border-radius:6px;padding:2px 8px;margin-top:4px;color:var(--nt)}
 .it .ln svg{color:var(--nbadgefg);opacity:1}
 .it .ln .lnt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* v1.20.0: help bij instellingen en melding nieuwe versie */
+.helplbl{display:flex;align-items:center;gap:8px}
+.helpbtn{width:20px;height:20px;border-radius:50%;border:1px solid var(--st2);background:var(--bg);color:var(--t2);font-size:12px;line-height:1;cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center}
+.helpbtn:hover,.helpbtn.on{background:var(--sel-bg);border-color:var(--sel-st);color:var(--sel-fg)}
+.helpbox{display:flex;flex-direction:column;gap:10px;padding:10px 12px;border:1px solid var(--info-st);background:var(--info-bg);color:var(--info-fg);border-radius:8px;font-size:12px;line-height:1.45}
+.helpbox .hr{display:flex;flex-direction:column;gap:2px}
+.helpbox .hr b{font-weight:600}
+.updbar{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;font-size:12px;color:var(--info-fg);background:var(--info-bg);border-bottom:1px solid var(--info-st)}
+.updbar span{flex:1;min-width:0}
+.updbar .iconbtn{width:24px;height:24px;color:var(--info-fg)}

@@ -256,3 +256,9 @@ Open het overzicht en klik op het **schild-icoon** 🛡.
 - Hij staat **bovenaan het detail**, direct onder het onderwerp, in het paneel en in het grote venster. Je ziet je opmerking dus meteen als je een mail opent.
 - In het kaartje staat "Opmerking" met wanneer hij is bijgewerkt, daaronder je tekst in een groter lettertype, en onderaan dat hij automatisch wordt bewaard.
 - In de **lijst** staat de opmerking van een mail in een klein geel kaartje in plaats van grijze tekst, zodat je in één oogopslag ziet welke mails een opmerking hebben.
+
+## Nieuw in v1.20.0
+- **Help bij Instellingen:** klik op het **?** naast *Opties* en je ziet per vinkje wat het doet. Klik nogmaals op het ? om het weer te sluiten.
+- **Logboek bewaart alleen nog opmerkingen.** Systeemregels (status gewijzigd, afgerond, antwoord ontvangen enz.) worden niet meer opgeslagen. Dat bespaart ruimte in je 32 kB-synchronisatie. Het vinkje *Alleen opmerkingen* is daardoor weg. Bij de eerste start na de update worden de oude systeemregels opgeruimd; er wordt eerst een momentopname gemaakt (Instellingen → Back-up en herstel). Je opmerkingen blijven allemaal staan.
+- **Melding bij een nieuwe versie:** de add-in kijkt (hooguit één keer per uur) of er een nieuwere versie op de site staat. Dan zie je een blauwe balk bovenin het paneel én een melding in Outlook zelf, met het versienummer. Sluit Outlook helemaal af en open het opnieuw om te updaten. Je kunt de melding wegklikken met het kruisje; bij de volgende versie komt hij weer. Er gaat geen mailinformatie mee: alleen het bestand version.json wordt opgehaald.
+- **Pijltje voor het grote venster** staat nu ook bij **Deze mail**, naast het tandwiel.

@@ -95,7 +95,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await p.evaluate(d => window.__selectItem(d), { itemId: 'reply-1', conversationId: 'conv-1', subject: 'RE: Offerte project Zonnepark', from: JAN, to: [ME], date: iso(5), categories: ['Antwoord verwacht'] });
   await p.waitForTimeout(300);
   check(await p.locator('.bar.ok', { hasText: 'antwoord waarop je wachtte' }).count() === 1, 'melding "dit is het antwoord waarop je wachtte"');
-  check((await items(p))[0].log.some(e => e.kind === 'reply'), 'logboek: antwoord ontvangen');
+  check((await items(p))[0].seenReplies.includes('reply-1') && (await items(p))[0].log.every(e => e.kind === 'note'), 'antwoord onthouden, maar niet in het logboek (alleen opmerkingen)');
   its = await items(p);
   check(its[0].type === 'actie' && its[0].deadline === workdays(1) && its[0].replyPending, 'antwoord binnen: status naar Actie met deadline 1 werkdag');
   check(await p.locator('.bar.ok', { hasText: 'Status is nu Actie' }).count() === 1, 'melding noemt de nieuwe status');
@@ -123,14 +123,11 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await p.locator('.ev.note .acts button[title="Bewerken"]').first().click();
   await p.locator('.ev textarea').fill('Prijs is 8% hoger (bevestigd).');
   await p.click('.ev button:has-text("Opslaan")'); await p.waitForTimeout(100);
-  check(await p.locator('.loghead input[type=checkbox]').isChecked() && await p.locator('.ev.sys').count() === 0 && await p.locator('.ev.note').count() >= 1, 'logboek: standaard alleen opmerkingen');
-  await p.locator('.loghead input[type=checkbox]').uncheck(); await p.waitForTimeout(100);
-  check(await p.locator('.ev.sys, .ev.reply').count() > 0, 'vinkje uit: hele logboek zichtbaar');
-  await p.locator('.loghead input[type=checkbox]').check(); await p.waitForTimeout(100);
+  check(await p.locator('.loghead input[type=checkbox]').count() === 0 && await p.locator('.ev.sys, .ev.reply').count() === 0 && await p.locator('.ev.note').count() >= 1, 'logboek: alleen opmerkingen, geen vinkje meer');
   check((await items(p))[0].log.some(e => e.kind === 'note' && e.edited && e.text.includes('bevestigd')), 'eerdere opmerking bewerkt');
   await p.evaluate(d => window.__selectItem(d), { itemId: 'reply-1', conversationId: 'conv-1', subject: 'RE: Offerte project Zonnepark', from: JAN, to: [ME], date: iso(5), categories: ['Antwoord verwacht'] });
   await p.waitForTimeout(200);
-  check((await items(p))[0].log.filter(e => e.kind === 'reply').length === 1, 'antwoord niet dubbel gelogd');
+  check((await items(p))[0].seenReplies.filter(x => x === 'reply-1').length === 1, 'antwoord niet dubbel verwerkt');
 
   /* 4. Inboxmail: direct status kiezen ------------------------------ */
   console.log('4. Nieuwe mail in Postvak IN markeren');
@@ -198,7 +195,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await p.evaluate(d => window.__selectItem(d), { itemId: 'in-4', subject: 'Budget 2027', from: SANNE, to: [ME], date: iso(-20), categories: ['Wacht op info'] });
   await p.waitForTimeout(250);
   const bud = (await items(p)).find(i => i.subject === 'Budget 2027');
-  check(bud && bud.type === 'antwoord' && bud.log.some(e => /via categorie in Outlook/.test(e.text)), 'categorie gezet in Outlook (lint/rechtermuisklik): mail staat vanzelf in het overzicht');
+  check(bud && bud.type === 'antwoord' && bud.log.every(e => e.kind === 'note'), 'categorie gezet in Outlook (lint/rechtermuisklik): mail staat vanzelf in het overzicht');
   check(await ddVal(p, 'Status') === 'antwoord' && await p.locator('.curnote').count() === 1, 'paneel toont de mail met status Antwoord verwacht');
   { const cw = await p.evaluate(() => window.__CALLS); check(cw.some(c => c[0] === 'cat-' && c[1].includes('Wacht op info')) && cw.some(c => c[0] === 'cat+' && c[1][0] === 'Antwoord verwacht'), 'mail krijgt categorie Antwoord verwacht i.p.v. Wacht op info'); }
   /* categorie kiezen terwijl de mail al open staat: paneel pakt het op zonder opnieuw te klikken */
@@ -359,7 +356,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   const bpath = path.join(require('os').tmpdir(), dl.suggestedFilename());
   await dl.saveAs(bpath);
   const backup = JSON.parse(fs.readFileSync(bpath, 'utf8'));
-  check(dl.suggestedFilename().startsWith('mijn-opvolging-backup-') && Object.keys(backup.data.items).length === total && backup.format === 2, `back-upbestand met alle ${total} mails`);
+  check(dl.suggestedFilename().startsWith('mijn-opvolging-backup-') && Object.keys(backup.data.items).length === total && backup.format === 3, `back-upbestand met alle ${total} mails`);
   check(!!(await data(p)).lastBackup, 'datum laatste back-up opgeslagen');
   await p.click('button:has-text("Kopiëren")'); await p.waitForTimeout(150); await okModal(p); await p.waitForTimeout(200);
   check((await p.evaluate(() => navigator.clipboard.readText())).includes('"app": "mijn-opvolging"'), 'back-up gekopieerd naar klembord');
@@ -428,11 +425,11 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   p = await open('read', null);
   await p.evaluate(() => {
     localStorage.setItem('mijnOpvolging.v1', JSON.stringify({ items: { old1: { id: 'old1', type: 'wacht', status: 'open', subject: 'Oud', direction: 'verstuurd', contacts: [], mailDate: new Date().toISOString(), deadline: null, itemIds: [], log: [
-      { id: 'a', ts: '2026-11-02T10:00:00Z', kind: 'note', text: 'nieuwste' }, { id: 'b', ts: '2026-11-01T10:00:00Z', kind: 'note', text: 'oudste' }], created: '2026-11-01T09:00:00Z' } } }));
+      { id: 'a', ts: '2026-11-02T10:00:00Z', kind: 'note', text: 'nieuwste' }, { id: 'b', ts: '2026-11-01T10:00:00Z', kind: 'note', text: 'oudste' }, { id: 'c', ts: '2026-11-01T11:00:00Z', kind: 'reply', text: 'Antwoord ontvangen van X', ref: 'm-old' }, { id: 'd', ts: '2026-11-01T12:00:00Z', kind: 'type', text: 'Status gewijzigd' }], created: '2026-11-01T09:00:00Z' } } }));
   });
   await p.reload(); await p.waitForSelector('#app .topnav'); await p.waitForTimeout(100);
   const mig = (await items(p))[0];
-  check(mig.type === 'antwoord' && mig.note.text === 'nieuwste' && mig.log.length === 1, 'oude "wacht" wordt "Antwoord verwacht", nieuwste opmerking naar het veld');
+  check(mig.type === 'antwoord' && mig.note.text === 'nieuwste' && mig.log.length === 1 && mig.seenReplies.includes('m-old'), 'oude "wacht" wordt "Antwoord verwacht", nieuwste opmerking naar het veld, systeemregels uit het logboek');
   check((await p.evaluate(() => JSON.parse(localStorage.getItem('mijnOpvolging.snapshots') || '[]'))).some(s => s.reason.startsWith('Voor update')), 'momentopname vóór de omzetting');
   await p.close();
 
@@ -447,21 +444,20 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await pick(p, 'Thema', 'dark');
   check(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'thema handmatig op donker');
   await pick(p, 'Thema', 'auto');
-  check(await p.locator('text=Versie 1.19.0').count() === 1, 'versienummer zichtbaar in Instellingen');
+  check(await p.locator('text=Versie 1.20.0').count() === 1, 'versienummer zichtbaar in Instellingen');
   /* taal */
   await pick(p, 'Taal', 'en');
   check(await p.locator('h3', { hasText: 'Settings' }).count() === 1 && await p.locator('button.dd[aria-label="Language"]').count() === 1, 'taal Engels: instellingen in het Engels');
   await p.click('.topnav .tab:has-text("Overview")'); await p.waitForTimeout(100);
   await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('mijnOpvolging.v1')); const now = Date.now();
     d.items.en1 = { id: 'en1', type: 'antwoord', status: 'open', subject: 'English test', direction: 'verstuurd', contacts: [{ name: 'Piet', email: 'p@x.nl' }], mailDate: new Date(now).toISOString(), deadline: null, itemIds: [], mainItemId: 'm-en1', note: null, delegatedTo: '',
-      log: [{ id: 'l1', ts: new Date(now).toISOString(), kind: 'deadline', text: 'Deadline ingesteld: wo 9 dec' }], created: new Date(now).toISOString(), updated: new Date(now).toISOString() };
+      log: [{ id: 'l1', ts: new Date(now).toISOString(), kind: 'note', text: 'Eigen opmerking blijft staan' }], created: new Date(now).toISOString(), updated: new Date(now).toISOString() };
     localStorage.setItem('mijnOpvolging.v1', JSON.stringify(d)); });
   await p.reload(); await p.waitForSelector('#app .topnav'); await p.waitForTimeout(150);
   check(await p.locator('.filter', { hasText: 'Overdue' }).count() === 1 && await p.locator('.grp', { hasText: 'No deadline' }).count() === 1, 'overzicht in het Engels');
   await p.click('.it:has-text("English test")'); await p.waitForTimeout(100);
   await p.click('.logbox .lx'); await p.waitForTimeout(100);
-  await p.locator('.loghead input[type=checkbox]').uncheck(); await p.waitForTimeout(100);
-  check(await p.locator('.ev .tx', { hasText: 'Deadline set: Wed 9 Dec' }).count() === 1, 'oude logregel wordt in het Engels getoond');
+  check(await p.locator('.loghead b', { hasText: 'Log' }).count() === 1 && await p.locator('.ev.note', { hasText: 'Eigen opmerking blijft staan' }).count() === 1, 'logboek in het Engels, eigen tekst ongewijzigd');
   check(await p.locator('.it, h2', { hasText: 'English test' }).count() >= 1 && await p.locator('button:has-text("Done")').count() >= 1, 'knoppen in het Engels, eigen tekst ongewijzigd');
   await p.click('button[aria-label="Settings"]'); await p.waitForTimeout(100);
   await pick(p, 'Language', 'nl');
@@ -695,7 +691,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
     const mi = await items(q);
     check(mi.length === 3 && mi.every(i => i.type === 'actie' && i.deadline === workdays(3)), 'alle 3 mails op Actie met standaard deadline');
     check(mi.find(i => i.subject === 'Offerte schoonmaak').direction === 'verstuurd' && mi.find(i => i.subject === 'Uitnodiging training').contacts[0].email === JAN.emailAddress, 'afzender en richting goed overgenomen');
-    check(mi.find(i => i.subject === 'Notulen MT').log.some(e => /Antwoord verwacht → Actie/.test(e.text)), 'bestaande mail: statuswissel in logboek');
+    check(mi.find(i => i.subject === 'Notulen MT').log.every(e => e.kind === 'note'), 'bestaande mail: statuswissel niet in logboek');
     const loaded = await q.evaluate(() => window.__LOADED);
     check(['mm-1', 'mm-2', 'mm-3'].every(id => (loaded[id] || []).includes('Actie') && !(loaded[id] || []).includes('Antwoord verwacht')), 'categorie Actie op alle geselecteerde mails gezet');
     const calls = await q.evaluate(() => window.__CALLS);
@@ -891,6 +887,40 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
     await mark(q, 'actie');
     check((await items(q))[0].deadline === workdays(3), 'aangezet: weer standaard deadline van 3 werkdagen');
     await c.close();
+  }
+
+  /* 20. Help, nieuwe versie en groot venster vanaf Deze mail ------------ */
+  console.log('20. Help bij instellingen, melding nieuwe versie, groot venster');
+  {
+    const c = await browser.newContext({ reducedMotion: 'reduce', locale: 'nl-NL', viewport: { width: 360, height: 820 } }, false);
+    await c.route('**/office.js', r => r.fulfill({ contentType: 'application/javascript', body: MOCK }));
+    await c.route('**/version.json*', r => r.fulfill({ contentType: 'application/json', body: '{ "version": "9.9.9" }' }));
+    const q = await c.newPage(); q.on('pageerror', e => errors.push(e.message)); q.on('dialog', d => d.accept());
+    const m = { itemId: 'hv-1', conversationId: 'chv-1', subject: 'Help en versie', from: JAN, to: [ME], date: iso(-20) };
+    await q.addInitScript(cfg => { window.__MOCK = cfg; }, { me: ME.emailAddress, item: m, master: MASTER });
+    await q.goto(`${BASE}app.html?mode=read`); await q.waitForSelector('#app .topnav'); await q.waitForTimeout(200);
+    check(await q.locator('.tab.on', { hasText: 'Deze mail' }).count() === 1 && await q.locator('button[title="Groot venster"]').count() === 1, 'pijltje voor groot venster ook bij Deze mail');
+    await q.waitForSelector('.updbar', { timeout: 6000 }).catch(() => {});
+    check(await q.locator('.updbar', { hasText: '9.9.9' }).count() === 1 && await q.locator('.updbar', { hasText: '1.20.0' }).count() === 1, 'melding nieuwe versie met versienummers in het paneel');
+    check(await q.evaluate(() => /9\.9\.9/.test(window.__NOTICE || '')), 'melding nieuwe versie ook als balk in Outlook');
+    await shot(q, '23-nieuwe-versie.png');
+    await q.locator('.updbar button').click(); await q.waitForTimeout(150);
+    check(await q.locator('.updbar').count() === 0 && await q.evaluate(() => !window.__NOTICE), 'melding weggeklikt in paneel en Outlook');
+    await q.click('button[aria-label="Instellingen"]'); await q.waitForTimeout(150);
+    check(await q.locator('.helpbox').count() === 0, 'help standaard dicht');
+    await q.locator('.helpbtn').click(); await q.waitForTimeout(120);
+    check(await q.locator('.helpbox .hr').count() >= 6, 'help legt elk vinkje uit');
+    await shot(q, '24-help.png');
+    await q.locator('.helpbtn').click(); await q.waitForTimeout(100);
+    check(await q.locator('.helpbox').count() === 0, 'help weer dicht');
+    await c.close();
+    const c2 = await browser.newContext({ reducedMotion: 'reduce', locale: 'nl-NL', viewport: { width: 360, height: 820 } }, false);
+    await c2.route('**/office.js', r => r.fulfill({ contentType: 'application/javascript', body: MOCK }));
+    const q2 = await c2.newPage(); q2.on('pageerror', e => errors.push(e.message));
+    await q2.addInitScript(cfg => { window.__MOCK = cfg; }, { me: ME.emailAddress, item: m, master: MASTER });
+    await q2.goto(`${BASE}app.html?mode=read`); await q2.waitForSelector('#app .topnav'); await q2.waitForTimeout(3800);
+    check(await q2.locator('.updbar').count() === 0, 'geen melding als je al de nieuwste versie hebt');
+    await c2.close();
   }
 
     const unit = await (await open('read', null)).evaluate(() => {

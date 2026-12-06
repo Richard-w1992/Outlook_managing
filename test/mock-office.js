@@ -34,15 +34,15 @@
       },
     };
     item._cats = cats;
+    item.notificationMessages = {
+      replaceAsync: (k, v, cb) => { log.push(['notify', k, v.message]); window.__NOTICE = v.message; ok(cb); },
+      removeAsync: (k, cb) => { log.push(['notify-', k]); window.__NOTICE = null; ok(cb); },
+    };
     if (def.compose) {
       if (!def.keepProps) { const all = store(); delete all.draft; saveStore(all); }  /* een nieuw concept heeft geen eigen eigenschappen */
       item.itemId = undefined;
       item.subject = { getAsync: cb => ok(cb, def.subject) };
       item.to = { getAsync: cb => ok(cb, def.to || []) };
-      item.notificationMessages = {
-        replaceAsync: (k, v, cb) => { log.push(['notify', k, v.message]); window.__NOTICE = v.message; ok(cb); },
-        removeAsync: (k, cb) => { log.push(['notify-', k]); window.__NOTICE = null; ok(cb); },
-      };
       item.saveAsync = cb => { log.push(['save']); ok(cb, 'draft-id'); };
     }
     return item;

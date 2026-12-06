@@ -15,9 +15,9 @@
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
   const AUTO_DL_KEY = 'mijnOpvolging.autoDeadline';   /* standaard deadline per status (standaard uit) */
-  const VERSION = '1.19.0';
+  const VERSION = '1.20.0';
   const CHUNK = 24000;
-  const DATA_VERSION = 2;
+  const DATA_VERSION = 3;
   const MAX_AUTO_SNAPS = 7;
   const MAX_MANUAL_SNAPS = 3;
   const BACKUP_REMIND_DAYS = 7;
@@ -180,6 +180,7 @@
     'Uit je overzicht gehaald. De categorie staat nog op de mail; haal hem daar weg in Outlook.': 'Removed from your overview. The category is still on the email; remove it there in Outlook.',
     'Beheer': 'Manage', 'Versie {v}': 'Version {v}', 'Statussen toevoegen, hernoemen en koppelen aan categorieën': 'Add, rename and link statuses to categories', 'Back-up maken en terugzetten': 'Make a backup and restore',
     'De knoppen in het lint volgen altijd de taal van Outlook.': 'The ribbon buttons always follow the Outlook language.', 'Taal: {l}': 'Language: {l}', 'Thema: {l}': 'Theme: {l}',
+    'Uitleg bij de opties': 'Help for the options', 'Kies je een status met een termijn, dan vult de add-in zelf een deadline in (aantal werkdagen vanaf vandaag). Uit: je kiest de deadline altijd zelf.': 'If you pick a status with a time limit, the add-in fills in a deadline itself (a number of working days from today). Off: you always choose the deadline yourself.', 'Komt er antwoord op een mail waarop je wacht, dan springt de status vanzelf naar deze status, omdat de bal weer bij jou ligt.': 'When a reply arrives to an email you were waiting on, the status switches to this status automatically, because the ball is back in your court.', 'Geef je een mail in Outlook zelf een categorie die bij een status hoort, dan komt hij ook vanzelf in je overzicht. Uit: alleen via de knoppen in deze add-in.': 'If you give an email a category in Outlook that belongs to a status, it also lands in your overview automatically. Off: only via the buttons in this add-in.', 'Toont onder een mail in het overzicht een voorbeeld van de inhoud. Externe afbeeldingen worden nooit geladen.': 'Shows a preview of the content under an email in the overview. External images are never loaded.', 'Een klik op een mail in je overzicht opent die mail ook in een apart Outlook-venster.': 'Clicking an email in your overview also opens that email in a separate Outlook window.', 'Uit: een mail die je afrondt verdwijnt na korte tijd uit je overzicht, met opmerking en logboek. Aan: hij blijft staan onder Afgerond (kost wel opslagruimte).': 'Off: an email you complete disappears from your overview shortly after, with note and log. On: it stays under Completed (this does use storage).', 'Bewaart een compacte kopie van je gegevens (maximaal 32 kB) in je eigen mailbox, zodat je overzicht ook op een andere computer of in Outlook op het web klopt. Er gaat niets naar een externe server.': 'Stores a compact copy of your data (maximum 32 kB) in your own mailbox, so your overview is also correct on another computer or in Outlook on the web. Nothing is sent to an external server.', 'Nieuwe versie {v} beschikbaar (jij hebt {c}). Sluit Outlook helemaal af en open het opnieuw om te updaten.': 'New version {v} available (you have {c}). Close Outlook completely and reopen it to update.', 'Sluiten': 'Close',
   };
   /* Logboekregels worden in het Nederlands bewaard en bij tonen vertaald */
   const EN_LOG = [
@@ -221,7 +222,7 @@
   const savedTab = (() => { try { return localStorage.getItem(TAB_KEY); } catch (e) { return null; } })();
   const state = {
     tab: MODE === 'dialog' ? 'overzicht' : (params.get('tab') || savedTab || 'mail'),
-    ctx: null, ctxCats: [], filter: 'open', search: '', selectedId: null, onlyNotes: (() => { try { return localStorage.getItem('mijnOpvolging.onlyNotes') !== 'false'; } catch (e) { return true; } })(),
+    ctx: null, ctxCats: [], filter: 'open', search: '', selectedId: null, 
     view: 'list', editingNote: null, restore: null, wide: MODE === 'dialog',
     compose: null, form: null, statusFilter: '', folder: MODE === 'dialog' ? (params.get('folder') || '') : '', editStatus: null,
   };
@@ -539,6 +540,16 @@
     for (const it of Object.values(d.items || {})) if (it.type === 'opmerking') { it.type = 'actie'; it.catFix = true; it.updated = now; n++; }
     return n;
   }
+  /* Het logboek bewaart alleen opmerkingen; verwijzingen naar al verwerkte antwoorden gaan naar seenReplies */
+  function slimItem(it) {
+    if (!Array.isArray(it.log)) return it;
+    if (it.log.some(e => e.kind !== 'note')) {
+      const refs = it.log.filter(e => (e.kind === 'reply' || e.kind === 'mail') && e.ref).map(e => e.ref);
+      it.seenReplies = [...new Set([...(it.seenReplies || []), ...refs])].slice(-40);
+      it.log = it.log.filter(e => e.kind === 'note');
+    }
+    return it;
+  }
   function migrate(data) {
     if (!data || !data.items) return data;
     if (!Array.isArray(data.statuses) || !data.statuses.length) data.statuses = clone(DEFAULT_STATUSES);
@@ -554,6 +565,7 @@
         it.note = i >= 0 ? it.log.splice(i, 1)[0] : null;
       }
       if (it.delegatedTo == null) it.delegatedTo = '';
+      slimItem(it);
     }
     data.version = DATA_VERSION;
     return data;
@@ -694,7 +706,7 @@
       d.deleted = Object.assign({}, remote.del || {}, d.deleted || {});
       for (const [id, ts] of Object.entries(d.deleted)) { const it = d.items[id]; if (it && (it.updated || '') <= ts) { delete d.items[id]; changed++; } }
       if (remote.statuses && (remote.statusesUpdated || '') > (d.statusesUpdated || '')) { d.statuses = remote.statuses; d.statusesUpdated = remote.statusesUpdated; changed++; }
-      for (const r of Object.values(remote.items)) r.type = TYPE_MIGRATE[r.type] || r.type;
+      for (const r of Object.values(remote.items)) { r.type = TYPE_MIGRATE[r.type] || r.type; slimItem(r); }
       for (const r of Object.values(remote.items)) {
         if (d.deleted[r.id] && d.deleted[r.id] >= (r.updated || '')) continue;
         const cur = d.items[r.id];
@@ -738,6 +750,7 @@
       it.status = it.status === 'afgerond' ? 'afgerond' : 'open';
       if (!isStr(it.type)) it.type = 'actie';
       it.log = Array.isArray(it.log) ? it.log.filter(e => e && typeof e === 'object' && !Array.isArray(e) && isStr(e.ts) && !isNaN(Date.parse(e.ts)) && isStr(e.kind) && isStr(e.text)) : [];
+      it.seenReplies = Array.isArray(it.seenReplies) ? it.seenReplies.filter(isStr).slice(-40) : []; slimItem(it);
       it.contacts = Array.isArray(it.contacts) ? it.contacts.filter(c => c && typeof c === 'object').map(c => ({ name: isStr(c.name) ? c.name : '', email: isStr(c.email) ? c.email : '' })) : [];
       it.itemIds = Array.isArray(it.itemIds) ? it.itemIds.filter(isStr) : [];
       for (const f of ['mainItemId', 'replyItemId', 'conversationId', 'mailDate', 'doneAt', 'created', 'updated', 'direction', 'role', 'catSynced']) if (it[f] != null && !isStr(it[f])) it[f] = null;
@@ -973,7 +986,7 @@
   /* Status na een ontvangen antwoord: Actie (of de eerste status die niet wacht) */
   const replyTarget = () => (STATUS.actie && !STATUS.actie.hidden ? 'actie' : (visibleStatuses().find(st => !st.waits && st.days) || {}).key);
   const roleOfItem = it => it.role || (it.direction === 'verstuurd' ? 'sent' : 'to');
-  function addLog(it, kind, text, extra) { it.log = it.log || []; it.log.unshift(Object.assign({ id: uid(), ts: new Date().toISOString(), kind, text }, extra || {})); }
+  function addLog(it, kind, text, extra) { if (kind !== 'note') return; it.log = it.log || []; it.log.unshift(Object.assign({ id: uid(), ts: new Date().toISOString(), kind, text }, extra || {})); }
   const sortLog = it => it.log.sort((a, b) => b.ts.localeCompare(a.ts));
 
   function findForMail(ctx) {
@@ -1059,10 +1072,11 @@
     if (ctx.itemId && !(it.itemIds || []).includes(ctx.itemId)) { it.itemIds = [...(it.itemIds || []), ctx.itemId]; changed = true; }
     if (ctx.itemId && !it.mainItemId && ((ctx.isSent && it.direction === 'verstuurd') || (!ctx.isSent && it.direction === 'ontvangen'))) { it.mainItemId = ctx.itemId; changed = true; }
     /* Nieuwe mail van iemand anders in dit gesprek */
-    const fresh = !ctx.isSent && ctx.itemId && ctx.date > it.created && !(it.log || []).some(e => (e.kind === 'reply' || e.kind === 'mail') && e.ref === ctx.itemId);
+    const fresh = !ctx.isSent && ctx.itemId && ctx.date > it.created && !(it.seenReplies || []).includes(ctx.itemId);
     if (fresh) {
       const who = (ctx.from && (ctx.from.displayName || ctx.from.emailAddress)) || 'onbekend';
       const waits = S(it.type).waits && it.status === 'open';
+      it.seenReplies = [...(it.seenReplies || []), ctx.itemId].slice(-40);
       addLog(it, waits ? 'reply' : 'mail', waits ? `Antwoord ontvangen van ${who}` : `Nieuwe mail van ${who} in dit gesprek`, { ref: ctx.itemId, ts: ctx.date });
       sortLog(it);
       if (waits) {
@@ -1429,16 +1443,13 @@
 
   const EV_ICON = { note: 'note', sent: 'send', reply: 'inbox', mail: 'inbox', deadline: 'cal', done: 'check', reopen: 'undo', type: 'tag', created: 'tag', delegate: 'user' };
   function logView(it, onCollapse) {
-    const entries = (it.log || []).filter(e => !state.onlyNotes || e.kind === 'note');
-    const noteCount = (it.log || []).filter(e => e.kind === 'note').length;
+    const entries = (it.log || []).filter(e => e.kind === 'note');
     return h('div', { class: 'stack', style: 'gap:10px' },
-      h('div', { class: 'loghead' }, h('b', null, t('Logboek')), h('span', { class: 'cnt' }, String((it.log || []).length)),
+      h('div', { class: 'loghead' }, h('b', null, t('Logboek')), h('span', { class: 'cnt' }, String(entries.length)),
         h('span', { style: 'flex:1' }),
-        h('label', { class: 'cb' }, h('input', { type: 'checkbox', checked: state.onlyNotes, 'aria-label': t('Alleen opmerkingen'),
-          onchange: e => { state.onlyNotes = e.target.checked; lsSet('mijnOpvolging.onlyNotes', state.onlyNotes); render(); } }), t('Alleen opmerkingen ({n})', { n: noteCount })),
         onCollapse ? h('button', { class: 'lx', type: 'button', onclick: onCollapse }, t('Inklappen'), ' ▴') : null),
       entries.length ? h('div', { class: 'tl' }, entries.map(e => logEntry(it, e))) :
-        h('div', { class: 'hint' }, state.onlyNotes ? t('Nog geen eerdere opmerkingen.') : t('Het logboek is nog leeg.')));
+        h('div', { class: 'hint' }, t('Nog geen eerdere opmerkingen.')));
   }
   function logEntry(it, e) {
     const isNote = e.kind === 'note';
@@ -1526,15 +1537,15 @@
   }
   /* Logboek: ingeklapt tot de laatste opmerking (paneel) of één regel (groot venster) */
   function logBox(it, wide) {
-    const log = it.log || [];
+    const log = (it.log || []).filter(e => e.kind === 'note');
     if (state.logOpen === it.id) return h('div', { class: 'logbox open' }, logView(it, () => { state.logOpen = null; render(); }));
-    const notes = log.filter(e => e.kind === 'note');
+    const notes = log;
     const open = () => { state.logOpen = it.id; render(); };
     if (wide) {
       const last = log[0];
       return h('button', { class: 'logbox line', type: 'button', onclick: open },
         h('b', null, t('Logboek')), h('span', { class: 'cnt' }, String(log.length)), h('span', { class: 'tri' }, '▸'),
-        last ? h('span', { class: 'lt' }, (last.kind === 'note' ? last.text : tLog(last.text).replace(/\s+\|\s+[^·]+$/, '')) + ' · ' + tsPlain(last.ts)) : h('span', { class: 'lt' }, t('nog leeg')),
+        last ? h('span', { class: 'lt' }, last.text + ' · ' + tsPlain(last.ts)) : h('span', { class: 'lt' }, t('nog leeg')),
         h('span', { class: 'lx' }, ' — ' + t('klik om uit te klappen')));
     }
     const last = notes[0] || null;
@@ -2118,6 +2129,19 @@
   /* ------------------------------------------------------------------ */
   /* Weergave: Instellingen                                              */
   /* ------------------------------------------------------------------ */
+  function settingsHelp() {
+    const rows = [
+      [t('Standaard deadline bij een nieuwe status'), t('Kies je een status met een termijn, dan vult de add-in zelf een deadline in (aantal werkdagen vanaf vandaag). Uit: je kiest de deadline altijd zelf.')],
+      [t('Na een antwoord status naar "{s}"', { s: S(replyTarget()).label }), t('Komt er antwoord op een mail waarop je wacht, dan springt de status vanzelf naar deze status, omdat de bal weer bij jou ligt.')]]
+    if (MODE === 'read') rows.push(
+      [t('Mail met een status-categorie vanzelf toevoegen'), t('Geef je een mail in Outlook zelf een categorie die bij een status hoort, dan komt hij ook vanzelf in je overzicht. Uit: alleen via de knoppen in deze add-in.')],
+      [t('Mailvoorbeeld tonen in het zijpaneel'), t('Toont onder een mail in het overzicht een voorbeeld van de inhoud. Externe afbeeldingen worden nooit geladen.')],
+      [t('Klik op een mail in het overzicht opent hem ook in Outlook'), t('Een klik op een mail in je overzicht opent die mail ook in een apart Outlook-venster.')],
+      [t('Afgeronde mails bewaren'), t('Uit: een mail die je afrondt verdwijnt na korte tijd uit je overzicht, met opmerking en logboek. Aan: hij blijft staan onder Afgerond (kost wel opslagruimte).')]);
+    if (Sync.available()) rows.push([t('Synchroniseren via je mailbox'), t('Bewaart een compacte kopie van je gegevens (maximaal 32 kB) in je eigen mailbox, zodat je overzicht ook op een andere computer of in Outlook op het web klopt. Er gaat niets naar een externe server.')]);
+    return h('div', { class: 'helpbox', role: 'note' }, rows.map(r => h('div', { class: 'hr' }, h('b', null, r[0]), h('span', null, r[1]))));
+  }
+
   function settingsView() {
     const lang = lsGet(LANG_KEY, 'auto'), theme = lsGet(THEME_KEY, 'auto');
     const go = (tab, view) => { state.tab = tab; state.view = view; render(); };
@@ -2137,7 +2161,10 @@
           h('div', { class: 'field' }, h('span', { class: 'lbl' }, t('Thema')),
             dropdown({ label: t('Thema'), value: theme, cls: 'wide', options: [{ value: 'auto', label: t('Automatisch') }, { value: 'light', label: t('Licht') }, { value: 'dark', label: t('Donker') }],
               onChange: v => { transition(() => { lsSet(THEME_KEY, v); applyTheme(); lastKey = screenKey(); renderNow(); }); } }))),
-        h('div', { class: 'field setopts' }, h('span', { class: 'lbl' }, t('Opties')),
+        h('div', { class: 'field setopts' }, h('span', { class: 'lbl helplbl' }, t('Opties'),
+            h('button', { class: 'helpbtn' + (state.helpOpen ? ' on' : ''), type: 'button', title: t('Uitleg bij de opties'), 'aria-label': t('Uitleg bij de opties'), 'aria-expanded': state.helpOpen ? 'true' : 'false',
+              onclick: () => { state.helpOpen = !state.helpOpen; render(); } }, '?')),
+          state.helpOpen ? settingsHelp() : null,
           opt(AUTO_DL_KEY, false, t('Standaard deadline bij een nieuwe status')),
           opt(REPLY_ACT_KEY, true, t('Na een antwoord status naar "{s}"', { s: S(replyTarget()).label })),
           MODE === 'read' ? opt(AUTO_CAT_KEY, false, t('Mail met een status-categorie vanzelf toevoegen')) : null,
@@ -2220,7 +2247,7 @@
   /* ------------------------------------------------------------------ */
   /* Wisselen van scherm: oude inhoud fade uit, nieuwe fade in (View Transitions, anders CSS) */
   let lastKey = null;
-  const screenKey = () => [LANG, state.tab, state.view, state.selectedId, state.filter, state.statusFilter, state.noteFilter, state.folder, state.editStatus, state.ctx && state.ctx.itemId, !!state.restore, state.onlyNotes, document.documentElement.dataset.theme].join('|');
+  const screenKey = () => [LANG, state.tab, state.view, state.selectedId, state.filter, state.statusFilter, state.noteFilter, state.folder, state.editStatus, state.ctx && state.ctx.itemId, !!state.restore, document.documentElement.dataset.theme].join('|');
   function transition(fn) {
     if (reducedMotion() || !document.startViewTransition || document.hidden) { fn(); return; }
     try { document.startViewTransition(fn); } catch (e) { fn(); }
@@ -2255,10 +2282,11 @@
     const pref = lsGet(THEME_KEY, 'auto');
     void pref;
     nav.append(...[MODE !== 'dialog' ? h('span', { style: 'flex:1' }) : null,
-      MODE === 'read' && state.tab === 'overzicht' && state.view !== 'settings' ? h('button', { class: 'iconbtn', title: t('Groot venster'), 'aria-label': t('Open in groot venster'), type: 'button', onclick: () => openDialog() }, icon('expand')) : null,
+      MODE === 'read' && state.view !== 'settings' ? h('button', { class: 'iconbtn', title: t('Groot venster'), 'aria-label': t('Open in groot venster'), type: 'button', onclick: () => openDialog() }, icon('expand')) : null,
       MODE !== 'dialog' ? h('button', { class: 'iconbtn' + (state.view === 'settings' ? ' on' : ''), type: 'button', title: t('Instellingen'), 'aria-label': t('Instellingen'),
         onclick: () => { if (state.view === 'settings') { state.view = state.prevView || 'list'; } else { state.prevView = state.view; state.view = 'settings'; } render(); } }, icon('gear')) : null].filter(Boolean));
-    app.append(nav, body);
+    const ub = updBanner();
+    app.append(...[nav, ub, body].filter(Boolean));
     const ns = app.querySelector('.scroll'); if (ns && scrollTop) ns.scrollTop = scrollTop;
   }
 
@@ -2286,6 +2314,46 @@
     try { Office.actions.associate('openOverview', run); } catch (e) { console.warn(e); }
     window.openOverview = run;      /* oudere manier van koppelen */
   }
+  /* ------------------------------------------------------------------ */
+  /* Nieuwe versie: version.json van dezelfde site (geen mailgegevens)    */
+  /* ------------------------------------------------------------------ */
+  const UPD_LATEST = 'mijnOpvolging.updLatest', UPD_DISMISS = 'mijnOpvolging.updDismiss', UPD_TIME = 'mijnOpvolging.updTime';
+  const verParts = v => String(v || '').split('.').map(n => parseInt(n, 10) || 0);
+  const isNewer = (a, b) => { const x = verParts(a), y = verParts(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+  const Upd = {
+    latest() { const v = lsGet(UPD_LATEST, null); return typeof v === 'string' && /^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(v) ? v : null; },
+    available() { const v = this.latest(); return !!v && isNewer(v, VERSION) && lsGet(UPD_DISMISS, '') !== v; },
+    text() { return t('Nieuwe versie {v} beschikbaar (jij hebt {c}). Sluit Outlook helemaal af en open het opnieuw om te updaten.', { v: this.latest(), c: VERSION }); },
+    async check(force) {
+      if (MODE !== 'read' || typeof fetch !== 'function') return;
+      if (!force && Date.now() - lsGet(UPD_TIME, 0) < 3600000) { this.notify(); return; }
+      try {
+        const r = await fetch('version.json?_=' + Date.now(), { cache: 'no-store', credentials: 'omit' });
+        if (!r.ok) return;
+        const j = await r.json();
+        if (j && typeof j.version === 'string' && /^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(j.version)) { lsSet(UPD_LATEST, j.version); lsSet(UPD_TIME, Date.now()); }
+      } catch (e) { return; }
+      if (this.available()) { this.notify(); render(); }
+    },
+    notify() {
+      const m = mb(); const item = m && m.item;
+      if (!this.available() || !item || !item.notificationMessages || !(Office.MailboxEnums && Office.MailboxEnums.ItemNotificationMessageType)) return;
+      try {
+        item.notificationMessages.replaceAsync('mijnOpvolgingUpdate', { type: Office.MailboxEnums.ItemNotificationMessageType.InformationalMessage,
+          message: this.text().slice(0, 150), icon: 'Icon.16', persistent: false }, () => {});
+      } catch (e) { /* niet ondersteund */ }
+    },
+    dismiss() {
+      lsSet(UPD_DISMISS, this.latest());
+      const m = mb(); const item = m && m.item;
+      try { if (item && item.notificationMessages) item.notificationMessages.removeAsync('mijnOpvolgingUpdate', () => {}); } catch (e) { /* */ }
+      render();
+    }
+  };
+  const updBanner = () => MODE === 'read' && Upd.available()
+    ? h('div', { class: 'updbar', role: 'status' }, h('span', null, Upd.text()),
+        h('button', { class: 'iconbtn', type: 'button', title: t('Sluiten'), 'aria-label': t('Sluiten'), onclick: () => Upd.dismiss() }, '✕')) : null;
+
   function start() {
     if (MODE === 'command') { detectLang(); startCommand(); return; }
     detectLang(); document.documentElement.lang = LANG;
@@ -2302,7 +2370,7 @@
       const canMulti = () => MODE === 'read' && typeof m.getSelectedItemsAsync === 'function';
       if (m.addHandlerAsync && Office.EventType.ItemChanged && MODE === 'read') m.addHandlerAsync(Office.EventType.ItemChanged, async ev => {
         if (canMulti()) { await onSelection(); if (state.multi) return; }
-        refreshContext(ev);
+        refreshContext(ev); Upd.notify();
       });
       if (!canMulti()) MULTI.state = 'geen';
       else if (!m.addHandlerAsync || !Office.EventType.SelectedItemsChanged) MULTI.state = 'geen-event';
@@ -2320,7 +2388,7 @@
         const a = document.activeElement; if (a && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT') && a.value) return;
         try { await processMail(); } catch (e) { console.warn(e); } render();
       }, 3000);
-      if (MODE === 'read') schedulePurge(5000);
+      if (MODE === 'read') { schedulePurge(5000); setTimeout(() => Upd.check(), 3000); setInterval(() => Upd.check(), 4 * 3600000); }
       if (MODE === 'read') setTimeout(() => repairItems().catch(e => console.warn('herstel', e)), 2500);
       if (MODE === 'compose') {
         /* onderwerp/ontvangers kunnen na het eerste opslaan nog ingevuld worden: dan opnieuw opslaan */
