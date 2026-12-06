@@ -15,7 +15,7 @@
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
   const AUTO_DL_KEY = 'mijnOpvolging.autoDeadline';   /* standaard deadline per status (standaard uit) */
-  const VERSION = '1.18.0';
+  const VERSION = '1.18.1';
   const CHUNK = 24000;
   const DATA_VERSION = 2;
   const MAX_AUTO_SNAPS = 7;
@@ -173,7 +173,7 @@
     'Taal': 'Language', 'Automatisch (taal van Outlook)': 'Automatic (Outlook language)', 'Thema': 'Theme', 'Automatisch (volgt Outlook)': 'Automatic (follows Outlook)', 'Licht': 'Light', 'Donker': 'Dark',
     'Automatisch': 'Automatic', 'Opties': 'Options', 'Standaard deadline bij een nieuwe status': 'Default deadline for a new status',
     'Na een antwoord status naar "{s}"': 'After a reply, set status to "{s}"', 'Mail met een status-categorie vanzelf toevoegen': 'Automatically add emails with a status category',
-    'Afgeronde mails bewaren': 'Keep completed emails', 'Klik op een mail in het overzicht opent hem ook in Outlook': 'Clicking an email in the overview also opens it in Outlook',
+    'Afgeronde mails bewaren': 'Keep completed emails', 'Mailvoorbeeld tonen in het zijpaneel': 'Show email preview in the side pane', 'Klik op een mail in het overzicht opent hem ook in Outlook': 'Clicking an email in the overview also opens it in Outlook',
     'Meerdere mails tegelijk werkt nog niet ({r}). Installeer de add-in opnieuw met de nieuwste manifest.xml.': 'Multiple emails at once does not work yet ({r}). Reinstall the add-in with the latest manifest.xml.',
     'Categorie verwijderen': 'Remove category', 'De categorie van deze mail verwijderen?': 'Remove the category from this email?',
     'De mail gaat uit je overzicht, inclusief opmerking en logboek.': 'The email leaves your overview, including note and log.', 'Categorie verwijderd': 'Category removed',
@@ -1098,6 +1098,7 @@
   /* de categorie Afgerond. Eerst de categorie zetten, dan pas weghalen.  */
   /* ------------------------------------------------------------------ */
   const KEEP_DONE_KEY = 'mijnOpvolging.keepDone';
+  const PANE_PREVIEW_KEY = 'mijnOpvolging.panePreview';   // zijpaneel: mailvoorbeeld onder het detail (standaard aan)
   const OPEN_CLICK_KEY = 'mijnOpvolging.openOnClick';   // paneel: klik op een mail in het overzicht opent hem ook in Outlook
   const purgeOn = () => MODE !== 'dialog' && !lsGet(KEEP_DONE_KEY, false);
   async function setCatOnMail(id, want) {
@@ -1570,7 +1571,8 @@
         mailId ? h('button', { class: 'b', type: 'button', onclick: () => openMail(mailId) }, icon('open'), t('Open mail')) : null),
       h('button', { class: 'b del', type: 'button', 'data-act': 'del', onclick: () => Act.removeCategory(it) }, icon('trash'), t('Verwijderen')),
       noteBox(it, false),
-      logBox(it, false));
+      logBox(it, false),
+      opts.showOpen && lsGet(PANE_PREVIEW_KEY, true) ? mailReader(it) : null);
   }
   /* Detail in het grote venster: alles op één regel, de mail vult de rest */
   function detailWide(it) {
@@ -1997,7 +1999,7 @@
     if (state.view === 'detail' && sel) {
       return h('div', { style: 'display:flex;flex-direction:column;min-height:0;flex:1' },
         h('button', { class: 'back', type: 'button', onclick: () => { state.view = 'list'; render(); } }, icon('back'), t('Overzicht')),
-        h('div', { class: 'scroll' }, h('div', { class: 'pad' }, detailView(sel))));
+        h('div', { class: 'scroll' }, h('div', { class: 'pad' }, detailView(sel, { showOpen: true }))));
     }
     return overviewList();
   }
@@ -2139,6 +2141,7 @@
           opt(AUTO_DL_KEY, false, t('Standaard deadline bij een nieuwe status')),
           opt(REPLY_ACT_KEY, true, t('Na een antwoord status naar "{s}"', { s: S(replyTarget()).label })),
           MODE === 'read' ? opt(AUTO_CAT_KEY, false, t('Mail met een status-categorie vanzelf toevoegen')) : null,
+          MODE === 'read' ? opt(PANE_PREVIEW_KEY, true, t('Mailvoorbeeld tonen in het zijpaneel')) : null,
           MODE === 'read' ? opt(OPEN_CLICK_KEY, false, t('Klik op een mail in het overzicht opent hem ook in Outlook')) : null,
           MODE === 'read' ? opt(KEEP_DONE_KEY, false, t('Afgeronde mails bewaren'), on => { if (!on) schedulePurge(500); }) : null,
           Sync.available() ? opt(SYNC_PREF, true, t('Synchroniseren via je mailbox'), on => { if (on) Sync.pull().then(() => { Sync.push().then(() => render()); }); }) : null,

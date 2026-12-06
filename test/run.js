@@ -286,7 +286,11 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await p.click('button:has-text("Open mail")');
   check((await p.evaluate(() => window.__OPENED)) === 'm-x1', 'Open mail opent de juiste mail');
   await p.waitForTimeout(300);
-  check(await p.locator('iframe.mailframe').count() === 0 && await p.locator('.reader').count() === 0 && await p.locator('button:has-text("Openen in Outlook")').count() === 0, 'paneel: geen mailvoorbeeld (alleen in het grote venster), en geen dubbele knop Openen in Outlook');
+  check(/m-x1/.test(await p.locator('iframe.mailframe').evaluate(f => f.contentDocument.body.innerText)) && await p.locator('button:has-text("Openen in Outlook")').count() === 0, 'paneel: mailvoorbeeld staat standaard aan, zonder dubbele knop Openen in Outlook');
+  { await p.evaluate(() => localStorage.setItem('mijnOpvolging.panePreview', 'false')); await p.click('.back'); await p.click('.it:has-text("Contract leverancier")'); await p.waitForTimeout(150);
+    const uit = await p.locator('iframe.mailframe').count() === 0 && await p.locator('.reader').count() === 0;
+    await p.evaluate(() => localStorage.removeItem('mijnOpvolging.panePreview')); await p.click('.back'); await p.click('.it:has-text("Contract leverancier")'); await p.waitForTimeout(300);
+    check(uit && await p.locator('iframe.mailframe').count() === 1, 'instelling "Mailvoorbeeld tonen in het zijpaneel": uit = geen voorbeeld, aan = voorbeeld'); }
   { /* instelling: klik op een mail in het overzicht opent hem ook in Outlook (standaard uit) */
     await p.click('.back'); await p.evaluate(() => { window.__OPENED = null; });
     await p.click('.it:has-text("Contract leverancier")'); await p.waitForTimeout(100);
@@ -443,7 +447,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await pick(p, 'Thema', 'dark');
   check(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'thema handmatig op donker');
   await pick(p, 'Thema', 'auto');
-  check(await p.locator('text=Versie 1.18.0').count() === 1, 'versienummer zichtbaar in Instellingen');
+  check(await p.locator('text=Versie 1.18.1').count() === 1, 'versienummer zichtbaar in Instellingen');
   /* taal */
   await pick(p, 'Taal', 'en');
   check(await p.locator('h3', { hasText: 'Settings' }).count() === 1 && await p.locator('button.dd[aria-label="Language"]').count() === 1, 'taal Engels: instellingen in het Engels');
@@ -746,7 +750,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
     await q.evaluate(() => { window.__MAILS = { 'm-p2': { itemId: 'm-p2', subject: 'Uit overzicht afronden', from: { displayName: 'Jan', emailAddress: 'j@x.nl' }, body: '<p>Logo: <img id="lg" src="cid:image001.png@01DB1234"><img id="lg2" src="cid:image001.png@01DB1234"><img id="lg3" src="cid:logo.png@01DB9"><img src="https://track.example/p.gif"></p><div style="background:url(https://track.example/bg.png)">x</div><table id="sig" style="background:#ffffff"><tr><td id="sigt" style="color:#000000">Groet</td></tr></table><a id="lk1" href="https://example.com/x" ping="https://track.example/ping">web</a><a id="lk2" href="javascript:alert(1)">js</a><a id="lk3" href="ms-msdt:/id x">prog</a><a id="lk4" href=" java&#9;script:alert(1)">verstopt</a><a id="lk5" href="mailto:a@b.nl">mail</a>', attachments: [{ id: 'at1', name: 'image001.png', isInline: true, contentType: 'image/png' }, { id: 'at2', name: 'logo.png', isInline: false, contentType: 'application/octet-stream' }] } }; });
     await q.click('.topnav .tab:has-text("Overzicht")'); await pick(q, 'Filter op map', ''); await q.waitForTimeout(150);
     await q.click('.it:has-text("Uit overzicht afronden")'); await q.waitForTimeout(500);
-    check(await q.locator('iframe.mailframe').count() === 0, 'paneel (overzicht): geen mailvoorbeeld');
+    check(await q.locator('iframe.mailframe').count() === 1, 'paneel (overzicht): mailvoorbeeld staat aan');
     /* het leesvenster staat alleen in het grote venster: eigen pagina met eigen opslag, gegevens komen van het "paneel" */
     const pdata = await q.evaluate(() => localStorage.getItem('mijnOpvolging.v1'));
     const c2 = await browser.newContext({ reducedMotion: 'reduce', locale: 'nl-NL', viewport: { width: 1240, height: 780 } });
