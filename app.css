@@ -838,3 +838,11 @@ button:disabled{cursor:not-allowed}
 .sortb:hover{background:var(--hover)}
 .sortb.on{background:var(--sel-bg);border-color:var(--sel-st);color:var(--sel-fg);font-weight:600}
 .ovtools.wide .sortbar{padding:6px 0 0}
+
+/* v1.23.0: rustiger Afgerond en Verwijderen */
+:root{--btn-done:#4a7f57;--btn-done-st:#3f7049;--btn-del:#a85a52;--btn-del-st:#97504a}
+[data-theme=dark]{--btn-done:#2f6b3c;--btn-done-st:#3c7d4a;--btn-del:#8a4741;--btn-del-st:#9c5851}
+.qs.done,.b.done.pri,.dwh .tb .b.done.pri{background:var(--btn-done);border-color:var(--btn-done-st);color:#fff}
+.qs.done:hover{background:var(--btn-done);filter:brightness(1.08)}
+.qs.del,.b.del{background:var(--btn-del);border-color:var(--btn-del-st);color:#fff}
+.qs.del:hover,.b.del:hover{background:var(--btn-del);filter:brightness(1.08)}

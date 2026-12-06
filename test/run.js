@@ -117,9 +117,8 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   its = await items(p);
   check(its[0].note.text === 'Sanne akkoord, besteld bij Jan.', 'opmerkingenveld bevat de nieuwste opmerking');
   check(its[0].log.filter(e => e.kind === 'note').length === 2 && its[0].log.some(e => e.kind === 'note' && e.text.startsWith('Offerte nodig')) && !its[0].log.some(e => e.text === 'Sanne akkoord, besteld'), 'vorige opmerkingen staan in het logboek (geen tussenstanden)');
-  check(await p.locator('.logbox .lev').count() === 1 && await p.locator('.ev.note').count() === 0, 'logboek ingeklapt: alleen de laatste opmerking');
+  check(await p.locator('.logbox .lx').count() === 0 && await p.locator('.logbox .ev.note').count() === 2, 'logboek altijd open, zonder inklappen: toont de eerdere opmerkingen');
   await shot(p, '02-antwoord-ontvangen.png');
-  await p.click('.logbox .lx:has-text("Alles tonen")'); await p.waitForTimeout(150);
   await p.locator('.ev.note .acts button[title="Bewerken"]').first().click();
   await p.locator('.ev textarea').fill('Prijs is 8% hoger (bevestigd).');
   await p.click('.ev button:has-text("Opslaan")'); await p.waitForTimeout(100);
@@ -352,7 +351,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   const yNote = await p.locator('.detcol .curnote').evaluate(e => e.getBoundingClientRect().top), yRead = await p.locator('.detcol .reader').evaluate(e => e.getBoundingClientRect().top), yLog = await p.locator('.detcol .logbox').first().evaluate(e => e.getBoundingClientRect().top);
   check(yNote < yLog && yLog < yRead, 'opmerking, status en logboek bovenaan, leesvenster onderaan');
   check(await p.locator('.dlgnav .kpibar .k').count() === 4 && await p.locator('.dlgnav .search').count() === 1, 'groot venster: tellers en zoekbalk in de bovenbalk');
-  check(await p.locator('.dwh .tb button:has-text("+1 dag")').count() === 1 && await p.locator('.logbox.line').count() === 1, 'alles op één regel, logboek ingeklapt');
+  check(await p.locator('.dwh .tb button:has-text("+1 dag")').count() === 1 && await p.locator('.logbox .lx').count() === 0, 'alles op één regel, logboek zonder inklapknop');
   check((await p.locator('.it:has-text("Offerte project Zonnepark") .c').innerText()).startsWith('Jan de Vries'), 'rij toont alleen de naam');
   await p.locator('.detcol .reader').scrollIntoViewIfNeeded(); await shot(p, '20-leesvenster.png');
   await shot(p, '05-overzicht-groot.png');
@@ -466,7 +465,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await pick(p, 'Thema', 'dark');
   check(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'thema handmatig op donker');
   await pick(p, 'Thema', 'auto');
-  check(await p.locator('text=Versie 1.22.0').count() === 1, 'versienummer zichtbaar in Instellingen');
+  check(await p.locator('text=Versie 1.23.0').count() === 1, 'versienummer zichtbaar in Instellingen');
   /* taal */
   await pick(p, 'Taal', 'en');
   check(await p.locator('h3', { hasText: 'Settings' }).count() === 1 && await p.locator('button.dd[aria-label="Language"]').count() === 1, 'taal Engels: instellingen in het Engels');
@@ -478,7 +477,6 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await p.reload(); await p.waitForSelector('#app .topnav'); await p.waitForTimeout(150);
   check(await p.locator('.filter', { hasText: 'Overdue' }).count() === 1 && await p.locator('.grp', { hasText: 'No deadline' }).count() === 1, 'overzicht in het Engels');
   await p.click('.it:has-text("English test")'); await p.waitForTimeout(100);
-  await p.click('.logbox .lx'); await p.waitForTimeout(100);
   check(await p.locator('.loghead b', { hasText: 'Log' }).count() === 1 && await p.locator('.ev.note', { hasText: 'Eigen opmerking blijft staan' }).count() === 1, 'logboek in het Engels, eigen tekst ongewijzigd');
   check(await p.locator('.it, h2', { hasText: 'English test' }).count() >= 1 && await p.locator('button:has-text("Done")').count() >= 1, 'knoppen in het Engels, eigen tekst ongewijzigd');
   await p.click('button[aria-label="Settings"]'); await p.waitForTimeout(100);
@@ -923,7 +921,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
     await q.goto(`${BASE}app.html?mode=read`); await q.waitForSelector('#app .topnav'); await q.waitForTimeout(200);
     check(await q.locator('.tab.on', { hasText: 'Deze mail' }).count() === 1 && await q.locator('button[title="Groot venster"]').count() === 1, 'pijltje voor groot venster ook bij Deze mail');
     await q.waitForSelector('.updbar', { timeout: 6000 }).catch(() => {});
-    check(await q.locator('.updbar', { hasText: '9.9.9' }).count() === 1 && await q.locator('.updbar', { hasText: '1.22.0' }).count() === 1, 'melding nieuwe versie met versienummers in het paneel');
+    check(await q.locator('.updbar', { hasText: '9.9.9' }).count() === 1 && await q.locator('.updbar', { hasText: '1.23.0' }).count() === 1, 'melding nieuwe versie met versienummers in het paneel');
     check(await q.evaluate(() => /9\.9\.9/.test(window.__NOTICE || '')), 'melding nieuwe versie ook als balk in Outlook');
     await shot(q, '23-nieuwe-versie.png');
     await q.locator('.updbar button').click(); await q.waitForTimeout(150);

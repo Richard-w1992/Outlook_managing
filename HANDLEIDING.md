@@ -273,3 +273,7 @@ Open het overzicht en klik op het **schild-icoon** 🛡.
 - **Eerdere opmerking terugzetten:** in het logboek staat bij elke eerdere opmerking naast Bewerken en Verwijderen een knop **Terugzetten als huidige opmerking**. De opmerking wordt dan de huidige; de opmerking die er stond gaat naar het logboek.
 - **Instelling voor opmerkingen in de lijst:** *Opmerking tonen in de lijst van het zijpaneel* (Instellingen, standaard aan). Zet je dit uit, dan is de lijst korter en past er meer in. Bij het detail en in het grote venster blijft de opmerking gewoon staan.
 - **Sorteerknop in het overzicht:** kies **Prioriteit** (te laat, vandaag, daarna de dagen die resteren, met groepen) of **Datum ontvangen** (nieuwste mail bovenaan, één lijst zonder groepen). Je keuze wordt onthouden.
+
+## Nieuw in v1.23.0
+- **Logboek zonder inklappen:** er is alleen nog een lijst met eerdere opmerkingen, altijd zichtbaar. Heb je nog geen eerdere opmerking, dan staat er niets. Bewerken, Verwijderen en Terugzetten werken zoals eerder.
+- **Rustigere kleuren** voor Afgerond (gedempt groen) en Verwijderen (gedempt rood), in licht en donker thema.

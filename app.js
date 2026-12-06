@@ -15,7 +15,7 @@
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
   const AUTO_DL_KEY = 'mijnOpvolging.autoDeadline';   /* standaard deadline per status (standaard uit) */
-  const VERSION = '1.22.0';
+  const VERSION = '1.23.0';
   const CHUNK = 24000;
   const DATA_VERSION = 3;
   const MAX_AUTO_SNAPS = 7;
@@ -1546,25 +1546,10 @@
         it.note ? h('em', null, t('bijgewerkt {t}', { t: tsPlain(it.note.ts) })) : null),
       ta, st);
   }
-  /* Logboek: ingeklapt tot de laatste opmerking (paneel) of één regel (groot venster) */
-  function logBox(it, wide) {
-    const log = (it.log || []).filter(e => e.kind === 'note');
-    if (state.logOpen === it.id) return h('div', { class: 'logbox open' }, logView(it, () => { state.logOpen = null; render(); }));
-    const notes = log;
-    const open = () => { state.logOpen = it.id; render(); };
-    if (wide) {
-      const last = log[0];
-      return h('button', { class: 'logbox line', type: 'button', onclick: open },
-        h('b', null, t('Logboek')), h('span', { class: 'cnt' }, String(log.length)), h('span', { class: 'tri' }, '▸'),
-        last ? h('span', { class: 'lt' }, last.text + ' · ' + tsPlain(last.ts)) : h('span', { class: 'lt' }, t('nog leeg')),
-        h('span', { class: 'lx' }, ' — ' + t('klik om uit te klappen')));
-    }
-    const last = notes[0] || null;
-    return h('div', { class: 'logbox' },
-      h('div', { class: 'lh' }, h('b', null, t('Logboek')), h('span', { class: 'cnt' }, tn(notes.length, '{n} opmerking', '{n} opmerkingen')),
-        log.length ? h('button', { class: 'lx', type: 'button', onclick: open }, t('Alles tonen'), ' ▸') : null),
-      last ? h('div', { class: 'lev' }, h('div', { class: 'w' }, tsPlain(last.ts)), h('div', { class: 't' }, last.text))
-        : h('div', { class: 'hint' }, t('Nog geen eerdere opmerkingen.')));
+  /* Logboek: eerdere opmerkingen, altijd zichtbaar (geen inklappen meer); niets als er nog geen zijn */
+  function logBox(it) {
+    if (!(it.log || []).some(e => e.kind === 'note')) return null;
+    return h('div', { class: 'logbox open' }, logView(it, null));
   }
   function whoLine(it) {
     const sent = it.direction === 'verstuurd';
