@@ -242,3 +242,8 @@ Open het overzicht en klik op het **schild-icoon** 🛡.
 - **Links in het leesvenster:** alleen gewone webadressen (https/http), mail- en telefoonlinks werken. Links die een programma op je pc starten of verborgen code bevatten, zijn onklikbaar. Een website die je opent, ziet niet meer dat je van de add-in komt.
 - **Groot venster:** het paneel accepteert alleen nog berichten van de eigen site.
 - **Back-up terugzetten:** een bestand wordt eerst gecontroleerd. Kapotte of verdachte onderdelen worden overgeslagen en je krijgt daar een melding van.
+
+## Nieuw in v1.18.0
+- **Mailvoorbeeld alleen in het grote overzicht.** In het zijpaneel staat geen voorbeeld van de mail meer; daar zie je status, deadline, opmerking en logboek, en de knop **Open mail** opent hem in Outlook.
+- **Nog maar één knop Open in Outlook** in het leesvenster van het grote overzicht (in de toolbar bovenin). De melding over geblokkeerde afbeeldingen heeft geen eigen knop meer.
+- **Nieuwe instelling:** *Klik op een mail in het overzicht opent hem ook in Outlook* (Instellingen, standaard uit). Zet je dit aan, dan opent een klik op een mail in het zijpaneel die mail ook in een eigen Outlook-venster. Het detail met status en opmerking blijft in het paneel staan. Outlook laat een add-in de mail in de leesruit van je mailbox niet zelf selecteren; een eigen venster is het dichtst daarbij.

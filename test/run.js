@@ -286,7 +286,15 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await p.click('button:has-text("Open mail")');
   check((await p.evaluate(() => window.__OPENED)) === 'm-x1', 'Open mail opent de juiste mail');
   await p.waitForTimeout(300);
-  check(/m-x1/.test(await p.locator('iframe.mailframe').evaluate(f => f.contentDocument.body.innerText)), 'paneel: mail lezen in het overzicht');
+  check(await p.locator('iframe.mailframe').count() === 0 && await p.locator('.reader').count() === 0 && await p.locator('button:has-text("Openen in Outlook")').count() === 0, 'paneel: geen mailvoorbeeld (alleen in het grote venster), en geen dubbele knop Openen in Outlook');
+  { /* instelling: klik op een mail in het overzicht opent hem ook in Outlook (standaard uit) */
+    await p.click('.back'); await p.evaluate(() => { window.__OPENED = null; });
+    await p.click('.it:has-text("Contract leverancier")'); await p.waitForTimeout(100);
+    const uit = await p.evaluate(() => window.__OPENED);
+    await p.click('.back'); await p.evaluate(() => { localStorage.setItem('mijnOpvolging.openOnClick', 'true'); });
+    await p.click('.it:has-text("Contract leverancier")'); await p.waitForTimeout(100);
+    check(uit === null && await p.evaluate(() => window.__OPENED) === 'm-x1' && await p.locator('h2', { hasText: 'Contract leverancier' }).count() === 1, 'instelling "klik opent mail in Outlook": standaard uit; aan = mail opent in Outlook en detail blijft in het paneel');
+    await p.evaluate(() => { localStorage.removeItem('mijnOpvolging.openOnClick'); }); }
   await p.click('button.b.done:has-text("Afgerond")'); await p.waitForTimeout(100);
   check((await items(p)).find(i => i.id === 'x1').status === 'afgerond', 'Afgerond werkt');
   await p.click('button:has-text("Heropenen")'); await p.waitForTimeout(100);
@@ -435,7 +443,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await pick(p, 'Thema', 'dark');
   check(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'thema handmatig op donker');
   await pick(p, 'Thema', 'auto');
-  check(await p.locator('text=Versie 1.17.1').count() === 1, 'versienummer zichtbaar in Instellingen');
+  check(await p.locator('text=Versie 1.18.0').count() === 1, 'versienummer zichtbaar in Instellingen');
   /* taal */
   await pick(p, 'Taal', 'en');
   check(await p.locator('h3', { hasText: 'Settings' }).count() === 1 && await p.locator('button.dd[aria-label="Language"]').count() === 1, 'taal Engels: instellingen in het Engels');
@@ -738,23 +746,40 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
     await q.evaluate(() => { window.__MAILS = { 'm-p2': { itemId: 'm-p2', subject: 'Uit overzicht afronden', from: { displayName: 'Jan', emailAddress: 'j@x.nl' }, body: '<p>Logo: <img id="lg" src="cid:image001.png@01DB1234"><img id="lg2" src="cid:image001.png@01DB1234"><img id="lg3" src="cid:logo.png@01DB9"><img src="https://track.example/p.gif"></p><div style="background:url(https://track.example/bg.png)">x</div><table id="sig" style="background:#ffffff"><tr><td id="sigt" style="color:#000000">Groet</td></tr></table><a id="lk1" href="https://example.com/x" ping="https://track.example/ping">web</a><a id="lk2" href="javascript:alert(1)">js</a><a id="lk3" href="ms-msdt:/id x">prog</a><a id="lk4" href=" java&#9;script:alert(1)">verstopt</a><a id="lk5" href="mailto:a@b.nl">mail</a>', attachments: [{ id: 'at1', name: 'image001.png', isInline: true, contentType: 'image/png' }, { id: 'at2', name: 'logo.png', isInline: false, contentType: 'application/octet-stream' }] } }; });
     await q.click('.topnav .tab:has-text("Overzicht")'); await pick(q, 'Filter op map', ''); await q.waitForTimeout(150);
     await q.click('.it:has-text("Uit overzicht afronden")'); await q.waitForTimeout(500);
-    check(/^data:image\/png;base64,/.test(await q.locator('iframe.mailframe').evaluate(f => f.contentDocument.getElementById('lg').getAttribute('src'))), 'leesvenster: afbeelding uit de mail zelf (cid) wordt getoond');
-    check(await q.locator('iframe.mailframe').evaluate(f => ['lg2', 'lg3'].every(id => /^data:image\/png;base64,/.test(f.contentDocument.getElementById(id).getAttribute('src')))), 'leesvenster: zelfde plaatje twee keer en plaatje zonder afbeeldingstype worden ook getoond');
-    check(pixelHits === 0 && await q.locator('.extbar').count() === 1, 'leesvenster: externe afbeeldingen standaard geblokkeerd, met melding');
-    { const L = await q.locator('iframe.mailframe').evaluate(f => { const d = f.contentDocument, g = id => d.getElementById(id); return { l1: g('lk1').getAttribute('href'), rel: g('lk1').getAttribute('rel'), ping: g('lk1').hasAttribute('ping'), l2: g('lk2').hasAttribute('href'), l3: g('lk3').hasAttribute('href'), l4: g('lk4').hasAttribute('href'), l5: g('lk5').getAttribute('href'), ref: !!d.querySelector('meta[name=referrer][content=no-referrer]') }; });
+    check(await q.locator('iframe.mailframe').count() === 0, 'paneel (overzicht): geen mailvoorbeeld');
+    /* het leesvenster staat alleen in het grote venster: eigen pagina met eigen opslag, gegevens komen van het "paneel" */
+    const pdata = await q.evaluate(() => localStorage.getItem('mijnOpvolging.v1'));
+    const c2 = await browser.newContext({ reducedMotion: 'reduce', locale: 'nl-NL', viewport: { width: 1240, height: 780 } });
+    await c2.route('**/office.js', r => r.fulfill({ contentType: 'application/javascript', body: MOCK }));
+    const w = await c2.newPage(); w.on('pageerror', e => errors.push(e.message));
+    await w.route('**/track.example/**', r => { pixelHits++; r.fulfill({ status: 200, contentType: 'image/gif', body: '' }); });
+    await w.addInitScript(([cfg, d]) => { window.__MOCK = cfg; window.__PANEL_DATA = d; }, [{ me: ME.emailAddress, item: null, master: MASTER, theme: process.env.THEME }, pdata]);
+    await w.goto(`${BASE}app.html?mode=dialog`); await w.waitForSelector('.it'); await w.waitForTimeout(200);
+    await w.evaluate(() => { window.__MAILS = { 'm-p2': { itemId: 'm-p2', subject: 'Uit overzicht afronden', from: { displayName: 'Jan', emailAddress: 'j@x.nl' }, body: '<p>Logo: <img id="lg" src="cid:image001.png@01DB1234"><img id="lg2" src="cid:image001.png@01DB1234"><img id="lg3" src="cid:logo.png@01DB9"><img src="https://track.example/p.gif"></p><div style="background:url(https://track.example/bg.png)">x</div><table id="sig" style="background:#ffffff"><tr><td id="sigt" style="color:#000000">Groet</td></tr></table><a id="lk1" href="https://example.com/x" ping="https://track.example/ping">web</a><a id="lk2" href="javascript:alert(1)">js</a><a id="lk3" href="ms-msdt:/id x">prog</a><a id="lk4" href=" java&#9;script:alert(1)">verstopt</a><a id="lk5" href="mailto:a@b.nl">mail</a>', attachments: [{ id: 'at1', name: 'image001.png', isInline: true, contentType: 'image/png' }, { id: 'at2', name: 'logo.png', isInline: false, contentType: 'application/octet-stream' }] } }; });
+    await w.click('.it:has-text("Uit overzicht afronden")'); await w.waitForTimeout(600);
+    { /* afbeeldingen uit de mail zelf worden in het paneel opgehaald en meegestuurd naar het grote venster */
+      await q.click('button[title="Groot venster"]'); await q.waitForFunction(() => window.__DLG_HANDLERS && window.__DLG_HANDLERS.dialogMessageReceived);
+      await q.evaluate(() => { window.__CHILD = []; window.__DLG_HANDLERS.dialogMessageReceived({ message: JSON.stringify({ type: 'body', itemId: 'm-p2' }) }); });
+      await q.waitForFunction(() => (window.__CHILD || []).some(m => { try { const o = JSON.parse(m); return o.type === 'chunk' && o.i === o.n - 1; } catch (e) { return false; } }), null, { timeout: 4000 });
+      const html = await q.evaluate(() => { const parts = {}; for (const m of window.__CHILD) { const o = JSON.parse(m); (parts[o.id] = parts[o.id] || [])[o.i] = o.part; } const full = JSON.parse(Object.values(parts).map(a => a.join('')).find(t => /"body"/.test(t)) || '{}'); return (full.body && full.body.html) || ''; });
+      const n = (html.match(/src="data:image\/png;base64,/g) || []).length;
+      check(n >= 1 && /id="lg" src="data:image\/png;base64,/.test(html), 'afbeelding uit de mail zelf (cid) wordt in het paneel opgehaald en meegestuurd');
+      check(n === 3 && !/src="cid:/.test(html), 'zelfde plaatje twee keer en plaatje zonder afbeeldingstype worden ook meegestuurd'); }
+    check(pixelHits === 0 && await w.locator('.extbar').count() === 1, 'leesvenster: externe afbeeldingen standaard geblokkeerd, met melding');
+    { const L = await w.locator('.detcol iframe.mailframe').evaluate(f => { const d = f.contentDocument, g = id => d.getElementById(id); return { l1: g('lk1').getAttribute('href'), rel: g('lk1').getAttribute('rel'), ping: g('lk1').hasAttribute('ping'), l2: g('lk2').hasAttribute('href'), l3: g('lk3').hasAttribute('href'), l4: g('lk4').hasAttribute('href'), l5: g('lk5').getAttribute('href'), ref: !!d.querySelector('meta[name=referrer][content=no-referrer]') }; });
       check(L.l1 === 'https://example.com/x' && /noreferrer/.test(L.rel) && !L.ping && L.l5 === 'mailto:a@b.nl' && L.ref, 'leesvenster: gewone links blijven werken, zonder herkomst en zonder ping');
       check(!L.l2 && !L.l3 && !L.l4, 'leesvenster: javascript-, programma- en verstopte links worden onklikbaar'); }
-    { const sig = await q.locator('iframe.mailframe').evaluate(f => { const d = f.contentDocument, cs = e => getComputedStyle(d.getElementById(e)); return { th: document.documentElement.dataset.theme, bg: cs('sig').backgroundColor, fg: cs('sigt').color, filt: getComputedStyle(d.documentElement).filter }; });
+    { const sig = await w.locator('.detcol iframe.mailframe').evaluate(f => { const d = f.contentDocument, cs = e => getComputedStyle(d.getElementById(e)); return { th: document.documentElement.dataset.theme, bg: cs('sig').backgroundColor, fg: cs('sigt').color, filt: getComputedStyle(d.documentElement).filter }; });
       const fgR = parseInt((sig.fg.match(/\d+/) || ['0'])[0], 10);
       if (sig.th === 'dark') check(sig.bg === 'rgba(0, 0, 0, 0)' && fgR > 180 && sig.filt === 'none', 'leesvenster donker: witte handtekening wordt niet zwart, donkere tekst wordt licht (' + JSON.stringify(sig) + ')');
       else check(sig.bg === 'rgb(255, 255, 255)' && fgR === 0, 'leesvenster licht: kleuren van de mail blijven ongewijzigd'); }
-    { const prevTheme = await q.evaluate(() => localStorage.getItem('mijnOpvolging.theme'));
-      await q.evaluate(() => { localStorage.setItem('mijnOpvolging.theme', '"dark"'); window.__fire('officeThemeChanged', {}); }); await q.waitForTimeout(500);
-      const sig = await q.locator('iframe.mailframe').evaluate(f => { const d = f.contentDocument, cs = e => getComputedStyle(d.getElementById(e)); return { bg: cs('sig').backgroundColor, fg: cs('sigt').color }; });
+    { await w.evaluate(() => window.__fire('dialogParentMessageReceived', { message: JSON.stringify({ type: 'theme', theme: 'dark' }) })); await w.waitForTimeout(500);
+      const sig = await w.locator('.detcol iframe.mailframe').evaluate(f => { const d = f.contentDocument, cs = e => getComputedStyle(d.getElementById(e)); return { bg: cs('sig').backgroundColor, fg: cs('sigt').color }; });
       check(sig.bg === 'rgba(0, 0, 0, 0)' && parseInt(sig.fg.match(/\d+/)[0], 10) > 180, 'leesvenster: na wisselen naar donker thema wordt de mail opnieuw gekleurd, wit vlak wordt niet zwart (' + JSON.stringify(sig) + ')');
-      await q.evaluate(p => { if (p === null) localStorage.removeItem('mijnOpvolging.theme'); else localStorage.setItem('mijnOpvolging.theme', p); window.__fire('officeThemeChanged', {}); }, prevTheme); await q.waitForTimeout(300); }
-    check(await q.locator('.extbar button:has-text("Toch tonen")').count() === 0 && await q.locator('.extbar button:has-text("Openen in Outlook")').count() === 1, 'leesvenster: externe afbeeldingen kunnen niet geladen worden, alleen "Openen in Outlook"');
+      await w.evaluate(t => window.__fire('dialogParentMessageReceived', { message: JSON.stringify({ type: 'theme', theme: t }) }), process.env.THEME === 'dark' ? 'dark' : 'light'); await w.waitForTimeout(300); }
+    check(await w.locator('button:has-text("Toch tonen")').count() === 0 && await w.locator('.extbar button').count() === 0 && await w.locator('.detcol button:has-text("Open in Outlook")').count() === 1, 'leesvenster: externe afbeeldingen kunnen niet geladen worden en er is maar één knop Open in Outlook');
     await q.waitForTimeout(300); check(pixelHits === 0, 'leesvenster: ook daarna geen verzoek naar buiten');
+    await c2.close();
     await q.click('.back'); await q.waitForTimeout(150);
     await q.locator('.it:has-text("Uit overzicht afronden")').hover(); await q.locator('.it:has-text("Uit overzicht afronden") .qab[aria-label="Afgerond"]').click();
     await q.evaluate(() => { window.__LOAD_FAIL = false; });

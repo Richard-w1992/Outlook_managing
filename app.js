@@ -15,7 +15,7 @@
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
   const AUTO_DL_KEY = 'mijnOpvolging.autoDeadline';   /* standaard deadline per status (standaard uit) */
-  const VERSION = '1.17.1';
+  const VERSION = '1.18.0';
   const CHUNK = 24000;
   const DATA_VERSION = 2;
   const MAX_AUTO_SNAPS = 7;
@@ -173,7 +173,7 @@
     'Taal': 'Language', 'Automatisch (taal van Outlook)': 'Automatic (Outlook language)', 'Thema': 'Theme', 'Automatisch (volgt Outlook)': 'Automatic (follows Outlook)', 'Licht': 'Light', 'Donker': 'Dark',
     'Automatisch': 'Automatic', 'Opties': 'Options', 'Standaard deadline bij een nieuwe status': 'Default deadline for a new status',
     'Na een antwoord status naar "{s}"': 'After a reply, set status to "{s}"', 'Mail met een status-categorie vanzelf toevoegen': 'Automatically add emails with a status category',
-    'Afgeronde mails bewaren': 'Keep completed emails',
+    'Afgeronde mails bewaren': 'Keep completed emails', 'Klik op een mail in het overzicht opent hem ook in Outlook': 'Clicking an email in the overview also opens it in Outlook',
     'Meerdere mails tegelijk werkt nog niet ({r}). Installeer de add-in opnieuw met de nieuwste manifest.xml.': 'Multiple emails at once does not work yet ({r}). Reinstall the add-in with the latest manifest.xml.',
     'Categorie verwijderen': 'Remove category', 'De categorie van deze mail verwijderen?': 'Remove the category from this email?',
     'De mail gaat uit je overzicht, inclusief opmerking en logboek.': 'The email leaves your overview, including note and log.', 'Categorie verwijderd': 'Category removed',
@@ -1098,6 +1098,7 @@
   /* de categorie Afgerond. Eerst de categorie zetten, dan pas weghalen.  */
   /* ------------------------------------------------------------------ */
   const KEEP_DONE_KEY = 'mijnOpvolging.keepDone';
+  const OPEN_CLICK_KEY = 'mijnOpvolging.openOnClick';   // paneel: klik op een mail in het overzicht opent hem ook in Outlook
   const purgeOn = () => MODE !== 'dialog' && !lsGet(KEEP_DONE_KEY, false);
   async function setCatOnMail(id, want) {
     const m = mb(); if (!m || typeof m.loadItemByIdAsync !== 'function' || !hasSet('1.15')) return false;
@@ -1412,8 +1413,7 @@
       const pm = prepMail(b.html || '', dark, false);
       const csp = "default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:";
       if (pm.ext) extBar = h('div', { class: 'extbar' }, icon('eyeoff', 'sm'),
-        h('span', null, t('{n} externe afbeelding(en) niet geladen, ter bescherming van je gegevens. Wil je ze zien, open de mail dan in Outlook.', { n: pm.ext })),
-        h('button', { class: 'b sub sm', type: 'button', onclick: () => openMail(id) }, t('Openen in Outlook')));
+        h('span', null, t('{n} externe afbeelding(en) niet geladen, ter bescherming van je gegevens. Open de mail in Outlook om ze te zien.', { n: pm.ext })));
       const pageBg = dark ? (getComputedStyle(document.documentElement).getPropertyValue('--card').trim() || '#252525') : '#ffffff';
       const baseCss = 'html{background:' + pageBg + '}body{margin:0;padding:18px 22px;font:14px/1.55 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:' + (dark ? '#e6e6e6' : '#242424') + ';background:transparent;word-wrap:break-word}img{max-width:100%;height:auto}img[data-mo-blocked]{background:rgba(128,128,128,.14);outline:1px dashed rgba(128,128,128,.45);outline-offset:-1px}' + (dark ? 'a{color:#60a9e8}' : '');
       frame.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + csp + '"><meta name="referrer" content="no-referrer"><base target="_blank"><style>' + baseCss + '</style>' + pm.head + '</head><body>' + pm.body + '</body></html>';
@@ -1422,8 +1422,6 @@
     }
     const from = b && !b.loading && !b.error ? shortName(b.from) : '';
     return h('div', { class: 'reader' + (fill ? ' fill' : '') },
-      fill ? null : h('div', { class: 'loghead' }, h('b', null, t('E-mail')), h('span', { style: 'flex:1' }),
-        h('button', { class: 'b sub', type: 'button', onclick: () => openMail(id) }, icon('open'), t('Openen in Outlook'))),
       h('div', { class: 'mailmeta' }, h('b', null, from), seg, h('span', { style: 'flex:1' }), b && b.date ? h('span', null, tsPlain(b.date)) : null),
       extBar, body);
   }
@@ -1553,7 +1551,6 @@
   /* Detail in het smalle paneel (A) */
   function detailView(it, opts) {
     opts = opts || {};
-    if (state.wide && opts.showOpen) return detailWide(it);
     const done = it.status === 'afgerond';
     const mailId = it.mainItemId || it.replyItemId;
     const n = it.deadline ? daysUntil(it.deadline) : null;
@@ -1573,8 +1570,7 @@
         mailId ? h('button', { class: 'b', type: 'button', onclick: () => openMail(mailId) }, icon('open'), t('Open mail')) : null),
       h('button', { class: 'b del', type: 'button', 'data-act': 'del', onclick: () => Act.removeCategory(it) }, icon('trash'), t('Verwijderen')),
       noteBox(it, false),
-      logBox(it, false),
-      opts.showOpen ? mailReader(it) : null);
+      logBox(it, false));
   }
   /* Detail in het grote venster: alles op één regel, de mail vult de rest */
   function detailWide(it) {
@@ -1976,7 +1972,10 @@
       qb('+1w', t('1 week uitstellen'), () => Act.postpone(it, 7, false)),
       qb(icon('check'), t('Afgerond'), () => { Act.done(it); toast(t('Afgerond'), false, [t('Ongedaan maken'), () => Act.reopen(it)]); }, 'ok'));
     return h('div', { class: 'it' + (sel ? ' sel' : ''), role: 'button', tabindex: 0, title: it.subject,
-      onclick: () => { state.selectedId = it.id; state.view = 'detail'; state.editingNote = null; render(); },
+      onclick: () => {
+        state.selectedId = it.id; state.view = 'detail'; state.editingNote = null; render();
+        if (MODE === 'read' && !state.wide && lsGet(OPEN_CLICK_KEY, false)) { const mid = it.mainItemId || it.replyItemId; if (mid) openMail(mid); }
+      },
       onkeydown: e => { if (e.key === 'Enter') e.currentTarget.click(); } },
       h('span', { class: 'bar4', style: `background:${statusHex(itemKey(it))}`, title: itemLabel(it) }),
       h('div', { class: 'mid' },
@@ -1998,7 +1997,7 @@
     if (state.view === 'detail' && sel) {
       return h('div', { style: 'display:flex;flex-direction:column;min-height:0;flex:1' },
         h('button', { class: 'back', type: 'button', onclick: () => { state.view = 'list'; render(); } }, icon('back'), t('Overzicht')),
-        h('div', { class: 'scroll' }, h('div', { class: 'pad' }, detailView(sel, { showOpen: true }))));
+        h('div', { class: 'scroll' }, h('div', { class: 'pad' }, detailView(sel))));
     }
     return overviewList();
   }
@@ -2140,6 +2139,7 @@
           opt(AUTO_DL_KEY, false, t('Standaard deadline bij een nieuwe status')),
           opt(REPLY_ACT_KEY, true, t('Na een antwoord status naar "{s}"', { s: S(replyTarget()).label })),
           MODE === 'read' ? opt(AUTO_CAT_KEY, false, t('Mail met een status-categorie vanzelf toevoegen')) : null,
+          MODE === 'read' ? opt(OPEN_CLICK_KEY, false, t('Klik op een mail in het overzicht opent hem ook in Outlook')) : null,
           MODE === 'read' ? opt(KEEP_DONE_KEY, false, t('Afgeronde mails bewaren'), on => { if (!on) schedulePurge(500); }) : null,
           Sync.available() ? opt(SYNC_PREF, true, t('Synchroniseren via je mailbox'), on => { if (on) Sync.pull().then(() => { Sync.push().then(() => render()); }); }) : null,
           syncNote ? h('span', { class: 'hint' }, syncNote) : null),
