@@ -262,3 +262,9 @@ Open het overzicht en klik op het **schild-icoon** 🛡.
 - **Logboek bewaart alleen nog opmerkingen.** Systeemregels (status gewijzigd, afgerond, antwoord ontvangen enz.) worden niet meer opgeslagen. Dat bespaart ruimte in je 32 kB-synchronisatie. Het vinkje *Alleen opmerkingen* is daardoor weg. Bij de eerste start na de update worden de oude systeemregels opgeruimd; er wordt eerst een momentopname gemaakt (Instellingen → Back-up en herstel). Je opmerkingen blijven allemaal staan.
 - **Melding bij een nieuwe versie:** de add-in kijkt (hooguit één keer per uur) of er een nieuwere versie op de site staat. Dan zie je een blauwe balk bovenin het paneel én een melding in Outlook zelf, met het versienummer. Sluit Outlook helemaal af en open het opnieuw om te updaten. Je kunt de melding wegklikken met het kruisje; bij de volgende versie komt hij weer. Er gaat geen mailinformatie mee: alleen het bestand version.json wordt opgehaald.
 - **Pijltje voor het grote venster** staat nu ook bij **Deze mail**, naast het tandwiel.
+
+## Nieuw in v1.21.0 — rustiger paneel
+- **Statussen als rijen:** bij *Deze mail* staan de statussen onder elkaar in smalle rijen in plaats van grote kaarten in twee kolommen. Afgerond en Verwijderen blijven volle breedte.
+- **Geen uitlegtekst meer** onder de knoppen ("Geef een status…", "Deadline, opmerking en aan wie…", "Deze mail heeft al de categorie…"). De gekozen status is gemarkeerd.
+- **Overzicht:** open, te laat en vandaag staan als één regel tekst in plaats van drie vakjes, en de filters zijn lichter en kleiner.
+- **Tabs:** slankere balk met één dunne lijn onder het actieve tabblad.

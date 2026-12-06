@@ -15,7 +15,7 @@
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
   const AUTO_DL_KEY = 'mijnOpvolging.autoDeadline';   /* standaard deadline per status (standaard uit) */
-  const VERSION = '1.20.0';
+  const VERSION = '1.21.0';
   const CHUNK = 24000;
   const DATA_VERSION = 3;
   const MAX_AUTO_SNAPS = 7;
@@ -1867,14 +1867,11 @@
       : `${t('Van')} ${shortName((ctx.from && (ctx.from.displayName || ctx.from.emailAddress)) || '—')} · ${t('ontvangen')} ${tsPlain(ctx.date)}`;
     return h('div', { class: 'scroll' }, h('div', { class: 'pad stack dp' },
       h('div', { class: 'dhead' }, h('h2', null, ctx.subject || t('(geen onderwerp)')), h('div', { class: 'who' }, ctxWho)),
-      h('div', { class: 'hint' }, t('Geef een status — de mail komt direct in je overzicht.')),
-      fromCat ? h('div', { class: 'hint' }, t('Deze mail heeft al de categorie "{c}".', { c: S(fromCat).cat })) : null,
       h('div', { class: 'qsgrid' }, [...sorted.map(st => h('button', { class: 'qs' + (st.key === fromCat ? ' on' : ''), type: 'button', 'data-status': st.key, onclick: () => mark(st.key) },
         h('span', { class: 'qt' }, swatch(statusHex(st.key)), h('span', { class: 'ql' }, st.label)), (autoDeadline() ? h('small', null, st.days ? tn(st.days, '{n} werkdag', '{n} werkdagen') : t('geen deadline')) : null))),
         h('button', { class: 'qs done' + (fc === 'done' ? ' on' : ''), type: 'button', 'data-status': 'done', onclick: () => mark('done') },
           icon('check'), h('span', { class: 'ql' }, DONE.label)),
-        h('button', { class: 'qs del', type: 'button', 'data-status': 'del', onclick: () => removeCtxCat() }, icon('trash'), h('span', { class: 'ql' }, t('Verwijderen')))]),
-      h('div', { class: 'hint sm' }, t('Deadline, opmerking en "aan wie" vul je daarna in.'))));
+        h('button', { class: 'qs del', type: 'button', 'data-status': 'del', onclick: () => removeCtxCat() }, icon('trash'), h('span', { class: 'ql' }, t('Verwijderen')))])));
   }
 
   /* ------------------------------------------------------------------ */
@@ -2356,7 +2353,7 @@
 
   function start() {
     if (MODE === 'command') { detectLang(); startCommand(); return; }
-    detectLang(); document.documentElement.lang = LANG;
+    detectLang(); document.documentElement.lang = LANG; document.documentElement.setAttribute('data-ui', MODE);
     applyTheme();
     Store.load(); Store.dailySnapshot();
     window.addEventListener('storage', e => { if (e.key === STORE_KEY) { Store.load(); render(); } });

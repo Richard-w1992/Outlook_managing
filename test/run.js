@@ -133,7 +133,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   console.log('4. Nieuwe mail in Postvak IN markeren');
   await p.evaluate(d => window.__selectItem(d), { itemId: 'in-2', conversationId: 'conv-2', subject: 'Planning Q1', from: SANNE, to: [ME], date: iso(-60) });
   await p.waitForTimeout(200);
-  check(await p.locator('text=Geef een status').count() === 1, 'niet-gemarkeerde mail toont statusknoppen');
+  check(await p.locator('.qs:not(.del)').count() >= 4 && await p.locator('.qs.on').count() === 0, 'niet-gemarkeerde mail toont statusknoppen');
   check(await p.locator('.qs:not(.del)').count() === 4 && await p.locator('.qs[data-status="done"]').count() === 1 && await p.locator('.qs[data-status="opmerking"]').count() === 0 && await p.locator('button:has-text("Opslaan")').count() === 0, 'drie statusknoppen + Afgerond (geen status Opmerking meer)');
   await shot(p, '03-nieuwe-mail.png');
   await mark(p, 'antwoord');
@@ -190,7 +190,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await p.evaluate(d => window.__selectItem(d), { itemId: 'in-4', subject: 'Budget 2027', from: SANNE, to: [ME], date: iso(-20), categories: ['Wacht op info'] });
   await p.waitForTimeout(200);
   check(!(await items(p)).some(i => i.subject === 'Budget 2027'), 'standaard: klikken op een mail met categorie zet hem NIET vanzelf in het overzicht');
-  check(await p.locator('text=heeft al de categorie "Antwoord verwacht"').count() === 1 && await p.locator('.qs.on[data-status="antwoord"]').count() === 1, 'oude categorie "Wacht op info" telt als Antwoord verwacht');
+  check(await p.locator('.qs.on[data-status="antwoord"]').count() === 1, 'oude categorie "Wacht op info" telt als Antwoord verwacht');
   await p.evaluate(() => localStorage.setItem('mijnOpvolging.autoCat', 'true'));
   await p.evaluate(d => window.__selectItem(d), { itemId: 'in-4', subject: 'Budget 2027', from: SANNE, to: [ME], date: iso(-20), categories: ['Wacht op info'] });
   await p.waitForTimeout(250);
@@ -201,7 +201,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   /* categorie kiezen terwijl de mail al open staat: paneel pakt het op zonder opnieuw te klikken */
   await p.evaluate(d => window.__selectItem(d), { itemId: 'in-5', subject: 'Verhuizing archief', from: SANNE, to: [ME], date: iso(-10) });
   await p.waitForTimeout(200);
-  check(await p.locator('text=Geef een status').count() === 1, 'mail zonder categorie: nog niet in het overzicht');
+  check(await p.locator('.qs.on').count() === 0 && await p.locator('.qs:not(.del)').count() >= 4, 'mail zonder categorie: nog niet in het overzicht');
   await p.evaluate(() => Office.context.mailbox.item._cats.push('Actie'));
   await p.waitForTimeout(3500);
   const arch = (await items(p)).find(i => i.subject === 'Verhuizing archief');
@@ -444,7 +444,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await pick(p, 'Thema', 'dark');
   check(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'thema handmatig op donker');
   await pick(p, 'Thema', 'auto');
-  check(await p.locator('text=Versie 1.20.0').count() === 1, 'versienummer zichtbaar in Instellingen');
+  check(await p.locator('text=Versie 1.21.0').count() === 1, 'versienummer zichtbaar in Instellingen');
   /* taal */
   await pick(p, 'Taal', 'en');
   check(await p.locator('h3', { hasText: 'Settings' }).count() === 1 && await p.locator('button.dd[aria-label="Language"]').count() === 1, 'taal Engels: instellingen in het Engels');
@@ -901,7 +901,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
     await q.goto(`${BASE}app.html?mode=read`); await q.waitForSelector('#app .topnav'); await q.waitForTimeout(200);
     check(await q.locator('.tab.on', { hasText: 'Deze mail' }).count() === 1 && await q.locator('button[title="Groot venster"]').count() === 1, 'pijltje voor groot venster ook bij Deze mail');
     await q.waitForSelector('.updbar', { timeout: 6000 }).catch(() => {});
-    check(await q.locator('.updbar', { hasText: '9.9.9' }).count() === 1 && await q.locator('.updbar', { hasText: '1.20.0' }).count() === 1, 'melding nieuwe versie met versienummers in het paneel');
+    check(await q.locator('.updbar', { hasText: '9.9.9' }).count() === 1 && await q.locator('.updbar', { hasText: '1.21.0' }).count() === 1, 'melding nieuwe versie met versienummers in het paneel');
     check(await q.evaluate(() => /9\.9\.9/.test(window.__NOTICE || '')), 'melding nieuwe versie ook als balk in Outlook');
     await shot(q, '23-nieuwe-versie.png');
     await q.locator('.updbar button').click(); await q.waitForTimeout(150);
