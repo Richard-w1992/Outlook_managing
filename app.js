@@ -15,7 +15,7 @@
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
   const AUTO_DL_KEY = 'mijnOpvolging.autoDeadline';   /* standaard deadline per status (standaard uit) */
-  const VERSION = '1.24.0';
+  const VERSION = '1.25.0';
   const CHUNK = 24000;
   const DATA_VERSION = 3;
   const MAX_AUTO_SNAPS = 7;
@@ -909,6 +909,18 @@
     try { const props = await pa(cb => item.loadCustomPropertiesAsync(cb)); return { props, key: props.get(PROP_KEY) || null }; }
     catch (e) { return { props: null, key: null }; }
   }
+  /* Echte aankomsttijd van de mail in Outlook: bovenste "Received:"-regel in de mailheaders (anders "Date:"). Niet het moment waarop je hem in de add-in zet. */
+  function parseArrival(raw, sent) {
+    const lines = String(raw || '').replace(/\r?\n[ \t]+/g, ' ').split(/\r?\n/);
+    let when = NaN;
+    if (!sent) { const r = lines.find(l => /^received:/i.test(l)); if (r && r.includes(';')) when = Date.parse(r.slice(r.lastIndexOf(';') + 1).trim()); }
+    if (isNaN(when)) { const d = lines.find(l => /^date:/i.test(l)); if (d) when = Date.parse(d.slice(5).trim()); }
+    return !isNaN(when) && when < Date.now() + 864e5 ? new Date(when).toISOString() : null;
+  }
+  async function arrivalOf(item, sent) {
+    if (!item || typeof item.getAllInternetHeadersAsync !== 'function') return null;
+    try { return parseArrival(await pa(cb => item.getAllInternetHeadersAsync(cb)), sent); } catch (e) { return null; }
+  }
   async function readContext() {
     const m = mb(); const item = m && m.item; if (!item) return null;
     const me = ((m.userProfile && m.userProfile.emailAddress) || '').toLowerCase();
@@ -920,9 +932,10 @@
     }
     const from = item.from || item.sender || {};
     const created = item.dateTimeCreated instanceof Date ? item.dateTimeCreated : new Date(item.dateTimeCreated || Date.now());
+    const isSent = (from.emailAddress || '').toLowerCase() === me;
     return {
       compose: false, itemId: item.itemId, conversationId: item.conversationId || null, subject: item.subject || '',
-      from, to: item.to || [], cc: item.cc || [], date: created.toISOString(), isSent: (from.emailAddress || '').toLowerCase() === me, key, me,
+      from, to: item.to || [], cc: item.cc || [], date: created.toISOString(), received: await arrivalOf(item, isSent), isSent, key, me,
     };
   }
   function openMail(itemId) {
@@ -967,7 +980,7 @@
     const contacts = src.filter(c => c && (c.emailAddress || c.displayName)).map(c => ({ name: c.displayName || c.emailAddress, email: (c.emailAddress || '').toLowerCase() }));
     return {
       id: uid(), type, status: 'open', subject: ctx.subject || '(geen onderwerp)', direction: sent ? 'verstuurd' : 'ontvangen',
-      contacts, mailDate: ctx.date || new Date().toISOString(), deadline: null, conversationId: ctx.conversationId || null,
+      contacts, mailDate: ctx.received || ctx.date || new Date().toISOString(), rc: ctx.received ? 1 : 0, deadline: null, conversationId: ctx.conversationId || null,
       itemIds: ctx.itemId ? [ctx.itemId] : [], mainItemId: ctx.itemId || null, replyItemId: null, note: null, delegatedTo: '',
       role: roleOf(ctx), log: [], created: new Date().toISOString(), updated: null, doneAt: null,
     };
@@ -1037,6 +1050,19 @@
       try { await pa(cb => m.masterCategories.removeAsync(drop, cb)); } catch (e) { console.warn('categorie verwijderen', e); }
       Store.data.dropCats = []; Store.save(); loadCategoryColors().catch(() => {});
     }
+    /* bestaande mails: echte aankomsttijd uit de mailheaders halen (rc: 1 = klaar, negatief = mislukt) */
+    for (const it of Store.items().filter(i => i.mainItemId && i.rc !== 1 && !(i.rc <= -3)).slice(0, 15)) {
+      const run = async () => {
+        const mi = await pa(cb => m.loadItemByIdAsync(it.mainItemId, cb));
+        try { return await arrivalOf(mi, it.direction === 'verstuurd'); }
+        finally { if (mi.unloadAsync) { try { await pa(cb => mi.unloadAsync(cb)); } catch (e) { /* */ } } }
+      };
+      const p = loadChain.then(run, run); loadChain = p.catch(() => {});
+      let when = null; try { when = await p; } catch (e) { /* mail niet (meer) te laden */ }
+      const cur = Store.get(it.id); if (!cur) continue;
+      if (when) { cur.mailDate = when; cur.rc = 1; } else cur.rc = Math.min(0, cur.rc || 0) - 1;
+      Store.put(cur);
+    }
     const todo = Store.items().filter(i => i.mainItemId && (NO_SUBJ(i.subject) || !(i.contacts || []).length)).slice(0, 20);
     let n = 0;
     for (const it of todo) {
@@ -1070,6 +1096,7 @@
     if (!ctx.isSent && it.direction === 'ontvangen' && (!it.role || ctx.itemId === it.mainItemId)) { const r = roleOf(ctx); if (it.role !== r) { it.role = r; changed = true; } }
     if (ctx.conversationId && !it.conversationId) { it.conversationId = ctx.conversationId; changed = true; }
     if (ctx.itemId && !(it.itemIds || []).includes(ctx.itemId)) { it.itemIds = [...(it.itemIds || []), ctx.itemId]; changed = true; }
+    if (ctx.received && ctx.itemId && ctx.itemId === it.mainItemId && (it.mailDate !== ctx.received || it.rc !== 1)) { it.mailDate = ctx.received; it.rc = 1; changed = true; }
     if (ctx.itemId && !it.mainItemId && ((ctx.isSent && it.direction === 'verstuurd') || (!ctx.isSent && it.direction === 'ontvangen'))) { it.mainItemId = ctx.itemId; changed = true; }
     /* Nieuwe mail van iemand anders in dit gesprek */
     const fresh = !ctx.isSent && ctx.itemId && ctx.date > it.created && !(it.seenReplies || []).includes(ctx.itemId);
@@ -1754,8 +1781,9 @@
           loaded = await pa(cb => m.loadItemByIdAsync(sel.itemId, cb));
           const from = loaded.from || loaded.sender || {};
           const created = loaded.dateTimeCreated instanceof Date ? loaded.dateTimeCreated : new Date(loaded.dateTimeCreated || Date.now());
+          const sentL = (from.emailAddress || '').toLowerCase() === me;
           ctx = Object.assign(ctx, { subject: loaded.subject || ctx.subject, conversationId: loaded.conversationId || ctx.conversationId, from, to: loaded.to || [], cc: loaded.cc || [],
-            date: created.toISOString(), isSent: (from.emailAddress || '').toLowerCase() === me });
+            date: created.toISOString(), received: await arrivalOf(loaded, sentL), isSent: sentL });
         } catch (e) { console.warn('mail laden', e); loaded = null; }
       }
       let it = findById(sel.itemId, ctx.conversationId);

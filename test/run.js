@@ -465,7 +465,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await pick(p, 'Thema', 'dark');
   check(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'thema handmatig op donker');
   await pick(p, 'Thema', 'auto');
-  check(await p.locator('text=Versie 1.24.0').count() === 1, 'versienummer zichtbaar in Instellingen');
+  check(await p.locator('text=Versie 1.25.0').count() === 1, 'versienummer zichtbaar in Instellingen');
   /* taal */
   await pick(p, 'Taal', 'en');
   check(await p.locator('h3', { hasText: 'Settings' }).count() === 1 && await p.locator('button.dd[aria-label="Language"]').count() === 1, 'taal Engels: instellingen in het Engels');
@@ -921,7 +921,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
     await q.goto(`${BASE}app.html?mode=read`); await q.waitForSelector('#app .topnav'); await q.waitForTimeout(200);
     check(await q.locator('.tab.on', { hasText: 'Deze mail' }).count() === 1 && await q.locator('button[title="Groot venster"]').count() === 1, 'pijltje voor groot venster ook bij Deze mail');
     await q.waitForSelector('.updbar', { timeout: 6000 }).catch(() => {});
-    check(await q.locator('.updbar', { hasText: '9.9.9' }).count() === 1 && await q.locator('.updbar', { hasText: '1.24.0' }).count() === 1, 'melding nieuwe versie met versienummers in het paneel');
+    check(await q.locator('.updbar', { hasText: '9.9.9' }).count() === 1 && await q.locator('.updbar', { hasText: '1.25.0' }).count() === 1, 'melding nieuwe versie met versienummers in het paneel');
     check(await q.evaluate(() => /9\.9\.9/.test(window.__NOTICE || '')), 'melding nieuwe versie ook als balk in Outlook');
     await shot(q, '23-nieuwe-versie.png');
     await q.locator('.updbar button').click(); await q.waitForTimeout(150);
@@ -948,6 +948,33 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
     return [t.normSubj('RE: AW: Fwd: Offerte') === 'offerte', t.isoWeek(new Date(2026, 11, 9)) === 50, t.isoWeek(new Date(2027, 0, 1)) === 53, t.isoWeek(new Date(2026, 0, 1)) === 1, t.normSubj('Antw: Doorst: X') === 'x', t.statusFromCats(['Afgerond (pin)', 'Actie nodig']) === 'actie', t.statusFromCats(['Afgerond']) === 'done'];
   });
   check(unit.every(Boolean), 'onderwerp-normalisatie (RE:/Antw:/Fwd:)');
+
+  /* 21. Echte aankomsttijd uit de mailheaders ------------------------- */
+  console.log('21. Datum ontvangen = aankomst in Outlook, niet het moment van markeren');
+  {
+    const arr = new Date(Date.now() - 40 * 3600000); arr.setMilliseconds(0);
+    const c = await browser.newContext({ reducedMotion: 'reduce', locale: 'nl-NL', viewport: { width: 360, height: 820 } }, false);
+    await c.route('**/office.js', r => r.fulfill({ contentType: 'application/javascript', body: MOCK }));
+    const q = await c.newPage(); q.on('pageerror', e => errors.push(e.message)); q.on('dialog', d => d.accept());
+    const m = { itemId: 'ar-1', conversationId: 'car-1', subject: 'Aankomsttijd', from: JAN, to: [ME], date: new Date().toISOString(), arrival: arr.toISOString() };
+    await q.addInitScript(cfg => { window.__MOCK = cfg; }, { me: ME.emailAddress, item: m, master: MASTER });
+    await q.goto(`${BASE}app.html?mode=read`); await q.waitForSelector('#app .topnav'); await q.waitForTimeout(200);
+    await mark(q, 'actie');
+    const it = (await items(q)).find(i => i.subject === 'Aankomsttijd');
+    check(it && it.mailDate === arr.toISOString() && it.rc === 1, 'nieuwe mail: datum is de aankomsttijd uit de header, niet het aanmaakmoment');
+    await c.close();
+    /* bestaande mail met de verkeerde datum wordt op de achtergrond rechtgezet */
+    const c2 = await browser.newContext({ reducedMotion: 'reduce', locale: 'nl-NL', viewport: { width: 360, height: 820 } }, false);
+    await c2.route('**/office.js', r => r.fulfill({ contentType: 'application/javascript', body: MOCK }));
+    const q2 = await c2.newPage(); q2.on('pageerror', e => errors.push(e.message));
+    const nowIso = new Date().toISOString();
+    const stored = { version: 3, items: { bf1: { id: 'bf1', type: 'actie', status: 'open', subject: 'Oude mail', direction: 'ontvangen', contacts: [{ name: 'Jan', email: 'jan@voorbeeld.nl' }], mailDate: nowIso, deadline: null, itemIds: ['bf-1'], mainItemId: 'bf-1', note: null, delegatedTo: '', log: [], created: nowIso, updated: nowIso } } };
+    await q2.addInitScript(([cfg, st, mails]) => { window.__MOCK = cfg; window.__MAILS = mails; localStorage.setItem('mijnOpvolging.v1', JSON.stringify(st)); }, [{ me: ME.emailAddress, item: { itemId: 'cur-1', subject: 'Huidige', from: JAN, to: [ME], date: nowIso }, master: MASTER }, stored, { 'bf-1': { itemId: 'bf-1', subject: 'Oude mail', from: JAN, to: [ME], date: nowIso, arrival: arr.toISOString() } }]);
+    await q2.goto(`${BASE}app.html?mode=read`); await q2.waitForSelector('#app .topnav'); await q2.waitForTimeout(4500);
+    const bf = (await items(q2)).find(i => i.id === 'bf1');
+    check(bf && bf.mailDate === arr.toISOString() && bf.rc === 1, 'bestaande mail: datum achteraf rechtgezet naar de echte aankomsttijd');
+    await c2.close();
+  }
 
   check(errors.length === 0, 'geen JavaScript-fouten' + (errors.length ? ': ' + errors.join(' | ') : ''));
   console.log(`\n${passes} geslaagd, ${failures} mislukt`);

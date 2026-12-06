@@ -34,6 +34,7 @@
       },
     };
     item._cats = cats;
+    if (def.arrival) item.getAllInternetHeadersAsync = cb => ok(cb, 'Received: from mx.voorbeeld.nl by mbx.voorbeeld.nl; ' + new Date(def.arrival).toUTCString() + '\r\nReceived: from andere.nl by mx.voorbeeld.nl; ' + new Date(new Date(def.arrival).getTime() - 5000).toUTCString() + '\r\nDate: ' + new Date(new Date(def.arrival).getTime() - 9000).toUTCString() + '\r\nSubject: ' + (def.subject || ''));
     item.notificationMessages = {
       replaceAsync: (k, v, cb) => { log.push(['notify', k, v.message]); window.__NOTICE = v.message; ok(cb); },
       removeAsync: (k, cb) => { log.push(['notify-', k]); window.__NOTICE = null; ok(cb); },

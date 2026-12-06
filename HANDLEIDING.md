@@ -281,3 +281,8 @@ Open het overzicht en klik op het **schild-icoon** 🛡.
 ## Nieuw in v1.24.0
 - **Sorteren is subtieler:** in het overzicht staat *Sorteren op* met een kleine keuzelijst (**Prioriteit** of **Datum ontvangen**) in plaats van twee knoppen.
 - **Tekst in Afgerond en Verwijderen** wordt niet meer onderaan afgeknipt (de staart van de g en de j).
+
+## Nieuw in v1.25.0 — echte ontvangstdatum
+- **Datum ontvangen** is nu het moment waarop de mail echt in Outlook is aangekomen. De add-in leest dat uit de mailheaders (de bovenste *Received*-regel; als die er niet is, de *Date*-regel). Het moment waarop je de mail in de add-in zet speelt geen rol meer.
+- **Bestaande mails** worden op de achtergrond rechtgezet: bij elke start van het paneel maximaal 15 mails tegelijk. Heb je veel mails, dan duurt het dus een paar keer openen voordat alles klopt. Een mail die Outlook niet meer kan laden (verplaatst of verwijderd) behoudt zijn oude datum.
+- De datum die bij een mail staat ("ontvangen …") gebruikt dezelfde, juiste tijd.
