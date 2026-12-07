@@ -60,7 +60,7 @@ STAP 6 - Automatisch starten (aanrader)
 ---------------------------------------
 Open PowerShell in deze map en voer uit:
     powershell -ExecutionPolicy Bypass -File serve.ps1 -Autostart
-De bestanden worden naar %LOCALAPPDATA%\MijnOpvolging\site gekopieerd (buiten OneDrive) en de server draait vanaf daar.
+De server draait direct vanuit deze map (ook als die in OneDrive staat). Verplaats of hernoem de map daarna niet.
 De server start meteen onzichtbaar en daarna ook vanzelf bij elke keer inloggen. Zonder draaiende server laadt de add-in niet.
 (Gaf je net start.cmd nog open? Sluit dat venster eerst.)
 Uitzetten:  serve.ps1 -GeenAutostart
@@ -70,7 +70,7 @@ UPDATEN
 -------
 Je krijgt een nieuwe zip. Vervang de bestanden in je map door de nieuwe en voer daarna opnieuw
     powershell -ExecutionPolicy Bypass -File serve.ps1 -Autostart
-uit (dat kopieert de nieuwe bestanden en start de server opnieuw). Herstart daarna Outlook.
+uit (dat start de server opnieuw). Herstart daarna Outlook.
 De melding "nieuwe versie beschikbaar" werkt in de lokale versie niet; je hoort het van mij.
 
 OPRUIMEN

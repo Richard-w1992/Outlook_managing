@@ -68,19 +68,9 @@ if ($Opruimen) {
 if ($GeenAutostart -or $Opruimen) { return }
 
 if ($Autostart) {
-  # Kopieer de site naar een lokale map buiten OneDrive: bij het inloggen is een OneDrive-map soms nog niet beschikbaar.
-  $site = Join-Path $env:LOCALAPPDATA 'MijnOpvolging\site'
-  $bron = [System.IO.Path]::GetFullPath($Map).TrimEnd('\', '/')
-  if ($bron -ne $site) {
-    New-Item -ItemType Directory -Path (Join-Path $site 'assets') -Force | Out-Null
-    foreach ($f in 'app.html', 'app.js', 'app.css', 'commands.html', 'index.html', 'version.json') {
-      if (Test-Path (Join-Path $bron $f)) { Copy-Item (Join-Path $bron $f) $site -Force }
-    }
-    if (Test-Path (Join-Path $bron 'assets')) { Copy-Item (Join-Path $bron 'assets\*') (Join-Path $site 'assets') -Force }
-    Copy-Item $PSCommandPath (Join-Path $site 'serve.ps1') -Force
-    Write-Host 'Bestanden gekopieerd naar een lokale map (buiten OneDrive).'
-  }
-  $scriptPad = Join-Path $site 'serve.ps1'
+  # De server draait direct vanuit deze map (ook als die in OneDrive staat); verplaats de map daarna niet.
+  $site = [System.IO.Path]::GetFullPath($Map).TrimEnd('\', '/')
+  $scriptPad = $PSCommandPath
   $psExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
   $argsTekst = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$scriptPad`" -Port $Port -Map `"$site`""
   # Startbestand (batch) in de Opstartmap: start de server onzichtbaar en sluit zichzelf direct weer af.
@@ -117,7 +107,10 @@ if ($Autostart) {
 # ---- controle van de map -------------------------------------------------
 Log "Start (poort $Port, map $Map, gebruiker $env:USERNAME, pid $PID)"
 $root = [System.IO.Path]::GetFullPath($Map).TrimEnd('\', '/')
+# Bij het inloggen is een OneDrive-map soms nog niet klaar: wacht maximaal 3 minuten.
+for ($i = 0; $i -lt 36 -and -not (Test-Path (Join-Path $root 'app.html')); $i++) { Start-Sleep -Seconds 5 }
 if (-not (Test-Path (Join-Path $root 'app.html'))) {
+  Log "app.html niet gevonden in $root"
   Write-Host "Kan app.html niet vinden in $root" -ForegroundColor Red
   Write-Host 'Zet serve.ps1 in dezelfde map als app.html, of geef de map mee met -Map.'
   return
