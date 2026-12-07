@@ -23,7 +23,8 @@ Let op
 
 STAP 1 - Uitpakken
 ------------------
-Pak de zip uit naar een vaste map, bijvoorbeeld  C:\MijnOpvolging
+Klik met rechts op de zip en kies "Alles uitpakken" naar een vaste map, bijvoorbeeld  C:\MijnOpvolging
+Open NIET start.cmd rechtstreeks uit de zip: dan ontbreken de andere bestanden.
 Alle bestanden moeten in DEZELFDE map staan (app.html, app.js, serve.ps1, start.cmd, ...).
 
 STAP 2 - Server starten
