@@ -60,7 +60,8 @@ STAP 6 - Automatisch starten (aanrader)
 ---------------------------------------
 Open PowerShell in deze map en voer uit:
     powershell -ExecutionPolicy Bypass -File serve.ps1 -Autostart
-De server start dan voortaan onzichtbaar bij het inloggen. Zonder draaiende server laadt de add-in niet.
+De server start meteen onzichtbaar en daarna ook vanzelf bij elke keer inloggen. Zonder draaiende server laadt de add-in niet.
+(Gaf je net start.cmd nog open? Sluit dat venster eerst.)
 Uitzetten:  serve.ps1 -GeenAutostart
 
 

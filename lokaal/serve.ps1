@@ -52,8 +52,10 @@ if ($GeenAutostart -or $Opruimen) {
 }
 if ($Opruimen) {
   Stop-Server
-  foreach ($winkel in 'Cert:\CurrentUser\My', 'Cert:\CurrentUser\Root') {
-    Get-ChildItem $winkel | Where-Object { $_.FriendlyName -eq $certNaam } | ForEach-Object { Remove-Item $_.PSPath -Force; Write-Host "Certificaat verwijderd uit $winkel." }
+  $eigen = @(Get-ChildItem Cert:\CurrentUser\My | Where-Object { $_.FriendlyName -eq $certNaam })
+  foreach ($c in $eigen) {
+    Get-ChildItem Cert:\CurrentUser\Root | Where-Object { $_.Thumbprint -eq $c.Thumbprint } | ForEach-Object { Remove-Item $_.PSPath -Force; Write-Host 'Vertrouwd certificaat verwijderd.' }
+    Remove-Item $c.PSPath -Force; Write-Host 'Eigen certificaat verwijderd.'
   }
   Write-Host 'Opgeruimd.'
 }
@@ -69,7 +71,20 @@ if ($Autostart) {
   $s.Save()
   Log "Automatisch starten aangezet voor $PSCommandPath (poort $Port)"
   Write-Host 'Automatisch starten staat aan: de server start voortaan onzichtbaar bij het inloggen.'
-  Write-Host 'Start hem nu al door start.cmd te openen, of log opnieuw in.'
+  $eigenCert = Get-ChildItem Cert:\CurrentUser\My | Where-Object { $_.FriendlyName -eq $certNaam } | Select-Object -First 1
+  $isVertrouwd = $eigenCert -and (Get-ChildItem Cert:\CurrentUser\Root | Where-Object { $_.Thumbprint -eq $eigenCert.Thumbprint })
+  if (-not $isVertrouwd) {
+    Write-Host 'Het certificaat is nog niet vertrouwd. Open eerst een keer start.cmd (kies "Ja" bij de vraag) en voer dit commando daarna opnieuw uit.' -ForegroundColor Yellow
+    return
+  }
+  Stop-Server
+  Start-Process -FilePath $s.TargetPath -ArgumentList $s.Arguments -WindowStyle Hidden
+  Log 'Server nu onzichtbaar gestart'
+  Start-Sleep -Seconds 3
+  $draait = $false
+  try { $tcp = New-Object System.Net.Sockets.TcpClient; $tcp.Connect('127.0.0.1', $Port); $draait = $tcp.Connected; $tcp.Close() } catch { }
+  if ($draait) { Write-Host "De server draait nu, onzichtbaar, op https://localhost:$Port/" -ForegroundColor Green }
+  else { Write-Host 'De server is gestart maar antwoordt nog niet. Kijk in het logbestand: %LOCALAPPDATA%\MijnOpvolging\server.log' -ForegroundColor Yellow }
   return
 }
 
