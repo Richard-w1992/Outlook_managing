@@ -25,6 +25,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $certNaam = 'Mijn opvolging localhost'
+$runSleutel = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+$runNaam = 'MijnOpvolgingServer'
 $snelkoppeling = Join-Path ([Environment]::GetFolderPath('Startup')) 'Mijn opvolging server.lnk'
 
 # Logbestand (handig als de server onzichtbaar start): %LOCALAPPDATA%\MijnOpvolging\server.log
@@ -47,7 +49,9 @@ function Stop-Server {
 if ($Stop) { Stop-Server; return }
 
 if ($GeenAutostart -or $Opruimen) {
-  if (Test-Path $snelkoppeling) { Remove-Item $snelkoppeling -Force; Write-Host 'Automatisch starten staat uit.' }
+  if (Test-Path $snelkoppeling) { Remove-Item $snelkoppeling -Force }
+  Remove-ItemProperty -Path $runSleutel -Name $runNaam -ErrorAction SilentlyContinue
+  Write-Host 'Automatisch starten staat uit.'
   else { Write-Host 'Automatisch starten stond al uit.' }
 }
 if ($Opruimen) {
@@ -82,7 +86,13 @@ if ($Autostart) {
   $s.WorkingDirectory = $site
   $s.WindowStyle = 7
   $s.Save()
+  # Tweede startmethode (register Run-sleutel, geen beheerder nodig). Start een tweede kopie? Die stopt zelf als de poort bezet is.
+  $runCmd = '"' + (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') + '" ' + $s.Arguments
+  Set-ItemProperty -Path $runSleutel -Name $runNaam -Value $runCmd
+  Write-Host ('Opstartmap: ' + $snelkoppeling + '  (bestaat: ' + (Test-Path $snelkoppeling) + ')')
+  Write-Host 'Ook ingesteld via het register (Run-sleutel).'
   Log "Automatisch starten aangezet voor $scriptPad (poort $Port)"
+
   Write-Host 'Automatisch starten staat aan: de server start voortaan onzichtbaar bij het inloggen.'
   $eigenCert = Get-ChildItem Cert:\CurrentUser\My | Where-Object { $_.FriendlyName -eq $certNaam } | Select-Object -First 1
   $isVertrouwd = $eigenCert -and (Get-ChildItem Cert:\CurrentUser\Root | Where-Object { $_.Thumbprint -eq $eigenCert.Thumbprint })
@@ -102,7 +112,7 @@ if ($Autostart) {
 }
 
 # ---- controle van de map -------------------------------------------------
-Log "Start (poort $Port, map $Map)"
+Log "Start (poort $Port, map $Map, gebruiker $env:USERNAME, pid $PID)"
 $root = [System.IO.Path]::GetFullPath($Map).TrimEnd('\', '/')
 if (-not (Test-Path (Join-Path $root 'app.html'))) {
   Write-Host "Kan app.html niet vinden in $root" -ForegroundColor Red
