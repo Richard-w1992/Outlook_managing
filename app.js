@@ -15,7 +15,7 @@
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
   const AUTO_DL_KEY = 'mijnOpvolging.autoDeadline';   /* standaard deadline per status (standaard uit) */
-  const VERSION = '1.31.0';
+  const VERSION = '1.31.1';
   const CHUNK = 24000;
   const DATA_VERSION = 3;
   const MAX_AUTO_SNAPS = 7;
@@ -1290,26 +1290,10 @@
   /* Weergave: onderdelen                                                */
   /* ------------------------------------------------------------------ */
   const statusPill = it => h('span', { class: 'pill' }, swatch(statusHex(itemKey(it))), itemLabel(it));
-  /* Dagenteller: groen = op schema (3+ dagen), oranje = kritisch (1-2 dagen), rood = heel kritisch (vandaag of te laat) */
-  function daysLeft(d) {
-    const n = daysUntil(d);
-    const cls = n <= 0 ? 'r' : n <= 2 ? 'o' : 'g';
-    const tip = n < 0 ? tn(-n, '{n} dag over de deadline', '{n} dagen over de deadline') : n === 0 ? t('deadline is vandaag') : tn(n, 'nog {n} dag', 'nog {n} dagen');
-    return h('span', { class: 'days ' + cls, title: tip }, tn(n, '{n} dag', '{n} dagen', { n: n < 0 ? '−' + (-n) : String(n) }));
-  }
-  function deadlinePill(d) { const i = deadlineInfo(d); return h('span', { class: 'dl ' + i.cls }, i.text); }
-
   function statusChips(value, onPick, withDone, onRemove) {
     return dropdown({ label: t('Status'), value, onChange: onPick, cls: 'wide', options: [...visibleStatuses(value).map(st => ({ value: st.key, label: st.label, hex: statusHex(st.key) })),
       ...(withDone ? [{ value: 'done', label: DONE.label, hex: statusHex('done') }] : []),
       ...(onRemove ? [{ value: '__remove__', label: t('Categorie verwijderen'), icon: 'trash', danger: true, action: onRemove }] : [])] });
-  }
-  function deadlinePicker(value, onPick, opts) {
-    opts = opts || {};
-    return h('div', { class: 'row' }, datePicker(value, onPick, opts),
-      h('div', { class: 'quick' },
-        QUICK.map(([l, f]) => { const d = f(); return h('button', { class: 'chip' + (value === d ? ' on' : ''), type: 'button', onclick: () => onPick(d) }, t(l)); }),
-        opts.allowNone && value ? h('button', { class: 'chip', type: 'button', onclick: () => onPick(null) }, t('Geen')) : null));
   }
   function delegatedField(value, onChange, placeholder) {
     return h('div', { class: 'field' }, h('span', { class: 'lbl' }, t('Gedelegeerd aan')),
@@ -1417,7 +1401,6 @@
   }
   const BLANK_IMG = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
   const EXT_CSS = /url\(\s*["']?\s*(?:https?:)?\/\/|@import/i;
-  const diagText = d => !d ? '' : [d.missing && d.missing.length ? 'Niet gevonden: ' + d.missing.join(', ') : '', d.failed && d.failed.length ? 'Niet opgehaald: ' + d.failed.join(', ') : '', d.why ? 'Reden: ' + d.why : '', 'Bijlagen: ' + ((d.atts || []).join(', ') || 'geen')].filter(Boolean).join('\n');
   function prepMail(html, dark, showExt) {
     let doc;
     try { doc = new DOMParser().parseFromString(String(html || ''), 'text/html'); } catch (e) { return { head: '', body: String(html || '').replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]), ext: 0, missing: 0 }; }

@@ -306,3 +306,6 @@ Open het overzicht en klik op het **schild-icoon** 🛡.
 
 ## Nieuw in v1.31.0
 - Zet je een mail op een status (bijvoorbeeld Afgerond), dan krijgt een antwoord of vervolgmail in hetzelfde gesprek niet meer vanzelf diezelfde categorie. Alleen de mail waar je zelf op klikt krijgt de status.
+
+## Nieuw in v1.31.1
+- Opruiming: vier ongebruikte stukjes code verwijderd. Geen verandering in werking.
