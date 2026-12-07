@@ -85,7 +85,9 @@ if ($Autostart) {
   $argsTekst = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$scriptPad`" -Port $Port -Map `"$site`""
   # Startbestand (batch) in de Opstartmap: start de server onzichtbaar en sluit zichzelf direct weer af.
   if (Test-Path $snelkoppeling) { Remove-Item $snelkoppeling -Force }
-  $cmdTekst = "@echo off`r`nstart `"`" /min `"$psExe`" $argsTekst`r`nexit`r`n"
+  # De batch start via PowerShell een los, verborgen proces (Start-Process) en sluit zichzelf direct; de server hangt dus niet aan de batch.
+  $argsBat = $argsTekst.Replace('"', '\"')
+  $cmdTekst = "@echo off`r`n`"$psExe`" -NoProfile -WindowStyle Hidden -Command `"Start-Process -FilePath '$psExe' -WindowStyle Hidden -ArgumentList '$argsBat'`"`r`nexit`r`n"
   [System.IO.File]::WriteAllText($startCmd, $cmdTekst, [System.Text.Encoding]::ASCII)
   # Tweede startmethode (register Run-sleutel, geen beheerder nodig). Start een tweede kopie? Die stopt zelf als de poort bezet is.
   $runCmd = '"' + $psExe + '" ' + $argsTekst
