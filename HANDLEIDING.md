@@ -294,3 +294,6 @@ Open het overzicht en klik op het **schild-icoon** 🛡.
 
 ## Nieuw in v1.27.0
 - Meerdere mails tegelijk een categorie geven kon blijven hangen op "Bezig… 0 van 2". Elke aanroep naar Outlook heeft nu een time-out (12 seconden); een mail die niet antwoordt wordt overgeslagen en de rest gaat door. De voortgangsbalk verdwijnt altijd weer.
+
+## Nieuw in v1.28.0
+- Meerdere mails tegelijk een status geven of verwijderen gaat sneller: de mails worden 4 tegelijk bij Outlook opgehaald en van een categorie voorzien in plaats van een voor een.

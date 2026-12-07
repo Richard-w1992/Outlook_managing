@@ -15,7 +15,7 @@
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
   const AUTO_DL_KEY = 'mijnOpvolging.autoDeadline';   /* standaard deadline per status (standaard uit) */
-  const VERSION = '1.27.0';
+  const VERSION = '1.28.0';
   const CHUNK = 24000;
   const DATA_VERSION = 3;
   const MAX_AUTO_SNAPS = 7;
@@ -1780,19 +1780,45 @@
     let added = 0, changed = 0, catsSet = 0;
     state.busy = { done: 0, total: list.length }; render();
     try {
-    for (const sel of list) {
+    /* Stap 1 (traag, Outlook-aanroepen): mails laden en categorie zetten, 4 tegelijk. */
+    const voorbereid = new Array(list.length);
+    const werk = async (n) => {
+      const sel = list[n];
       let ctx = { compose: false, itemId: sel.itemId, conversationId: sel.conversationId || null, subject: sel.subject || '', from: {}, to: [], cc: [], date: new Date().toISOString(), isSent: false, me };
-      let loaded = null;
+      let catDone = false;
       if (canLoad) {
+        let loaded = null;
         try {
           loaded = await pa(cb => m.loadItemByIdAsync(sel.itemId, cb));
           const from = loaded.from || loaded.sender || {};
           const created = loaded.dateTimeCreated instanceof Date ? loaded.dateTimeCreated : new Date(loaded.dateTimeCreated || Date.now());
           const sentL = (from.emailAddress || '').toLowerCase() === me;
+          const [rec, cats] = await Promise.all([
+            arrivalOf(loaded, sentL),
+            (catOk && loaded.categories) ? pa(cb => loaded.categories.getAsync(cb)).catch(() => null) : Promise.resolve(null),
+          ]);
           ctx = Object.assign(ctx, { subject: loaded.subject || ctx.subject, conversationId: loaded.conversationId || ctx.conversationId, from, to: loaded.to || [], cc: loaded.cc || [],
-            date: created.toISOString(), received: await arrivalOf(loaded, sentL), isSent: sentL });
-        } catch (e) { console.warn('mail laden', e); loaded = null; }
+            date: created.toISOString(), received: rec, isSent: sentL });
+          if (cats) {
+            try {
+              const cur = (cats || []).map(c => c.displayName);
+              const remove = cur.filter(nm => OUR_CATS().includes(nm) && nm !== wantCat);
+              if (remove.length) await pa(cb => loaded.categories.removeAsync(remove, cb));
+              if (!cur.includes(wantCat)) await pa(cb => loaded.categories.addAsync([wantCat], cb));
+              catDone = true;
+            } catch (e) { console.warn('categorie op geselecteerde mail', e); }
+          }
+        } catch (e) { console.warn('mail laden', e); }
+        if (loaded && loaded.unloadAsync) { try { await pa(cb => loaded.unloadAsync(cb), 4000); } catch (e) { /* */ } }
       }
+      voorbereid[n] = { sel, ctx, catDone };
+      state.busy.done++; render();
+    };
+    let volgende = 0;
+    await Promise.all(Array.from({ length: Math.min(4, list.length) }, async () => { while (volgende < list.length) await werk(volgende++); }));
+    /* Stap 2 (snel, geen wachten): de opvolgregels bijwerken, in de volgorde van de selectie. */
+    for (const v of voorbereid) {
+      const { sel, ctx, catDone } = v;
       let it = findById(sel.itemId, ctx.conversationId);
       if (k === 'done') {
         if (!it) { it = newItem(ctx, pickDefault('actie')); addLog(it, 'created', `Gemarkeerd als ${DONE.label} (meerdere mails tegelijk)`); added++; }
@@ -1805,18 +1831,8 @@
         it = newItem(ctx, k); addLog(it, 'created', `Gemarkeerd als ${S(k).label} (meerdere mails tegelijk)`);
         it.deadline = defaultDeadline(k); if (it.deadline) addLog(it, 'deadline', `Deadline: ${fmtDate(it.deadline)}`); added++;
       }
-      if (loaded && catOk && loaded.categories) {
-        try {
-          const cur = ((await pa(cb => loaded.categories.getAsync(cb))) || []).map(c => c.displayName);
-          const remove = cur.filter(n => OUR_CATS().includes(n) && n !== wantCat);
-          if (remove.length) await pa(cb => loaded.categories.removeAsync(remove, cb));
-          if (!cur.includes(wantCat)) await pa(cb => loaded.categories.addAsync([wantCat], cb));
-          it.catSynced = k; it.mailCats = Object.assign(it.mailCats || {}, { [sel.itemId]: k }); catsSet++;
-        } catch (e) { console.warn('categorie op geselecteerde mail', e); }
-      }
-      if (loaded && loaded.unloadAsync) { try { await pa(cb => loaded.unloadAsync(cb)); } catch (e) { /* */ } }
+      if (catDone) { it.catSynced = k; it.mailCats = Object.assign(it.mailCats || {}, { [sel.itemId]: k }); catsSet++; }
       Store.put(it);
-      state.busy.done++; render();
     }
     } finally { state.busy = null; render(); }
     if (k === 'done') schedulePurge(1000);
@@ -1831,12 +1847,11 @@
     if (!ok) return;
     let removed = 0, cats = 0;
     state.busy = { done: 0, total: list.length }; render();
-    for (const sel of list) {
-      const it = findById(sel.itemId, sel.conversationId);
-      if (it) { Store.remove(it.id); removed++; }
-      if (await setCatOnMail(sel.itemId, null)) cats++;
-      state.busy.done++; render();
-    }
+    for (const sel of list) { const it = findById(sel.itemId, sel.conversationId); if (it) { Store.remove(it.id); removed++; } }
+    let volgende = 0;   /* de categorie van de mails halen kost tijd: 4 tegelijk */
+    await Promise.all(Array.from({ length: Math.min(4, list.length) }, async () => {
+      while (volgende < list.length) { const sel = list[volgende++]; if (await setCatOnMail(sel.itemId, null)) cats++; state.busy.done++; render(); }
+    }));
     state.busy = null; render();
     toast(t('{n} verwijderd uit je overzicht', { n: removed }) + (cats < list.length ? ' · ' + t('bij {n} mail(s) staat de categorie er nog; haal die in Outlook weg', { n: list.length - cats }) : ''), cats < list.length);
   }
