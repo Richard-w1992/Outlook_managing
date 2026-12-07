@@ -303,3 +303,6 @@ Open het overzicht en klik op het **schild-icoon** 🛡.
 
 ## Nieuw in v1.30.0
 - Categorie van een mail wegnemen of wijzigen (ook bij meerdere mails tegelijk verwijderen) is sneller: de oude statuscategorie gaat er direct af zonder eerst op te halen wat erop staat, en de mail wordt zonder wachten vrijgegeven.
+
+## Nieuw in v1.31.0
+- Zet je een mail op een status (bijvoorbeeld Afgerond), dan krijgt een antwoord of vervolgmail in hetzelfde gesprek niet meer vanzelf diezelfde categorie. Alleen de mail waar je zelf op klikt krijgt de status.

@@ -15,7 +15,7 @@
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
   const AUTO_DL_KEY = 'mijnOpvolging.autoDeadline';   /* standaard deadline per status (standaard uit) */
-  const VERSION = '1.30.0';
+  const VERSION = '1.31.0';
   const CHUNK = 24000;
   const DATA_VERSION = 3;
   const MAX_AUTO_SNAPS = 7;
@@ -1135,7 +1135,9 @@
       changed = true;
     }
     if (changed) Store.put(it);
-    await applyCat(it);
+    /* Een andere mail uit hetzelfde gesprek (bv. een antwoord) krijgt NIET vanzelf de categorie: alleen mails waar jij zelf een status op zette. */
+    const bekend = !ctx.itemId || ctx.compose || ctx.itemId === it.mainItemId || (it.replyPending && ctx.itemId === it.replyItemId) || (it.mailCats && ctx.itemId in it.mailCats) || (!it.mainItemId && !it.mailCats);
+    if (bekend) await applyCat(it);
     if (it.status === 'afgerond') schedulePurge(changed ? 7000 : 1500);
     return it;
   }
