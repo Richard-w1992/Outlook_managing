@@ -15,7 +15,7 @@
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
   const AUTO_DL_KEY = 'mijnOpvolging.autoDeadline';   /* standaard deadline per status (standaard uit) */
-  const VERSION = '1.25.0';
+  const VERSION = '1.26.0';
   const CHUNK = 24000;
   const DATA_VERSION = 3;
   const MAX_AUTO_SNAPS = 7;
@@ -180,7 +180,7 @@
     'Uit je overzicht gehaald. De categorie staat nog op de mail; haal hem daar weg in Outlook.': 'Removed from your overview. The category is still on the email; remove it there in Outlook.',
     'Beheer': 'Manage', 'Versie {v}': 'Version {v}', 'Statussen toevoegen, hernoemen en koppelen aan categorieën': 'Add, rename and link statuses to categories', 'Back-up maken en terugzetten': 'Make a backup and restore',
     'De knoppen in het lint volgen altijd de taal van Outlook.': 'The ribbon buttons always follow the Outlook language.', 'Taal: {l}': 'Language: {l}', 'Thema: {l}': 'Theme: {l}',
-    'Terugzetten als huidige opmerking':'Restore as current note', 'Opmerking tonen in de lijst van het zijpaneel':'Show note in the side panel list', 'Toont onder elke mail in de lijst je opmerking in een geel kaartje. Uit: de lijst wordt korter en past meer mails; de opmerking staat nog wel bij het detail.':'Shows your note under each email in the list in a yellow card. Off: the list gets shorter and fits more emails; the note is still shown in the detail.', 'Sorteren':'Sort', 'Sorteren op':'Sort by', 'Prioriteit':'Priority', 'Datum ontvangen':'Date received', 'Eerst wat het meest haast heeft: te laat, vandaag, dan de dagen die resteren':'Most urgent first: overdue, today, then the days remaining', 'Nieuwste mail bovenaan':'Newest email on top', 'Uitleg bij de opties': 'Help for the options', 'Kies je een status met een termijn, dan vult de add-in zelf een deadline in (aantal werkdagen vanaf vandaag). Uit: je kiest de deadline altijd zelf.': 'If you pick a status with a time limit, the add-in fills in a deadline itself (a number of working days from today). Off: you always choose the deadline yourself.', 'Komt er antwoord op een mail waarop je wacht, dan springt de status vanzelf naar deze status, omdat de bal weer bij jou ligt.': 'When a reply arrives to an email you were waiting on, the status switches to this status automatically, because the ball is back in your court.', 'Geef je een mail in Outlook zelf een categorie die bij een status hoort, dan komt hij ook vanzelf in je overzicht. Uit: alleen via de knoppen in deze add-in.': 'If you give an email a category in Outlook that belongs to a status, it also lands in your overview automatically. Off: only via the buttons in this add-in.', 'Toont onder een mail in het overzicht een voorbeeld van de inhoud. Externe afbeeldingen worden nooit geladen.': 'Shows a preview of the content under an email in the overview. External images are never loaded.', 'Een klik op een mail in je overzicht opent die mail ook in een apart Outlook-venster.': 'Clicking an email in your overview also opens that email in a separate Outlook window.', 'Uit: een mail die je afrondt verdwijnt na korte tijd uit je overzicht, met opmerking en logboek. Aan: hij blijft staan onder Afgerond (kost wel opslagruimte).': 'Off: an email you complete disappears from your overview shortly after, with note and log. On: it stays under Completed (this does use storage).', 'Bewaart een compacte kopie van je gegevens (maximaal 32 kB) in je eigen mailbox, zodat je overzicht ook op een andere computer of in Outlook op het web klopt. Er gaat niets naar een externe server.': 'Stores a compact copy of your data (maximum 32 kB) in your own mailbox, so your overview is also correct on another computer or in Outlook on the web. Nothing is sent to an external server.', 'Nieuwe versie {v} beschikbaar (jij hebt {c}). Sluit Outlook helemaal af en open het opnieuw om te updaten.': 'New version {v} available (you have {c}). Close Outlook completely and reopen it to update.', 'Sluiten': 'Close',
+    'Terugzetten als huidige opmerking':'Restore as current note', 'Opmerking tonen in de lijst van het zijpaneel':'Show note in the side panel list', 'Toont onder elke mail in de lijst je opmerking in een geel kaartje. Uit: de lijst wordt korter en past meer mails; de opmerking staat nog wel bij het detail.':'Shows your note under each email in the list in a yellow card. Off: the list gets shorter and fits more emails; the note is still shown in the detail.', 'Sorteren':'Sort', 'Sorteren op':'Sort by', 'Prioriteit':'Priority', 'Datum ontvangen':'Date received', 'Eerst wat het meest haast heeft: te laat, vandaag, dan de dagen die resteren':'Most urgent first: overdue, today, then the days remaining', 'Nieuwste mail bovenaan':'Newest email on top', 'Uitleg bij de opties': 'Help for the options', 'Kies je een status met een termijn, dan vult de add-in zelf een deadline in (aantal werkdagen vanaf vandaag). Uit: je kiest de deadline altijd zelf.': 'If you pick a status with a time limit, the add-in fills in a deadline itself (a number of working days from today). Off: you always choose the deadline yourself.', 'Komt er antwoord op een mail waarop je wacht, dan springt de status vanzelf naar deze status, omdat de bal weer bij jou ligt. Standaard uit: een status verandert dan alleen als je er zelf op klikt.': 'When a reply arrives to an email you were waiting on, the status switches to this status automatically, because the ball is back in your court. Off by default: a status then only changes when you click it yourself.', 'Geef je een mail in Outlook zelf een categorie die bij een status hoort, dan komt hij ook vanzelf in je overzicht. Uit: alleen via de knoppen in deze add-in.': 'If you give an email a category in Outlook that belongs to a status, it also lands in your overview automatically. Off: only via the buttons in this add-in.', 'Toont onder een mail in het overzicht een voorbeeld van de inhoud. Externe afbeeldingen worden nooit geladen.': 'Shows a preview of the content under an email in the overview. External images are never loaded.', 'Een klik op een mail in je overzicht opent die mail ook in een apart Outlook-venster.': 'Clicking an email in your overview also opens that email in a separate Outlook window.', 'Uit: een mail die je afrondt verdwijnt na korte tijd uit je overzicht, met opmerking en logboek. Aan: hij blijft staan onder Afgerond (kost wel opslagruimte).': 'Off: an email you complete disappears from your overview shortly after, with note and log. On: it stays under Completed (this does use storage).', 'Bewaart een compacte kopie van je gegevens (maximaal 32 kB) in je eigen mailbox, zodat je overzicht ook op een andere computer of in Outlook op het web klopt. Er gaat niets naar een externe server.': 'Stores a compact copy of your data (maximum 32 kB) in your own mailbox, so your overview is also correct on another computer or in Outlook on the web. Nothing is sent to an external server.', 'Nieuwe versie {v} beschikbaar (jij hebt {c}). Sluit Outlook helemaal af en open het opnieuw om te updaten.': 'New version {v} available (you have {c}). Close Outlook completely and reopen it to update.', 'Sluiten': 'Close',
   };
   /* Logboekregels worden in het Nederlands bewaard en bij tonen vertaald */
   const EN_LOG = [
@@ -994,7 +994,7 @@
     if (inList(ctx.cc)) return 'cc';
     return 'to';
   }
-  const REPLY_ACT_KEY = 'mijnOpvolging.replyAct';
+  const REPLY_ACT_KEY = 'mijnOpvolging.replyAct2';   // v1.26: standaard uit; een status verandert alleen als jij erop klikt
   const AUTO_CAT_KEY = 'mijnOpvolging.autoCat';   /* mail met status-categorie vanzelf toevoegen (standaard uit) */
   /* Status na een ontvangen antwoord: Actie (of de eerste status die niet wacht) */
   const replyTarget = () => (STATUS.actie && !STATUS.actie.hidden ? 'actie' : (visibleStatuses().find(st => !st.waits && st.days) || {}).key);
@@ -1109,7 +1109,7 @@
       if (waits) {
         it.replyItemId = ctx.itemId; it.replyReceived = true;
         const tgt = replyTarget();
-        if (lsGet(REPLY_ACT_KEY, true) && tgt && tgt !== it.type) {        /* de bal ligt nu bij jou */
+        if (lsGet(REPLY_ACT_KEY, false) && tgt && tgt !== it.type) {        /* de bal ligt nu bij jou */
           addLog(it, 'type', `Status gewijzigd: ${S(it.type).label} → ${S(tgt).label}`); it.type = tgt;
           if (autoDeadline()) { const d = addWorkdays(1); if (it.deadline !== d) { it.deadline = d; addLog(it, 'deadline', `Deadline ingesteld: ${fmtDate(d)}`); } }
           it.replyPending = true;
@@ -2164,7 +2164,7 @@
   function settingsHelp() {
     const rows = [
       [t('Standaard deadline bij een nieuwe status'), t('Kies je een status met een termijn, dan vult de add-in zelf een deadline in (aantal werkdagen vanaf vandaag). Uit: je kiest de deadline altijd zelf.')],
-      [t('Na een antwoord status naar "{s}"', { s: S(replyTarget()).label }), t('Komt er antwoord op een mail waarop je wacht, dan springt de status vanzelf naar deze status, omdat de bal weer bij jou ligt.')]]
+      [t('Na een antwoord status naar "{s}"', { s: S(replyTarget()).label }), t('Komt er antwoord op een mail waarop je wacht, dan springt de status vanzelf naar deze status, omdat de bal weer bij jou ligt. Standaard uit: een status verandert dan alleen als je er zelf op klikt.')]]
     if (MODE === 'read') rows.push(
       [t('Mail met een status-categorie vanzelf toevoegen'), t('Geef je een mail in Outlook zelf een categorie die bij een status hoort, dan komt hij ook vanzelf in je overzicht. Uit: alleen via de knoppen in deze add-in.')],
       [t('Opmerking tonen in de lijst van het zijpaneel'), t('Toont onder elke mail in de lijst je opmerking in een geel kaartje. Uit: de lijst wordt korter en past meer mails; de opmerking staat nog wel bij het detail.')],
@@ -2199,7 +2199,7 @@
               onclick: () => { state.helpOpen = !state.helpOpen; render(); } }, '?')),
           state.helpOpen ? settingsHelp() : null,
           opt(AUTO_DL_KEY, false, t('Standaard deadline bij een nieuwe status')),
-          opt(REPLY_ACT_KEY, true, t('Na een antwoord status naar "{s}"', { s: S(replyTarget()).label })),
+          opt(REPLY_ACT_KEY, false, t('Na een antwoord status naar "{s}"', { s: S(replyTarget()).label })),
           MODE === 'read' ? opt(AUTO_CAT_KEY, false, t('Mail met een status-categorie vanzelf toevoegen')) : null,
           MODE === 'read' ? opt(NOTE_LIST_KEY, true, t('Opmerking tonen in de lijst van het zijpaneel')) : null,
           MODE === 'read' ? opt(PANE_PREVIEW_KEY, true, t('Mailvoorbeeld tonen in het zijpaneel')) : null,

@@ -92,6 +92,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
 
   /* 3. Antwoord + opmerking bijwerken -------------------------------- */
   console.log('3. Antwoord ontvangen en opmerking bijwerken');
+  await p.evaluate(() => localStorage.setItem('mijnOpvolging.replyAct2', 'true'));   /* automatisch omzetten staat standaard uit; hier aan */
   await p.evaluate(d => window.__selectItem(d), { itemId: 'reply-1', conversationId: 'conv-1', subject: 'RE: Offerte project Zonnepark', from: JAN, to: [ME], date: iso(5), categories: ['Antwoord verwacht'] });
   await p.waitForTimeout(300);
   check(await p.locator('.bar.ok', { hasText: 'antwoord waarop je wachtte' }).count() === 1, 'melding "dit is het antwoord waarop je wachtte"');
@@ -465,7 +466,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
   await pick(p, 'Thema', 'dark');
   check(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'thema handmatig op donker');
   await pick(p, 'Thema', 'auto');
-  check(await p.locator('text=Versie 1.25.0').count() === 1, 'versienummer zichtbaar in Instellingen');
+  check(await p.locator('text=Versie 1.26.0').count() === 1, 'versienummer zichtbaar in Instellingen');
   /* taal */
   await pick(p, 'Taal', 'en');
   check(await p.locator('h3', { hasText: 'Settings' }).count() === 1 && await p.locator('button.dd[aria-label="Language"]').count() === 1, 'taal Engels: instellingen in het Engels');
@@ -921,7 +922,7 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
     await q.goto(`${BASE}app.html?mode=read`); await q.waitForSelector('#app .topnav'); await q.waitForTimeout(200);
     check(await q.locator('.tab.on', { hasText: 'Deze mail' }).count() === 1 && await q.locator('button[title="Groot venster"]').count() === 1, 'pijltje voor groot venster ook bij Deze mail');
     await q.waitForSelector('.updbar', { timeout: 6000 }).catch(() => {});
-    check(await q.locator('.updbar', { hasText: '9.9.9' }).count() === 1 && await q.locator('.updbar', { hasText: '1.25.0' }).count() === 1, 'melding nieuwe versie met versienummers in het paneel');
+    check(await q.locator('.updbar', { hasText: '9.9.9' }).count() === 1 && await q.locator('.updbar', { hasText: '1.26.0' }).count() === 1, 'melding nieuwe versie met versienummers in het paneel');
     check(await q.evaluate(() => /9\.9\.9/.test(window.__NOTICE || '')), 'melding nieuwe versie ook als balk in Outlook');
     await shot(q, '23-nieuwe-versie.png');
     await q.locator('.updbar button').click(); await q.waitForTimeout(150);
@@ -948,6 +949,23 @@ function workdays(n) { const d = new Date(); let c = 0; while (c < n) { d.setDat
     return [t.normSubj('RE: AW: Fwd: Offerte') === 'offerte', t.isoWeek(new Date(2026, 11, 9)) === 50, t.isoWeek(new Date(2027, 0, 1)) === 53, t.isoWeek(new Date(2026, 0, 1)) === 1, t.normSubj('Antw: Doorst: X') === 'x', t.statusFromCats(['Afgerond (pin)', 'Actie nodig']) === 'actie', t.statusFromCats(['Afgerond']) === 'done'];
   });
   check(unit.every(Boolean), 'onderwerp-normalisatie (RE:/Antw:/Fwd:)');
+
+  /* 22. Status verandert nooit vanzelf ------------------------------- */
+  console.log('22. Antwoord binnen: status verandert niet vanzelf (standaard)');
+  {
+    const c = await browser.newContext({ reducedMotion: 'reduce', locale: 'nl-NL', viewport: { width: 360, height: 820 } }, false);
+    await c.route('**/office.js', r => r.fulfill({ contentType: 'application/javascript', body: MOCK }));
+    const q = await c.newPage(); q.on('pageerror', e => errors.push(e.message)); q.on('dialog', d => d.accept());
+    const sent = { itemId: 'sv-1', conversationId: 'csv-1', subject: 'Vraag aan Jan', from: ME, to: [JAN], date: iso(-30), categories: ['Antwoord verwacht'] };
+    await q.addInitScript(cfg => { window.__MOCK = cfg; }, { me: ME.emailAddress, item: sent, master: MASTER });
+    await q.goto(`${BASE}app.html?mode=read`); await q.waitForSelector('#app .topnav'); await q.waitForTimeout(200);
+    await mark(q, 'antwoord');
+    await q.evaluate(d => window.__selectItem(d), { itemId: 'sv-2', conversationId: 'csv-1', subject: 'RE: Vraag aan Jan', from: JAN, to: [ME], date: iso(5), categories: ['Antwoord verwacht'] });
+    await q.waitForTimeout(500);
+    const it = (await items(q)).find(i => i.subject === 'Vraag aan Jan');
+    check(it && it.type === 'antwoord' && !it.replyPending, 'antwoord ontvangen: status blijft "Antwoord verwacht" tot jij klikt');
+    await c.close();
+  }
 
   /* 21. Echte aankomsttijd uit de mailheaders ------------------------- */
   console.log('21. Datum ontvangen = aankomst in Outlook, niet het moment van markeren');

@@ -286,3 +286,8 @@ Open het overzicht en klik op het **schild-icoon** 🛡.
 - **Datum ontvangen** is nu het moment waarop de mail echt in Outlook is aangekomen. De add-in leest dat uit de mailheaders (de bovenste *Received*-regel; als die er niet is, de *Date*-regel). Het moment waarop je de mail in de add-in zet speelt geen rol meer.
 - **Bestaande mails** worden op de achtergrond rechtgezet: bij elke start van het paneel maximaal 15 mails tegelijk. Heb je veel mails, dan duurt het dus een paar keer openen voordat alles klopt. Een mail die Outlook niet meer kan laden (verplaatst of verwijderd) behoudt zijn oude datum.
 - De datum die bij een mail staat ("ontvangen …") gebruikt dezelfde, juiste tijd.
+
+## Nieuw in v1.26.0 — status verandert alleen als jij klikt
+- **Antwoord ontvangen = status blijft staan.** Eerder sprong een mail met *Antwoord verwacht* vanzelf naar *Actie* zodra er een antwoord binnenkwam. Dat gebeurt nu niet meer: je ziet wel dat er antwoord is, maar de status wijzigt alleen als jij erop klikt.
+- Wil je de oude werking terug, zet dan in Instellingen **Na een antwoord status naar "Actie"** aan. Die staat voor iedereen weer uit, ook als je hem eerder had aangezet.
+- Eén uitzondering blijft bestaan: verander je zelf in Outlook de categorie van een mail (bijvoorbeeld via rechtermuisklik), dan neemt de add-in die status over.
