@@ -58,8 +58,8 @@ Controleer daarna of alles er staat voordat je de oude add-in verwijdert.
 
 STAP 6 - Automatisch starten (aanrader)
 ---------------------------------------
-Open PowerShell in deze map en voer uit:
-    powershell -ExecutionPolicy Bypass -File serve.ps1 -Autostart
+Dubbelklik op  autostart.cmd  (of open PowerShell in deze map en voer uit:
+    powershell -ExecutionPolicy Bypass -File serve.ps1 -Autostart )
 De server draait direct vanuit deze map (ook als die in OneDrive staat). Verplaats of hernoem de map daarna niet.
 De server start meteen onzichtbaar en daarna ook vanzelf bij elke keer inloggen. Zonder draaiende server laadt de add-in niet.
 (Gaf je net start.cmd nog open? Sluit dat venster eerst.)
@@ -68,9 +68,9 @@ Uitzetten:  serve.ps1 -GeenAutostart
 
 UPDATEN
 -------
-Je krijgt een nieuwe zip. Vervang de bestanden in je map door de nieuwe en voer daarna opnieuw
-    powershell -ExecutionPolicy Bypass -File serve.ps1 -Autostart
-uit (dat start de server opnieuw). Herstart daarna Outlook.
+Je krijgt een nieuwe zip. Vervang de bestanden in je map door de nieuwe en dubbelklik daarna opnieuw op
+    autostart.cmd
+ (dat start de server opnieuw). Herstart daarna Outlook.
 De melding "nieuwe versie beschikbaar" werkt in de lokale versie niet; je hoort het van mij.
 
 OPRUIMEN
