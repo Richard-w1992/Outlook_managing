@@ -1,0 +1,89 @@
+MIJN OPVOLGING - LOKAAL DRAAIEN (ZONDER GITHUB OF INTERNET)
+==========================================================
+
+Wat dit is
+----------
+Een klein programma (serve.ps1) op je eigen pc deelt de add-in-bestanden uit via
+https://localhost:8443/. Outlook haalt de add-in dan van je eigen pc in plaats van
+van GitHub. Er staat niets meer online.
+
+- De server luistert ALLEEN op 127.0.0.1 (deze pc). Via het netwerk of internet is hij niet te bereiken.
+- Hij deelt alleen de add-in-bestanden uit (html, js, css, json, png, svg, ico).
+- Je mails, opmerkingen en back-ups blijven in je eigen browseropslag en mailbox, zoals nu.
+
+Let op
+------
+- Dit is NIET getest in jouw omgeving. Volg stap 3 (test in Edge) en stap 4 (installeren) en kijk of het werkt
+  voordat je iets van GitHub opruimt.
+- Het werkt alleen op deze pc, en alleen zolang de server draait.
+- Je bedrijf kan PowerShell-scripts of het vertrouwen van een certificaat blokkeren. Dan werkt dit niet.
+- Het certificaat is alleen voor "localhost", geldt alleen voor jouw Windows-gebruiker en vraagt geen beheerder.
+  De privesleutel kan niet geexporteerd worden.
+
+
+STAP 1 - Uitpakken
+------------------
+Pak de zip uit naar een vaste map, bijvoorbeeld  C:\MijnOpvolging
+Alle bestanden moeten in DEZELFDE map staan (app.html, app.js, serve.ps1, start.cmd, ...).
+
+STAP 2 - Server starten
+-----------------------
+Dubbelklik op  start.cmd
+- Bij de eerste keer maakt het script een certificaat voor localhost en vraagt Windows
+  of je dat wilt vertrouwen. Kies "Ja".
+- Je ziet:  Mijn opvolging draait op https://localhost:8443/
+- Laat dit venster open staan.
+
+STAP 3 - Testen in Edge
+-----------------------
+Open in Edge:  https://localhost:8443/app.html?mode=read
+- Zie je de add-in (zonder waarschuwing over de beveiliging)? Dan klopt het certificaat.
+- Zie je een waarschuwing? Dan is het certificaat niet vertrouwd. Stop, en kijk bij "Problemen".
+
+STAP 4 - Installeren in Outlook
+-------------------------------
+Dit is een tweede, aparte add-in met de naam "Mijn opvolging (lokaal)". Je oude add-in hoeft niet weg.
+1. Outlook: Apps (of Add-ins) > Meer apps / Add-ins ophalen > Mijn add-ins >
+   Aangepaste add-ins > Toevoegen uit bestand.
+2. Kies  manifest-lokaal.xml
+3. Sluit Outlook helemaal af en open het opnieuw.
+
+STAP 5 - Je gegevens meenemen
+-----------------------------
+De lokale add-in heeft een eigen adres, dus eigen opslag. Neem je gegevens mee met een back-up:
+1. In de OUDE add-in: Instellingen > Back-up en herstel > Back-up downloaden (bewaar het bestand op je werk-pc of werk-OneDrive).
+2. In de LOKALE add-in: Instellingen > Back-up en herstel > Back-upbestand kiezen... en dan terugzetten.
+Controleer daarna of alles er staat voordat je de oude add-in verwijdert.
+
+STAP 6 - Automatisch starten (aanrader)
+---------------------------------------
+Open PowerShell in deze map en voer uit:
+    powershell -ExecutionPolicy Bypass -File serve.ps1 -Autostart
+De server start dan voortaan onzichtbaar bij het inloggen. Zonder draaiende server laadt de add-in niet.
+Uitzetten:  serve.ps1 -GeenAutostart
+
+
+UPDATEN
+-------
+Je krijgt een nieuwe zip. Stop de server (serve.ps1 -Stop), vervang de bestanden in de map door de nieuwe
+(laat je eigen map-keuze staan), start de server opnieuw en herstart Outlook.
+De melding "nieuwe versie beschikbaar" werkt in de lokale versie niet; je hoort het van mij.
+
+OPRUIMEN
+--------
+    powershell -ExecutionPolicy Bypass -File serve.ps1 -Opruimen
+Dit stopt de server, zet automatisch starten uit en verwijdert het certificaat. Verwijder de add-in zelf
+daarna in Outlook onder Mijn add-ins.
+
+
+PROBLEMEN
+---------
+- "Poort 8443 bezet": draait de server al? Stop hem met  serve.ps1 -Stop  of kies een andere poort:
+  serve.ps1 -Port 9443  (pas dan ook alle adressen in manifest-lokaal.xml aan: localhost:8443 wordt localhost:9443).
+- Waarschuwing over het certificaat in Edge: start.cmd opnieuw uitvoeren en bij de vraag "Ja" kiezen.
+  Lukt dat niet (bedrijfsbeleid), dan kan dit niet zonder IT.
+- Script wordt geblokkeerd: start.cmd gebruikt "-ExecutionPolicy Bypass"; staat het beleid vast door je bedrijf,
+  dan werkt dit niet zonder IT.
+- Add-in laadt niet in Outlook maar Edge werkt wel: de nieuwe Outlook accepteert dan mogelijk geen localhost-adres
+  voor deze add-in. Meld dat; dan blijft alleen hosting door je bedrijf over.
+- Laat de server niet op een gedeelde of onbeheerde pc draaien; hij is bedoeld voor jouw eigen pc.
