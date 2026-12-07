@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1188 1680" width="1188" height="1680">
+  <rect width="1188" height="1680" fill="#FFFFFF"/>
+  <!-- logo -->
+  <g>
+    <path d="M80 190 Q 235 152 390 190" fill="none" stroke="#6BA43A" stroke-width="9" stroke-linecap="round"/>
+    <g fill="#17356B" stroke="#fff" stroke-width="5" stroke-linejoin="round" paint-order="stroke">
+      <path d="M92 176 V122 L137 86 L182 122 V176 Z"/>
+      <path d="M172 176 V108 L225 64 L278 108 V176 Z"/>
+      <path d="M268 176 V122 L313 86 L358 122 V176 Z"/>
+    </g>
+    <g fill="#fff">
+      <rect x="125" y="116" width="11" height="11"/><rect x="139" y="116" width="11" height="11"/><rect x="125" y="130" width="11" height="11"/><rect x="139" y="130" width="11" height="11"/>
+      <rect x="213" y="96" width="11" height="11"/><rect x="227" y="96" width="11" height="11"/><rect x="213" y="110" width="11" height="11"/><rect x="227" y="110" width="11" height="11"/>
+      <rect x="301" y="116" width="11" height="11"/><rect x="315" y="116" width="11" height="11"/><rect x="301" y="130" width="11" height="11"/><rect x="315" y="130" width="11" height="11"/>
+    </g>
+    <g fill="#6BA43A"><circle cx="404" cy="112" r="24"/><circle cx="388" cy="128" r="17"/><circle cx="421" cy="130" r="17"/><rect x="399" y="130" width="10" height="46"/></g>
+  </g>
+  <g font-family="Inter, Helvetica, Arial, sans-serif">
+    <text x="480" y="128" font-size="58" font-weight="800" letter-spacing="-1.5" fill="#17356B">Buurtvereniging</text>
+    <text x="480" y="192" font-size="58" font-weight="800" letter-spacing="-1.5" fill="#17356B">3<tspan fill="#F39200">in</tspan>1</text>
+    <text x="480" y="236" font-size="24" font-weight="500" letter-spacing="3" fill="#17356B">SAMEN · WONEN · LEVEN</text>
+    <rect x="80" y="272" width="1028" height="4" fill="#F39200"/>
+
+    <text x="76" y="470" font-size="122" font-weight="800" letter-spacing="-5" fill="#17356B" textLength="1030" lengthAdjust="spacingAndGlyphs">Ledenvergadering</text>
+    <text x="80" y="540" font-size="32" font-weight="400" fill="#17356B">Wij nodigen alle leden van Buurtvereniging 3in1</text>
+    <text x="80" y="582" font-size="32" font-weight="400" fill="#17356B">van harte uit voor de ledenvergadering.</text>
+
+    <g font-family="Inter, Helvetica, Arial, sans-serif">
+<rect x="80" y="690" width="1028" height="3" fill="#17356B"/>
+<text x="80" y="778" font-size="24" font-weight="600" letter-spacing="3" fill="#F39200">DATUM</text>
+<text x="360" y="780" font-size="58" font-weight="800" letter-spacing="-1.5" fill="#17356B">Vrijdag 29 januari 2027</text>
+<rect x="80" y="840" width="1028" height="3" fill="#17356B"/>
+<text x="80" y="928" font-size="24" font-weight="600" letter-spacing="3" fill="#F39200">AANVANG</text>
+<text x="360" y="930" font-size="58" font-weight="800" letter-spacing="-1.5" fill="#17356B">19:30 uur</text>
+<rect x="80" y="990" width="1028" height="3" fill="#17356B"/>
+<text x="80" y="1078" font-size="24" font-weight="600" letter-spacing="3" fill="#F39200">LOCATIE</text>
+<text x="360" y="1080" font-size="58" font-weight="800" letter-spacing="-1.5" fill="#17356B">De Gearte</text>
+<rect x="80" y="1140" width="1028" height="3" fill="#17356B"/>
+</g></g>
+
+  <!-- bottom colour blocks -->
+  <rect x="0" y="1290" width="1188" height="240" fill="#F39200"/>
+  <rect x="0" y="1530" width="1188" height="150" fill="#17356B"/>
+  <g font-family="Inter, Helvetica, Arial, sans-serif">
+    <text x="80" y="1372" font-size="38" font-weight="600" fill="#17356B">Inclusief (kleine) nieuwjaarsborrel</text>
+    <text x="78" y="1470" font-size="84" font-weight="800" letter-spacing="-3" fill="#17356B" textLength="1030" lengthAdjust="spacingAndGlyphs">2 consumpties van de buurt</text>
+    <text x="80" y="1622" font-size="40" font-weight="600" fill="#fff">Graag tot ziens op 29 januari!</text>
+  </g>
+</svg>
