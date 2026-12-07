@@ -300,3 +300,6 @@ Open het overzicht en klik op het **schild-icoon** 🛡.
 
 ## Nieuw in v1.29.0
 - Meerdere mails tegelijk een status geven is veel sneller: per mail nog maar 3 aanroepen naar Outlook (laden, oude categorie eraf, nieuwe erop) in plaats van 6. De aankomsttijd van nieuwe mails wordt daarna op de achtergrond aangevuld.
+
+## Nieuw in v1.30.0
+- Categorie van een mail wegnemen of wijzigen (ook bij meerdere mails tegelijk verwijderen) is sneller: de oude statuscategorie gaat er direct af zonder eerst op te halen wat erop staat, en de mail wordt zonder wachten vrijgegeven.

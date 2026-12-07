@@ -15,7 +15,7 @@
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
   const AUTO_DL_KEY = 'mijnOpvolging.autoDeadline';   /* standaard deadline per status (standaard uit) */
-  const VERSION = '1.29.0';
+  const VERSION = '1.30.0';
   const CHUNK = 24000;
   const DATA_VERSION = 3;
   const MAX_AUTO_SNAPS = 7;
@@ -1157,12 +1157,19 @@
       const it = await pa(cb => m.loadItemByIdAsync(id, cb));
       try {
         if (!it.categories) return false;
-        const cur = ((await pa(cb => it.categories.getAsync(cb))) || []).map(c => c.displayName);
-        const remove = cur.filter(n => OUR_CATS().includes(n) && n !== wantCat);
-        if (remove.length) await pa(cb => it.categories.removeAsync(remove, cb));
-        if (wantCat && !cur.includes(wantCat)) { await ensureCategory(wantCat, want === 'done' ? DONE.color : S(want).color); await pa(cb => it.categories.addAsync([wantCat], cb)); }
+        /* zo min mogelijk aanroepen: oude statuscategorieën zonder eerst te lezen eraf, dan de nieuwe erop */
+        const andere = OUR_CATS().filter(n => n !== wantCat);
+        if (andere.length) {
+          try { await pa(cb => it.categories.removeAsync(andere, cb)); }
+          catch (e) {
+            const cur = ((await pa(cb => it.categories.getAsync(cb))) || []).map(c => c.displayName);
+            const remove = cur.filter(n => andere.includes(n));
+            if (remove.length) await pa(cb => it.categories.removeAsync(remove, cb));
+          }
+        }
+        if (wantCat) { await ensureCategory(wantCat, want === 'done' ? DONE.color : S(want).color); await pa(cb => it.categories.addAsync([wantCat], cb)); }
         return true;
-      } finally { if (it.unloadAsync) { try { await pa(cb => it.unloadAsync(cb)); } catch (e) { /* */ } } }
+      } finally { if (it.unloadAsync) { try { it.unloadAsync(() => {}); } catch (e) { /* */ } } }
     };
     const p = loadChain.then(run, run); loadChain = p.catch(() => {});
     try { return await p; } catch (e) { console.warn('categorie zetten', e); return false; }
