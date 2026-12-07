@@ -62,14 +62,27 @@ if ($Opruimen) {
 if ($GeenAutostart -or $Opruimen) { return }
 
 if ($Autostart) {
+  # Kopieer de site naar een lokale map buiten OneDrive: bij het inloggen is een OneDrive-map soms nog niet beschikbaar.
+  $site = Join-Path $env:LOCALAPPDATA 'MijnOpvolging\site'
+  $bron = [System.IO.Path]::GetFullPath($Map).TrimEnd('\', '/')
+  if ($bron -ne $site) {
+    New-Item -ItemType Directory -Path (Join-Path $site 'assets') -Force | Out-Null
+    foreach ($f in 'app.html', 'app.js', 'app.css', 'commands.html', 'index.html', 'version.json') {
+      if (Test-Path (Join-Path $bron $f)) { Copy-Item (Join-Path $bron $f) $site -Force }
+    }
+    if (Test-Path (Join-Path $bron 'assets')) { Copy-Item (Join-Path $bron 'assets\*') (Join-Path $site 'assets') -Force }
+    Copy-Item $PSCommandPath (Join-Path $site 'serve.ps1') -Force
+    Write-Host 'Bestanden gekopieerd naar een lokale map (buiten OneDrive).'
+  }
+  $scriptPad = Join-Path $site 'serve.ps1'
   $ws = New-Object -ComObject WScript.Shell
   $s = $ws.CreateShortcut($snelkoppeling)
   $s.TargetPath = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-  $s.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$PSCommandPath`" -Port $Port -Map `"$Map`""
-  $s.WorkingDirectory = $Map
+  $s.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$scriptPad`" -Port $Port -Map `"$site`""
+  $s.WorkingDirectory = $site
   $s.WindowStyle = 7
   $s.Save()
-  Log "Automatisch starten aangezet voor $PSCommandPath (poort $Port)"
+  Log "Automatisch starten aangezet voor $scriptPad (poort $Port)"
   Write-Host 'Automatisch starten staat aan: de server start voortaan onzichtbaar bij het inloggen.'
   $eigenCert = Get-ChildItem Cert:\CurrentUser\My | Where-Object { $_.FriendlyName -eq $certNaam } | Select-Object -First 1
   $isVertrouwd = $eigenCert -and (Get-ChildItem Cert:\CurrentUser\Root | Where-Object { $_.Thumbprint -eq $eigenCert.Thumbprint })
