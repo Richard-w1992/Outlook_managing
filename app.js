@@ -15,7 +15,7 @@
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
   const AUTO_DL_KEY = 'mijnOpvolging.autoDeadline';   /* standaard deadline per status (standaard uit) */
-  const VERSION = '1.26.0';
+  const VERSION = '1.27.0';
   const CHUNK = 24000;
   const DATA_VERSION = 3;
   const MAX_AUTO_SNAPS = 7;
@@ -832,7 +832,13 @@
   /* Outlook (Office.js)                                                 */
   /* ------------------------------------------------------------------ */
   const mb = () => (window.Office && Office.context && Office.context.mailbox) || null;
-  const pa = fn => new Promise((res, rej) => fn(r => (r.status === Office.AsyncResultStatus.Succeeded ? res(r.value) : rej(r.error))));
+  /* Office-aanroep als belofte; met time-out, zodat een call die nooit antwoordt niets blokkeert. */
+  const pa = (fn, ms) => new Promise((res, rej) => {
+    let klaar = false;
+    const tm = setTimeout(() => { if (!klaar) { klaar = true; rej(new Error('time-out')); } }, ms || 12000);
+    try { fn(r => { if (klaar) return; klaar = true; clearTimeout(tm); if (r.status === Office.AsyncResultStatus.Succeeded) res(r.value); else rej(r.error); }); }
+    catch (e) { if (!klaar) { klaar = true; clearTimeout(tm); rej(e); } }
+  });
   const hasSet = v => { try { return Office.context.requirements.isSetSupported('Mailbox', v); } catch (e) { return false; } };
   const OUR_CATS = () => [...Object.values(STATUS).flatMap(s => [s.cat, ...(s.oldCats || [])]), DONE.cat, ...(DONE.oldCats || []), ...Object.keys(LEGACY_CATS)];
 
@@ -1773,6 +1779,7 @@
     const catOk = canLoad ? await ensureCategory(wantCat, k === 'done' ? DONE.color : S(k).color) : false;
     let added = 0, changed = 0, catsSet = 0;
     state.busy = { done: 0, total: list.length }; render();
+    try {
     for (const sel of list) {
       let ctx = { compose: false, itemId: sel.itemId, conversationId: sel.conversationId || null, subject: sel.subject || '', from: {}, to: [], cc: [], date: new Date().toISOString(), isSent: false, me };
       let loaded = null;
@@ -1811,7 +1818,8 @@
       Store.put(it);
       state.busy.done++; render();
     }
-    state.busy = null; render(); if (k === 'done') schedulePurge(1000);
+    } finally { state.busy = null; render(); }
+    if (k === 'done') schedulePurge(1000);
     toast(t('{a} toegevoegd, {c} gewijzigd: {s}', { a: added, c: changed, s: k === 'done' ? DONE.label : S(k).label }) + (catsSet < list.length ? ' · ' + t('categorie volgt als je de mail opent') : ''));
   }
   /* Meerdere mails: uit je overzicht halen én de status-categorie eraf. De mails zelf blijven in Outlook. */

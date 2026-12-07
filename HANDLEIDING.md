@@ -291,3 +291,6 @@ Open het overzicht en klik op het **schild-icoon** 🛡.
 - **Antwoord ontvangen = status blijft staan.** Eerder sprong een mail met *Antwoord verwacht* vanzelf naar *Actie* zodra er een antwoord binnenkwam. Dat gebeurt nu niet meer: je ziet wel dat er antwoord is, maar de status wijzigt alleen als jij erop klikt.
 - Wil je de oude werking terug, zet dan in Instellingen **Na een antwoord status naar "Actie"** aan. Die staat voor iedereen weer uit, ook als je hem eerder had aangezet.
 - Eén uitzondering blijft bestaan: verander je zelf in Outlook de categorie van een mail (bijvoorbeeld via rechtermuisklik), dan neemt de add-in die status over.
+
+## Nieuw in v1.27.0
+- Meerdere mails tegelijk een categorie geven kon blijven hangen op "Bezig… 0 van 2". Elke aanroep naar Outlook heeft nu een time-out (12 seconden); een mail die niet antwoordt wordt overgeslagen en de rest gaat door. De voortgangsbalk verdwijnt altijd weer.
