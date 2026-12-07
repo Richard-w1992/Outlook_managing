@@ -28,6 +28,7 @@ $certNaam = 'Mijn opvolging localhost'
 $runSleutel = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $runNaam = 'MijnOpvolgingServer'
 $snelkoppeling = Join-Path ([Environment]::GetFolderPath('Startup')) 'Mijn opvolging server.lnk'
+$startCmd = Join-Path ([Environment]::GetFolderPath('Startup')) 'Mijn opvolging server.cmd'
 
 # Logbestand (handig als de server onzichtbaar start): %LOCALAPPDATA%\MijnOpvolging\server.log
 $logMap = Join-Path $env:LOCALAPPDATA 'MijnOpvolging'
@@ -50,6 +51,7 @@ if ($Stop) { Stop-Server; return }
 
 if ($GeenAutostart -or $Opruimen) {
   if (Test-Path $snelkoppeling) { Remove-Item $snelkoppeling -Force }
+  if (Test-Path $startCmd) { Remove-Item $startCmd -Force }
   Remove-ItemProperty -Path $runSleutel -Name $runNaam -ErrorAction SilentlyContinue
   Write-Host 'Automatisch starten staat uit.'
   else { Write-Host 'Automatisch starten stond al uit.' }
@@ -79,17 +81,16 @@ if ($Autostart) {
     Write-Host 'Bestanden gekopieerd naar een lokale map (buiten OneDrive).'
   }
   $scriptPad = Join-Path $site 'serve.ps1'
-  $ws = New-Object -ComObject WScript.Shell
-  $s = $ws.CreateShortcut($snelkoppeling)
-  $s.TargetPath = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-  $s.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$scriptPad`" -Port $Port -Map `"$site`""
-  $s.WorkingDirectory = $site
-  $s.WindowStyle = 7
-  $s.Save()
+  $psExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+  $argsTekst = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$scriptPad`" -Port $Port -Map `"$site`""
+  # Startbestand (batch) in de Opstartmap: start de server onzichtbaar en sluit zichzelf direct weer af.
+  if (Test-Path $snelkoppeling) { Remove-Item $snelkoppeling -Force }
+  $cmdTekst = "@echo off`r`nstart `"`" /min `"$psExe`" $argsTekst`r`nexit`r`n"
+  [System.IO.File]::WriteAllText($startCmd, $cmdTekst, [System.Text.Encoding]::ASCII)
   # Tweede startmethode (register Run-sleutel, geen beheerder nodig). Start een tweede kopie? Die stopt zelf als de poort bezet is.
-  $runCmd = '"' + (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') + '" ' + $s.Arguments
+  $runCmd = '"' + $psExe + '" ' + $argsTekst
   Set-ItemProperty -Path $runSleutel -Name $runNaam -Value $runCmd
-  Write-Host ('Opstartmap: ' + $snelkoppeling + '  (bestaat: ' + (Test-Path $snelkoppeling) + ')')
+  Write-Host ('Opstartbestand: ' + $startCmd + '  (bestaat: ' + (Test-Path $startCmd) + ')')
   Write-Host 'Ook ingesteld via het register (Run-sleutel).'
   Log "Automatisch starten aangezet voor $scriptPad (poort $Port)"
 
@@ -101,7 +102,7 @@ if ($Autostart) {
     return
   }
   Stop-Server
-  Start-Process -FilePath $s.TargetPath -ArgumentList $s.Arguments -WindowStyle Hidden
+  Start-Process -FilePath $psExe -ArgumentList $argsTekst -WindowStyle Hidden
   Log 'Server nu onzichtbaar gestart'
   Start-Sleep -Seconds 3
   $draait = $false
