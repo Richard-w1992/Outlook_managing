@@ -173,7 +173,7 @@ try {
   $luisteraar.Start()
 }
 catch {
-  Log "Kan niet luisteren op poort $Port: $($_.Exception.Message)"
+  Log "Kan niet luisteren op poort ${Port}: $($_.Exception.Message)"
   Write-Host "Kan niet luisteren op poort $Port. Draait de server al? ($($_.Exception.Message))" -ForegroundColor Red
   Write-Host 'Stop hem met: serve.ps1 -Stop   (of kies een andere poort met -Port).'
   return
