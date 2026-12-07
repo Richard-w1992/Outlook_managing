@@ -27,6 +27,17 @@ $ErrorActionPreference = 'Stop'
 $certNaam = 'Mijn opvolging localhost'
 $snelkoppeling = Join-Path ([Environment]::GetFolderPath('Startup')) 'Mijn opvolging server.lnk'
 
+# Logbestand (handig als de server onzichtbaar start): %LOCALAPPDATA%\MijnOpvolging\server.log
+$logMap = Join-Path $env:LOCALAPPDATA 'MijnOpvolging'
+$logBestand = Join-Path $logMap 'server.log'
+function Log($tekst) {
+  try {
+    if (-not (Test-Path $logMap)) { New-Item -ItemType Directory -Path $logMap -Force | Out-Null }
+    Add-Content -Path $logBestand -Value ('{0:yyyy-MM-dd HH:mm:ss}  {1}' -f (Get-Date), $tekst)
+  } catch { }
+}
+trap { Log ('FOUT: ' + $_.Exception.Message); Write-Host ('Fout: ' + $_.Exception.Message) -ForegroundColor Red; break }
+
 function Stop-Server {
   Get-CimInstance Win32_Process -Filter "Name='powershell.exe' OR Name='pwsh.exe'" |
     Where-Object { $_.CommandLine -like '*serve.ps1*' -and $_.ProcessId -ne $PID -and $_.CommandLine -notlike '*-Stop*' } |
@@ -56,12 +67,14 @@ if ($Autostart) {
   $s.WorkingDirectory = $Map
   $s.WindowStyle = 7
   $s.Save()
+  Log "Automatisch starten aangezet voor $PSCommandPath (poort $Port)"
   Write-Host 'Automatisch starten staat aan: de server start voortaan onzichtbaar bij het inloggen.'
   Write-Host 'Start hem nu al door start.cmd te openen, of log opnieuw in.'
   return
 }
 
 # ---- controle van de map -------------------------------------------------
+Log "Start (poort $Port, map $Map)"
 $root = [System.IO.Path]::GetFullPath($Map).TrimEnd('\', '/')
 if (-not (Test-Path (Join-Path $root 'app.html'))) {
   Write-Host "Kan app.html niet vinden in $root" -ForegroundColor Red
@@ -160,6 +173,7 @@ try {
   $luisteraar.Start()
 }
 catch {
+  Log "Kan niet luisteren op poort $Port: $($_.Exception.Message)"
   Write-Host "Kan niet luisteren op poort $Port. Draait de server al? ($($_.Exception.Message))" -ForegroundColor Red
   Write-Host 'Stop hem met: serve.ps1 -Stop   (of kies een andere poort met -Port).'
   return
@@ -168,6 +182,7 @@ $pool = [runspacefactory]::CreateRunspacePool(1, 8)
 $pool.Open()
 $taken = New-Object System.Collections.ArrayList
 
+Log "Server draait op https://localhost:$Port/"
 Write-Host ''
 Write-Host "Mijn opvolging draait op https://localhost:$Port/  (alleen op deze pc)" -ForegroundColor Green
 Write-Host "Test in Edge:  https://localhost:$Port/app.html?mode=read"

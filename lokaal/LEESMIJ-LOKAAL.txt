@@ -79,6 +79,9 @@ daarna in Outlook onder Mijn add-ins.
 
 PROBLEMEN
 ---------
+- Server start niet vanzelf: kijk in  %LOCALAPPDATA%\MijnOpvolging\server.log  (plak dat adres in Verkenner).
+  Daar staat wanneer hij startte en welke fout er was. Controleer ook Taakbeheer > Opstart-apps: staat
+  "Mijn opvolging server" op Ingeschakeld?
 - "Poort 8443 bezet": draait de server al? Stop hem met  serve.ps1 -Stop  of kies een andere poort:
   serve.ps1 -Port 9443  (pas dan ook alle adressen in manifest-lokaal.xml aan: localhost:8443 wordt localhost:9443).
 - Waarschuwing over het certificaat in Edge: start.cmd opnieuw uitvoeren en bij de vraag "Ja" kiezen.
