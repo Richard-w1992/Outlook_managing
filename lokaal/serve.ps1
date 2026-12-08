@@ -79,11 +79,9 @@ if ($Autostart) {
   $argsBat = $argsTekst.Replace('"', '\"')
   $cmdTekst = "@echo off`r`n`"$psExe`" -NoProfile -WindowStyle Hidden -Command `"Start-Process -FilePath '$psExe' -WindowStyle Hidden -ArgumentList '$argsBat'`"`r`nexit`r`n"
   [System.IO.File]::WriteAllText($startCmd, $cmdTekst, [System.Text.Encoding]::ASCII)
-  # Tweede startmethode (register Run-sleutel, geen beheerder nodig). Start een tweede kopie? Die stopt zelf als de poort bezet is.
-  $runCmd = '"' + $psExe + '" ' + $argsTekst
-  Set-ItemProperty -Path $runSleutel -Name $runNaam -Value $runCmd
+  # Een eerdere versie zette ook een Run-sleutel in het register; twee starters tegelijk kunnen elkaar in de weg zitten. Die halen we weg.
+  Remove-ItemProperty -Path $runSleutel -Name $runNaam -ErrorAction SilentlyContinue
   Write-Host ('Opstartbestand: ' + $startCmd + '  (bestaat: ' + (Test-Path $startCmd) + ')')
-  Write-Host 'Ook ingesteld via het register (Run-sleutel).'
   Log "Automatisch starten aangezet voor $scriptPad (poort $Port)"
 
   Write-Host 'Automatisch starten staat aan: de server start voortaan onzichtbaar bij het inloggen.'
@@ -106,6 +104,11 @@ if ($Autostart) {
 
 # ---- controle van de map -------------------------------------------------
 Log "Start (poort $Port, map $Map, gebruiker $env:USERNAME, pid $PID)"
+# Maar een server tegelijk: een tweede start (bv. bij het inloggen) stopt direct, zodat ze niet tegelijk het certificaat aanmaken.
+$script:slot = New-Object System.Threading.Mutex($false, 'Local\MijnOpvolgingServer')
+$heeftSlot = $false
+try { $heeftSlot = $script:slot.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $heeftSlot = $true }
+if (-not $heeftSlot) { Log 'Er draait al een server; deze start stopt.'; return }
 $root = [System.IO.Path]::GetFullPath($Map).TrimEnd('\', '/')
 # Bij het inloggen is een OneDrive-map soms nog niet klaar: wacht maximaal 3 minuten.
 for ($i = 0; $i -lt 36 -and -not (Test-Path (Join-Path $root 'app.html')); $i++) { Start-Sleep -Seconds 5 }
