@@ -15,7 +15,7 @@
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
   const AUTO_DL_KEY = 'mijnOpvolging.autoDeadline';   /* standaard deadline per status (standaard uit) */
-  const VERSION = '1.31.1';
+  const VERSION = '1.32.0';
   const CHUNK = 24000;
   const DATA_VERSION = 3;
   const MAX_AUTO_SNAPS = 7;
@@ -1316,9 +1316,9 @@
         it = await pa(cb => m.loadItemByIdAsync(itemId, cb)); loaded = true;
       }
       try {
-        let html = String(await pa(cb => it.body.getAsync((Office.CoercionType && Office.CoercionType.Html) || 'html', cb)) || '');
+        let html = String(await pa(cb => it.body.getAsync((Office.CoercionType && Office.CoercionType.Html) || 'html', cb), 30000) || '');
         const diag = { atts: [], failed: [], missing: [] };
-        if (/src\s*=\s*["']?cid:/i.test(html)) html = await inlineImages(it, html, diag);
+        if (/src\s*=\s*["']?cid:/i.test(html) || (it.attachments || []).length) html = await inlineImages(it, html, diag);
         const from = it.from || it.sender || {};
         const d = it.dateTimeCreated instanceof Date ? it.dateTimeCreated : new Date(it.dateTimeCreated || Date.now());
         return { diag, html: String(html || ''), from: from.displayName || from.emailAddress || '', date: d.toISOString(), subject: it.subject || '' };
@@ -1336,7 +1336,7 @@
     for (const a of atts) {
       if (total > 20e6) { diag.failed.push((a.name || '?') + ' (te groot)'); continue; }
       let c = null;
-      for (let tries = 0; tries < 2 && !c; tries++) { try { c = await pa(cb => it.getAttachmentContentAsync(a.id, cb)); } catch (e) { c = null; } }
+      for (let tries = 0; tries < 2 && !c; tries++) { try { c = await pa(cb => it.getAttachmentContentAsync(a.id, cb), 45000); } catch (e) { c = null; } }
       if (c && /base64/i.test(c.format || '') && c.content) {
         const type = /^image\//i.test(a.contentType || '') ? a.contentType : 'image/' + (((a.name || '').match(/\.(\w+)$/) || [])[1] || 'png').toLowerCase().replace('jpg', 'jpeg');
         data[a.id] = `data:${type};base64,${c.content}`; total += c.content.length;
@@ -1357,7 +1357,11 @@
       if (!r) diag.missing.push(base);
       return (seen[c] = r);
     };
-    return html.replace(/(src\s*=\s*["']?)cid:([^"'\s>]+)/gi, (m0, pre, cid) => { const d = byCid(cid); return d ? pre + d : m0; });
+    html = html.replace(/(src\s*=\s*["']?)cid:([^"'\s>]+)/gi, (m0, pre, cid) => { const d = byCid(cid); return d ? pre + d : m0; });
+    /* Afbeeldingen die als bijlage meekwamen maar niet in de tekst staan: onderaan tonen, zodat je alles ziet. */
+    const extra = atts.filter(a => data[a.id] && !used.has(a.id));
+    if (extra.length) html += '<hr style="margin:18px 0;border:0;border-top:1px solid #8884"><div>' + extra.map(a => '<p style="margin:0 0 12px"><img alt="' + String(a.name || '').replace(/[<>"&]/g, '') + '" src="' + data[a.id] + '" style="max-width:100%;height:auto"></p>').join('') + '</div>';
+    return html;
   }
   function requestBody(itemId) {
     if (BODIES[itemId]) return;

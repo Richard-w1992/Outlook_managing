@@ -309,3 +309,6 @@ Open het overzicht en klik op het **schild-icoon** 🛡.
 
 ## Nieuw in v1.31.1
 - Opruiming: vier ongebruikte stukjes code verwijderd. Geen verandering in werking.
+
+## Nieuw in v1.32.0
+- Mailvoorbeeld: afbeeldingen die als bijlage bij de mail zitten maar niet in de tekst staan, worden nu onderaan getoond. Ingesloten plaatjes (logo, handtekening, screenshots) werden al getoond; grote plaatjes krijgen nu meer tijd om op te halen (45 seconden). Externe plaatjes van internet blijven geblokkeerd, zodat er niets kan uitlekken.
