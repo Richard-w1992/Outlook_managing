@@ -15,7 +15,7 @@
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
   const AUTO_DL_KEY = 'mijnOpvolging.autoDeadline';   /* standaard deadline per status (standaard uit) */
-  const VERSION = '1.32.0';
+  const VERSION = '1.40.1';
   const CHUNK = 24000;
   const DATA_VERSION = 3;
   const MAX_AUTO_SNAPS = 7;
@@ -1208,6 +1208,13 @@
   /* ------------------------------------------------------------------ */
   const isCurrent = it => MODE !== 'dialog' && state.ctx && !state.ctx.compose && findForMail(state.ctx) === it;
   const seen = it => { delete it.replyPending; return it; };
+  function changeType(it, type) {
+    if (it.type === type) return false;
+    addLog(it, 'type', `Status gewijzigd: ${S(it.type).label} → ${S(type).label}`);
+    it.type = type;
+    if (!it.deadline) { const d = defaultDeadline(type); if (d) { it.deadline = d; addLog(it, 'deadline', `Deadline ingesteld: ${fmtDate(d)}`); } }
+    return true;
+  }
   const Act = {
     postpone(it, n, work) {
       const was = it.deadline; Act.setDeadline(it, postponeDate(it.deadline, n, work));
@@ -1221,10 +1228,7 @@
       Store.put(seen(it)); render();
     },
     setType(it, type) {
-      if (it.type === type) return;
-      addLog(it, 'type', `Status gewijzigd: ${S(it.type).label} → ${S(type).label}`);
-      it.type = type;
-      if (!it.deadline) { const d = defaultDeadline(type); if (d) { it.deadline = d; addLog(it, 'deadline', `Deadline ingesteld: ${fmtDate(d)}`); } }
+      if (!changeType(it, type)) return;
       Store.put(seen(it)); if (isCurrent(it)) applyCat(it); render();
     },
     setDelegated(it, name) {
@@ -1236,8 +1240,9 @@
       it.status = 'afgerond'; it.doneAt = new Date().toISOString(); addLog(it, 'done', 'Afgerond');
       Store.put(seen(it)); if (isCurrent(it)) applyCat(it); toast('Afgerond'); render(); schedulePurge();
     },
-    reopen(it) {
+    reopen(it, type) {
       it.status = 'open'; it.doneAt = null; addLog(it, 'reopen', 'Heropend');
+      if (type) changeType(it, type);
       Store.put(seen(it)); if (isCurrent(it)) applyCat(it); render();
     },
     /* Vaste opmerking bijwerken: de vorige gaat met datum naar het logboek. */
@@ -1358,6 +1363,7 @@
       return (seen[c] = r);
     };
     html = html.replace(/(src\s*=\s*["']?)cid:([^"'\s>]+)/gi, (m0, pre, cid) => { const d = byCid(cid); return d ? pre + d : m0; });
+    html = html.replace(/(url\(\s*["']?)cid:([^"')\s]+)(["']?\s*\))/gi, (m0, pre, cid, end) => { const d = byCid(cid); return d ? pre + d + end : m0; });
     /* Afbeeldingen die als bijlage meekwamen maar niet in de tekst staan: onderaan tonen, zodat je alles ziet. */
     const extra = atts.filter(a => data[a.id] && !used.has(a.id));
     if (extra.length) html += '<hr style="margin:18px 0;border:0;border-top:1px solid #8884"><div>' + extra.map(a => '<p style="margin:0 0 12px"><img alt="' + String(a.name || '').replace(/[<>"&]/g, '') + '" src="' + data[a.id] + '" style="max-width:100%;height:auto"></p>').join('') + '</div>';
@@ -1423,6 +1429,7 @@
     });
     doc.querySelectorAll('img').forEach(img => {
       const src = (img.getAttribute('src') || '').trim();
+      img.removeAttribute('srcset'); img.removeAttribute('sizes');
       if (/^(data|blob):/i.test(src)) return;
       if (/^cid:/i.test(src) || !src) { missing += src ? 1 : 0; if (src) { img.setAttribute('src', BLANK_IMG); img.setAttribute('data-mo-blocked', ''); } return; }
       ext++;
@@ -1460,19 +1467,38 @@
     else if (b.error) body = h('div', { class: 'hint readerr' }, t('Deze mail kan hier niet getoond worden (je Outlook-versie staat het niet toe, of de mail is verplaatst).'));
     else {
       const frame = h('iframe', { class: 'mailframe', title: t('E-mail'), sandbox: 'allow-same-origin allow-popups allow-popups-to-escape-sandbox', referrerpolicy: 'no-referrer' });
-      /* Privacy: externe afbeeldingen (trackingpixels) en andere externe inhoud standaard blokkeren; alleen wat in de mail zelf zit (data:) mag.
+      /* Externe afbeeldingen zijn op verzoek toegestaan; scripts en actieve inhoud blijven geblokkeerd.
          Donker thema: kleuren aanpassen zoals Outlook dat doet (lichte achtergronden donker, donkere tekst licht); afbeeldingen blijven zoals ze zijn. */
       const dark = document.documentElement.dataset.theme === 'dark';
-      /* Externe afbeeldingen worden nooit geladen (privacy en bedrijfsgegevens): het slot in app.html staat het ook niet toe */
-      const pm = prepMail(b.html || '', dark, false);
-      const csp = "default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:";
-      if (pm.ext) extBar = h('div', { class: 'extbar' }, icon('eyeoff', 'sm'),
+      /* Afbeeldingen uit de mail, inclusief externe HTTPS-bronnen, zichtbaar maken. */
+      const pm = prepMail(b.html || '', dark, true);
+      const csp = "default-src 'none'; img-src data: blob: https: http:; style-src 'unsafe-inline'; font-src data:";
+      if (false && pm.ext) extBar = h('div', { class: 'extbar' }, icon('eyeoff', 'sm'),
         h('span', null, t('{n} externe afbeelding(en) niet geladen, ter bescherming van je gegevens. Open de mail in Outlook om ze te zien.', { n: pm.ext })));
       const pageBg = dark ? (getComputedStyle(document.documentElement).getPropertyValue('--card').trim() || '#252525') : '#ffffff';
       const baseCss = 'html{background:' + pageBg + '}body{margin:0;padding:18px 22px;font:14px/1.55 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:' + (dark ? '#e6e6e6' : '#242424') + ';background:transparent;word-wrap:break-word}img{max-width:100%;height:auto}img[data-mo-blocked]{background:rgba(128,128,128,.14);outline:1px dashed rgba(128,128,128,.45);outline-offset:-1px}' + (dark ? 'a{color:#60a9e8}' : '');
       frame.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + csp + '"><meta name="referrer" content="no-referrer"><base target="_blank"><style>' + baseCss + '</style>' + pm.head + '</head><body>' + pm.body + '</body></html>';
+      const diag = h('div', { class: 'image-diagnostics', role: 'status', 'aria-live': 'polite' }, 'Afbeeldingen controleren…');
+      frame.addEventListener('load', () => {
+        try { const d = frame.contentDocument; if (!d) { diag.textContent = 'Afbeeldingen konden niet worden gecontroleerd.'; return; }
+          const imgs = Array.from(d.querySelectorAll('img'));
+          const unavailable = img => img.hasAttribute('data-mo-blocked') || !img.getAttribute('src') || (img.complete && img.naturalWidth === 0);
+          const update = () => {
+            const failed = imgs.filter(unavailable).length;
+            const pending = imgs.filter(img => !unavailable(img) && !img.complete).length;
+            diag.textContent = imgs.length ? `${imgs.length - failed - pending} geladen · ${failed} niet geladen${pending ? ' · ' + pending + ' bezig' : ''}.` + (failed ? ' Open de mail in Outlook om de ontbrekende afbeeldingen te controleren.' : '') : 'Geen IMG-afbeeldingen in deze e-mail gevonden.';
+            imgs.filter(unavailable).forEach(img => {
+              img.style.minWidth = '100px'; img.style.minHeight = '48px'; img.style.objectFit = 'contain'; img.style.border = '1px dashed #a0a0a0';
+              img.title = 'Afbeelding niet beschikbaar. Open de mail in Outlook om de originele afbeelding te bekijken.';
+              img.alt = img.alt || 'Afbeelding niet beschikbaar';
+            });
+          };
+          imgs.forEach(img => { img.addEventListener('load', update); img.addEventListener('error', update); });
+          update();
+        } catch(e) { diag.textContent = 'Afbeeldingen konden niet worden gecontroleerd.'; }
+      });
       if (!fill) frame.addEventListener('load', () => { try { frame.style.height = Math.min(4000, frame.contentDocument.documentElement.scrollHeight + 4) + 'px'; } catch (e) { /* */ } });
-      body = h('div', { class: 'mailbox' }, frame);
+      body = h('div', { class: 'mailbox' }, diag, frame);
     }
     const from = b && !b.loading && !b.error ? shortName(b.from) : '';
     return h('div', { class: 'reader' + (fill ? ' fill' : '') },
@@ -1925,7 +1951,7 @@
     return h('div', { class: 'sortbar' }, h('span', { class: 'sl' }, t('Sorteren op')),
       dropdown({ label: t('Sorteren'), value: lsGet(SORT_KEY, 'deadline'), cls: 'subtle',
         options: [{ value: 'deadline', label: t('Prioriteit') }, { value: 'ontvangen', label: t('Datum ontvangen') }],
-        onChange: v => { lsSet(SORT_KEY, v); render(); } }));
+        onChange: v => { lsSet(SORT_KEY, v); render(); } }), compactToggle());
   }
   function sortItems(items) {
     const order = Object.fromEntries(BUCKETS.map((b, i) => [b[0], i]));
@@ -1994,6 +2020,54 @@
     return h('div', { class: 'chips', role: 'group', 'aria-label': t('Filter op status'), 'data-value': cur },
       chip('', t('Alle'), base.length), nf, h('span', { class: 'chsep' }), h('div', { class: 'chscroll' }, list.map(st => chip(st.key, lbl(st), base.filter(i => i.type === st.key).length, statusHex(st.key), st.label))));
   }
+  const UI_COMPACT_KEY = 'mo_ui_compact_v1';
+  const UI_PIN_KEY = 'mo_ui_pins_v1';
+  const UI_WIDTH_KEY = 'mo_ui_width_v1';
+  const pinned = id => lsGet(UI_PIN_KEY, []).includes(id);
+  function togglePin(id) { const ids = lsGet(UI_PIN_KEY, []).filter(x => x !== id); if (!pinned(id)) ids.push(id); lsSet(UI_PIN_KEY, ids); render(); }
+  function compactToggle() { const compact = lsGet(UI_COMPACT_KEY, false); return h('div', { class: 'view-switch', role: 'group', 'aria-label': 'Weergave' },
+    h('button', { type: 'button', class: 'view-switch-btn' + (!compact ? ' on' : ''), title: 'Normale weergave', 'aria-label': 'Normale weergave', 'aria-pressed': String(!compact), onclick: () => { lsSet(UI_COMPACT_KEY, false); render(); } }, '☷'),
+    h('button', { type: 'button', class: 'view-switch-btn' + (compact ? ' on' : ''), title: 'Compacte weergave', 'aria-label': 'Compacte weergave', 'aria-pressed': String(compact), onclick: () => { lsSet(UI_COMPACT_KEY, true); render(); } }, '≡')); }
+  function quickStatus(it) { return h('select', { class: 'quick-status', title: 'Status direct wijzigen', 'aria-label': 'Status direct wijzigen', value: it.status === 'afgerond' ? 'done' : it.type,
+    onclick: e => e.stopPropagation(), onkeydown: e => e.stopPropagation(), onchange: e => { e.stopPropagation(); const v = e.target.value; if (v === 'done') Act.done(it); else if (it.status === 'afgerond') { Act.reopen(it); setTimeout(() => { const fresh = Store.get(it.id); if (fresh && v !== fresh.type) Act.setType(fresh, v); }, 50); } else Act.setType(it, v); } },
+    [...visibleStatuses().map(st => h('option', { value: st.key }, st.label)), h('option', { value: 'done' }, 'Afgerond')]); }
+  function resizeHandle() { return h('div', { class: 'split-handle', role: 'separator', tabindex: 0, title: 'Sleep om de breedte van de lijst aan te passen', 'aria-label': 'Breedte maillijst', 'aria-orientation': 'vertical',
+    onpointerdown: e => { e.preventDefault(); const handle = e.currentTarget, split = handle.parentElement; handle.setPointerCapture(e.pointerId); const move = ev => { const box = split.getBoundingClientRect(); const pct = Math.max(22, Math.min(65, (ev.clientX - box.left) / box.width * 100)); split.style.setProperty('--list-width', pct + '%'); }; const end = () => { const pct = parseFloat(split.style.getPropertyValue('--list-width')); if (Number.isFinite(pct)) lsSet(UI_WIDTH_KEY, pct); handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', end); handle.removeEventListener('pointercancel', end); }; handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', end); handle.addEventListener('pointercancel', end); },
+    onkeydown: e => { if (!['ArrowLeft','ArrowRight'].includes(e.key)) return; e.preventDefault(); const split = e.currentTarget.parentElement; const next = Math.max(22, Math.min(65, lsGet(UI_WIDTH_KEY, 34) + (e.key === 'ArrowRight' ? 2 : -2))); lsSet(UI_WIDTH_KEY, next); split.style.setProperty('--list-width', next + '%'); } }); }
+  let closeItemMenu = null;
+  function showItemContextMenu(e, it) {
+    if (MODE === 'compose') return;
+    e.preventDefault(); e.stopPropagation();
+    closeItemMenu?.();
+    const menu = h('div', { class: 'item-context-menu', role: 'menu', 'aria-label': 'Acties voor e-mail' });
+    const add = (label, fn, disabled) => menu.appendChild(h('button', { type: 'button', role: 'menuitem', disabled: !!disabled, onclick: ev => { ev.stopPropagation(); close(); fn(); } }, label));
+    let outside, key, scroll;
+    const close = () => { closeItemMenu = null; menu.remove(); document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', key, true); document.removeEventListener('scroll', scroll, true); };
+    add(pinned(it.id) ? '★ Losmaken' : '☆ Vastzetten', () => togglePin(it.id));
+    menu.appendChild(h('div', { class: 'context-divider', role: 'separator' }));
+    visibleStatuses().forEach(st => add((it.status !== 'afgerond' && it.type === st.key ? '✓ ' : '') + st.label, () => {
+      if (it.status === 'afgerond') Act.reopen(it, st.key);
+      else if (it.type !== st.key) Act.setType(it, st.key);
+    }));
+    menu.appendChild(h('div', { class: 'context-divider', role: 'separator' }));
+    add(it.status === 'afgerond' ? 'Heropenen' : '✓ Afgerond', () => it.status === 'afgerond' ? Act.reopen(it) : Act.done(it));
+    if (it.status !== 'afgerond') {
+      add('+1 werkdag', () => Act.postpone(it, 1, true));
+      add('+1 week', () => Act.postpone(it, 7, false));
+    }
+    closeItemMenu = close;
+    document.body.appendChild(menu);
+    const rect = menu.getBoundingClientRect();
+    menu.style.left = Math.max(6, Math.min(e.clientX, window.innerWidth - rect.width - 6)) + 'px';
+    menu.style.top = Math.max(6, Math.min(e.clientY, window.innerHeight - rect.height - 6)) + 'px';
+    outside = ev => { if (!menu.contains(ev.target)) close(); };
+    key = ev => { if (ev.key === 'Escape') close(); };
+    scroll = ev => { if (!menu.contains(ev.target)) close(); };
+    document.addEventListener('pointerdown', outside, true);
+    document.addEventListener('keydown', key, true);
+    document.addEventListener('scroll', scroll, true);
+    menu.querySelector('button')?.focus();
+  }
   function overviewList() {
     const all = Store.items();
     const wide = state.wide;
@@ -2002,11 +2076,11 @@
     const base = all.filter(i => matchFilter(i, state.filter, true) && matchSearch(i, state.search));
     const byRecv = lsGet(SORT_KEY, 'deadline') === 'ontvangen';
     const picked = base.filter(i => (!state.statusFilter || i.type === state.statusFilter) && (!state.noteFilter || hasNote(i)));
-    const shown = byRecv ? sortReceived(picked) : sortItems(picked);
-    const groups = byRecv ? (shown.length ? [['recv', null, shown]] : []) : BUCKETS.map(([k, label]) => [k, label, shown.filter(i => bucket(i) === k)]).filter(g => g[2].length);
-    return h('div', { class: 'ovl', style: 'display:flex;flex-direction:column;min-height:0;flex:1' },
+    const sortedBase = byRecv ? sortReceived(picked) : sortItems(picked);
+    const shown = sortedBase.slice().sort((a,b) => Number(pinned(b.id)) - Number(pinned(a.id)));
+    const groups = shown.some(i => pinned(i.id)) ? [['pinned', 'Vastgezet', shown.filter(i => pinned(i.id))], ...(byRecv ? [['recv', null, shown.filter(i => !pinned(i.id))]] : BUCKETS.map(([k, label]) => [k, label, shown.filter(i => !pinned(i.id) && bucket(i) === k)]).filter(g => g[2].length))] : byRecv ? (shown.length ? [['recv', null, shown]] : []) : BUCKETS.map(([k, label]) => [k, label, shown.filter(i => bucket(i) === k)]).filter(g => g[2].length);
+    return h('div', { class: 'ovl' + (lsGet(UI_COMPACT_KEY, false) ? ' compact' : ''), style: 'display:flex;flex-direction:column;min-height:0;flex:1' },
       h('div', { class: 'ovtools' + (wide ? ' wide' : '') },
-        wide ? null : kpiBar(false),
         wide ? null : searchBox(false),
         folderSegs(),
         sortBar(),
@@ -2034,7 +2108,7 @@
       qb('+1d', t('1 werkdag uitstellen'), () => Act.postpone(it, 1, true)),
       qb('+1w', t('1 week uitstellen'), () => Act.postpone(it, 7, false)),
       qb(icon('check'), t('Afgerond'), () => { Act.done(it); toast(t('Afgerond'), false, [t('Ongedaan maken'), () => Act.reopen(it)]); }, 'ok'));
-    return h('div', { class: 'it' + (sel ? ' sel' : ''), role: 'button', tabindex: 0, title: it.subject,
+    return h('div', { class: 'it' + (sel ? ' sel' : ''), role: 'button', tabindex: 0, title: it.subject, oncontextmenu: e => showItemContextMenu(e, it),
       onclick: () => {
         state.selectedId = it.id; state.view = 'detail'; state.editingNote = null; render();
         if (MODE === 'read' && !state.wide && lsGet(OPEN_CLICK_KEY, false)) { const mid = it.mainItemId || it.replyItemId; if (mid) openMail(mid); }
@@ -2046,15 +2120,16 @@
         h('div', { class: 'c' }, who),
         note && (state.wide || lsGet(NOTE_LIST_KEY, true)) ? h('div', { class: 'ln' }, icon('pen', 'sm'), h('span', { class: 'lnt' }, note))
           : state.wide && it.delegatedTo ? h('div', { class: 'ln' }, '→ ', t('gedelegeerd aan {n}', { n: it.delegatedTo })) : null),
-      h('div', { class: 'right' }, dueBlock(it)), qa);
+      h('div', { class: 'right' }, dueBlock(it)));
   }
   function overviewView() {
     if (state.view === 'backup') return backupView();
     if (state.view === 'statuses') return statusesView();
     const sel = state.selectedId && Store.get(state.selectedId);
     if (state.wide) {
-      return h('div', { class: 'split' },
+      return h('div', { class: 'split resizable', style: '--list-width:' + Math.max(22, Math.min(65, Number(lsGet(UI_WIDTH_KEY, 34)) || 34)) + '%' },
         h('div', { class: 'listcol' }, overviewList()),
+        resizeHandle(),
         h('div', { class: 'detcol' }, sel ? detailWide(sel) : h('div', { class: 'empty' }, t('Kies links een mail.'))));
     }
     if (state.view === 'detail' && sel) {
@@ -2305,6 +2380,7 @@
     try { document.startViewTransition(fn); } catch (e) { fn(); }
   }
   function render() {
+    closeItemMenu?.();
     closePop();
     const key = screenKey(); const changed = lastKey !== null && key !== lastKey; lastKey = key;
     if (changed) transition(renderNow); else renderNow();

@@ -849,3 +849,112 @@ button:disabled{cursor:not-allowed}
 
 /* v1.24.0: tekst in Afgerond en Verwijderen niet meer afgeknipt */
 .qsgrid .qs.done .ql,.qsgrid .qs.del .ql{line-height:1.35;overflow:visible;padding:1px 0}
+
+/* v1.33 - Groot venster: taakgerichte werkruimte, bestaande zijpaneel ongewijzigd */
+[data-ui=dialog]{--workspace:#f3f6f9;--panel:#fff}
+[data-ui=dialog][data-theme=dark]{--workspace:#1b2025;--panel:#252a30}
+[data-ui=dialog] #app{background:var(--workspace)}
+[data-ui=dialog] .dlgnav{background:var(--bg);min-height:64px;padding:10px 22px;gap:16px;box-shadow:0 1px 5px rgba(0,0,0,.06);z-index:2;flex-wrap:wrap}
+[data-ui=dialog] .dlgnav .title{font-size:18px;letter-spacing:-.025em;white-space:nowrap}
+[data-ui=dialog] .dlgnav .kpibar{gap:8px}
+[data-ui=dialog] .dlgnav .k{padding:7px 12px;border-radius:8px;background:var(--bg3)}
+[data-ui=dialog] .dlgnav .k.on{background:var(--sel-bg);box-shadow:inset 0 0 0 1px var(--sel-st)}
+[data-ui=dialog] .dlgnav .search{flex:1 1 220px;max-width:420px;min-height:38px;margin-left:auto}
+[data-ui=dialog] .split{gap:14px;padding:14px;overflow:hidden}
+[data-ui=dialog] .split .listcol{width:clamp(340px,34%,480px);min-width:300px;max-width:none;border:1px solid var(--st);border-radius:12px;background:var(--bg);overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+[data-ui=dialog] .split .detcol{border:1px solid var(--st);border-radius:12px;background:var(--bg);overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+[data-ui=dialog] .ovtools{padding:16px;gap:12px;background:var(--bg2)}
+[data-ui=dialog] .ovtools .segs{margin:0}
+[data-ui=dialog] .ovtools .sortbar{padding:0}
+[data-ui=dialog] .ovtools .chips{gap:6px}
+[data-ui=dialog] .it{padding:13px 14px;grid-template-columns:4px minmax(0,1fr) auto;gap:0 12px}
+[data-ui=dialog] .it .s{font-size:14px;line-height:1.4}
+[data-ui=dialog] .it.sel{border-radius:0;background:var(--sel-bg);box-shadow:inset 3px 0 var(--sel-st)}
+[data-ui=dialog] .grp{padding:14px 16px 7px;background:var(--bg2)}
+[data-ui=dialog] .dwh{padding:20px 24px 16px;gap:8px;background:var(--bg2)}
+[data-ui=dialog] .dwh h2{font-size:21px;line-height:1.3;margin:0}
+[data-ui=dialog] .dwh .meta{font-size:13px}
+[data-ui=dialog] .dwh .tb{margin-top:4px;gap:8px}
+[data-ui=dialog] .dwh .tb .b,[data-ui=dialog] .dwh .tb .dd{min-height:36px}
+[data-ui=dialog] .dwh .curnote.notecard.nw{margin:8px 0 0;padding:10px 14px}
+[data-ui=dialog] .dwm{padding:16px 24px 20px;background:var(--bg);overflow:hidden}
+[data-ui=dialog] .reader.fill .mailmeta{padding:0 0 10px;min-height:34px}
+[data-ui=dialog] .reader.fill .mailbox{border:1px solid var(--st);border-radius:10px;background:#fff}
+[data-ui=dialog] .reader.fill .mailframe{min-height:100%;background:#fff}
+@media(max-width:900px){[data-ui=dialog] .split{flex-direction:column;overflow:auto}[data-ui=dialog] .split .listcol{width:100%;max-width:none;min-width:0;min-height:280px;max-height:42vh}[data-ui=dialog] .split .detcol{min-height:550px;flex:none}[data-ui=dialog] .dlgnav{padding:10px 14px}}
+
+/* v1.34 - Zelfde rustige werkruimte in het Outlook-rechterpaneel */
+[data-ui=read] #app{background:var(--bg)}
+[data-ui=read] .topnav{min-height:48px;padding:0 12px;background:var(--bg2);border-bottom:1px solid var(--st)}
+[data-ui=read] .topnav .tab{font-size:13.5px;padding:13px 10px 12px}
+[data-ui=read] .ovtools{background:var(--bg2);padding:12px;gap:10px}
+[data-ui=read] .ovtools .kpibar{padding:0;gap:12px;flex-wrap:wrap}
+[data-ui=read] .ovtools .search{margin:0;min-height:36px}
+[data-ui=read] .ovtools .segs{margin:0}
+[data-ui=read] .ovtools .sortbar{padding:0}
+[data-ui=read] .ovtools .chips{padding:0;gap:6px}
+[data-ui=read] .it{padding:12px 12px;grid-template-columns:4px minmax(0,1fr) auto;gap:0 10px}
+[data-ui=read] .it.sel{background:var(--sel-bg);box-shadow:inset 3px 0 var(--sel-st)}
+[data-ui=read] .grp{background:var(--bg2);padding:12px 12px 6px}
+[data-ui=read] .dp{gap:14px}
+[data-ui=read] .dp .dhead{padding:4px 0 10px;border-bottom:1px solid var(--st)}
+[data-ui=read] .dp .dhead h2{font-size:17px;line-height:1.4}
+[data-ui=read] .curnote.notecard{margin:4px 0;padding:12px;border-radius:10px}
+[data-ui=read] .ctl2 .dd{min-height:38px}
+[data-ui=read] .dp .btns .b{min-height:38px}
+[data-ui=read] .mailbox{border-radius:10px}
+[data-ui=read] .mailmeta{border-radius:8px 8px 0 0}
+
+/* v1.35: compacte regels, pinnen, snelle status en versleepbare split */
+.ovl.compact .it{padding-top:5px!important;padding-bottom:5px!important;min-height:40px}
+.ovl.compact .it .c,.ovl.compact .it .ln{display:none}
+.ovl.compact .it .s{font-size:12.5px;line-height:1.25}
+.ovl.compact .grp{padding-top:6px;padding-bottom:4px}
+.view-actions{display:flex;justify-content:flex-end;padding:3px 0}
+.compact-toggle{font-size:12px;min-height:30px}
+.row-extras{display:flex;align-items:center;gap:4px;justify-content:flex-end;margin-top:4px}
+.pin-btn{border:0;background:transparent;color:var(--fg2);font-size:18px;cursor:pointer;padding:2px 5px}
+.pin-btn.on{color:#bb861d}
+.quick-status{max-width:105px;min-width:70px;font:11px Segoe UI, sans-serif;padding:3px;border:1px solid var(--st);border-radius:5px;background:var(--bg);color:var(--fg);cursor:pointer}
+.image-diagnostics{padding:6px 12px;font-size:11px;color:var(--fg2);background:var(--bg2);border-bottom:1px solid var(--st)}
+[data-ui=dialog] .split.resizable{gap:0}
+[data-ui=dialog] .split.resizable .listcol{width:var(--list-width);flex:0 0 var(--list-width);min-width:0}
+[data-ui=dialog] .split.resizable .detcol{flex:1;min-width:0}
+.split-handle{width:14px;flex:0 0 14px;cursor:col-resize;touch-action:none;position:relative}
+.split-handle:before{content:'';position:absolute;top:35%;bottom:35%;left:5px;width:4px;border-radius:4px;background:var(--st)}
+.split-handle:hover:before,.split-handle:focus-visible:before{background:#3978c6}
+@media(max-width:900px){[data-ui=dialog] .split.resizable .listcol{width:100%;flex:none}.split-handle{display:none}}
+
+/* v1.36: hoverbalk verwijderd, status en pin blijven klikbaar */
+.it:hover .right,.it:focus-within .right{opacity:1!important}
+.it .qa{display:none!important;pointer-events:none!important}
+
+/* v1.37: native dropdown consistent met knoppen; Outlook paneel: onderwerp over volledige breedte */
+.quick-status{appearance:none;-webkit-appearance:none;background:var(--bg2);border:1px solid var(--st2);border-radius:7px;color:var(--fg);font:600 12px/1.4 'Segoe UI',sans-serif;padding:6px 24px 6px 9px;max-width:145px;min-height:32px;box-shadow:0 1px 2px rgba(0,0,0,.04);background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 13px) 48%,calc(100% - 8px) 48%;background-size:5px 5px;background-repeat:no-repeat}
+.quick-status:focus-visible{outline:2px solid #458dd1;outline-offset:2px}
+.quick-status option{background:var(--bg);color:var(--fg)}
+[data-ui=read] .it{grid-template-columns:4px minmax(0,1fr) auto}
+[data-ui=read] .it .mid{min-width:0;grid-column:2 / -1;grid-row:1}
+[data-ui=read] .it .s{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.4;display:block}
+[data-ui=read] .it .right{grid-column:2 / -1;grid-row:2;justify-self:end;margin-top:4px}
+[data-ui=read] .it .right .row-extras{display:none}
+[data-ui=read] .it .bar4{grid-column:1;grid-row:1 / 3}
+[data-ui=dialog] .dwh h2{width:100%;max-width:100%;white-space:normal;overflow:visible;overflow-wrap:anywhere;text-overflow:clip}
+
+/* v1.38: contextmenu bij rechtsklikken op e-mail in Outlook paneel */
+.item-context-menu{position:fixed;z-index:10000;min-width:190px;max-width:min(290px,calc(100vw - 12px));max-height:calc(100vh - 12px);overflow:auto;padding:5px;background:var(--bg);color:var(--fg);border:1px solid var(--st2);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.25);font-family:'Segoe UI',sans-serif}
+.item-context-menu button{display:block;width:100%;padding:9px 12px;text-align:left;border:0;border-radius:6px;background:transparent;color:inherit;font-size:13px;cursor:pointer}
+.item-context-menu button:hover,.item-context-menu button:focus-visible{background:var(--hover);outline:none}
+.item-context-menu button:disabled{opacity:.5;cursor:default}
+.item-context-menu .context-divider{height:1px;background:var(--st);margin:5px 4px}
+
+/* v1.40: weergaveschakelaar direct rechts van sorteerkeuze */
+.sortbar{display:flex;align-items:center;width:100%;gap:6px;min-width:0}
+.sortbar .view-switch{margin-left:auto;display:inline-flex;flex:0 0 auto;align-items:center;gap:2px;padding:3px;border:1px solid var(--st);border-radius:8px;background:var(--bg2)}
+.view-switch-btn{display:inline-flex;align-items:center;justify-content:center;width:30px;height:27px;border:0;border-radius:5px;background:transparent;color:var(--t2);font-size:20px;line-height:1;cursor:pointer}
+.view-switch-btn.on{background:var(--bg);color:var(--fg);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.view-switch-btn:hover{background:var(--hover)}
+.view-switch-btn:focus-visible{outline:2px solid #458dd1;outline-offset:2px}
+
+.image-diagnostics{color:var(--t2)}
+.item-context-menu,.view-switch-btn.on{color:var(--t1)}
