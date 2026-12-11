@@ -15,7 +15,7 @@
   const PROP_KEY = 'moKey';
   const THEME_KEY = 'mijnOpvolging.theme';
   const AUTO_DL_KEY = 'mijnOpvolging.autoDeadline';   /* standaard deadline per status (standaard uit) */
-  const VERSION = '1.40.1';
+  const VERSION = '1.40.2';
   const CHUNK = 24000;
   const DATA_VERSION = 3;
   const MAX_AUTO_SNAPS = 7;
@@ -1467,13 +1467,13 @@
     else if (b.error) body = h('div', { class: 'hint readerr' }, t('Deze mail kan hier niet getoond worden (je Outlook-versie staat het niet toe, of de mail is verplaatst).'));
     else {
       const frame = h('iframe', { class: 'mailframe', title: t('E-mail'), sandbox: 'allow-same-origin allow-popups allow-popups-to-escape-sandbox', referrerpolicy: 'no-referrer' });
-      /* Externe afbeeldingen zijn op verzoek toegestaan; scripts en actieve inhoud blijven geblokkeerd.
+      /* Externe afbeeldingen worden nooit geladen (geen trackingpixels); scripts en actieve inhoud blijven geblokkeerd.
          Donker thema: kleuren aanpassen zoals Outlook dat doet (lichte achtergronden donker, donkere tekst licht); afbeeldingen blijven zoals ze zijn. */
       const dark = document.documentElement.dataset.theme === 'dark';
-      /* Afbeeldingen uit de mail, inclusief externe HTTPS-bronnen, zichtbaar maken. */
-      const pm = prepMail(b.html || '', dark, true);
-      const csp = "default-src 'none'; img-src data: blob: https: http:; style-src 'unsafe-inline'; font-src data:";
-      if (false && pm.ext) extBar = h('div', { class: 'extbar' }, icon('eyeoff', 'sm'),
+      /* Alleen afbeeldingen uit de mail zelf (cid → data:) tonen; externe bronnen blijven geblokkeerd. */
+      const pm = prepMail(b.html || '', dark, false);
+      const csp = "default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:";
+      if (pm.ext) extBar = h('div', { class: 'extbar' }, icon('eyeoff', 'sm'),
         h('span', null, t('{n} externe afbeelding(en) niet geladen, ter bescherming van je gegevens. Open de mail in Outlook om ze te zien.', { n: pm.ext })));
       const pageBg = dark ? (getComputedStyle(document.documentElement).getPropertyValue('--card').trim() || '#252525') : '#ffffff';
       const baseCss = 'html{background:' + pageBg + '}body{margin:0;padding:18px 22px;font:14px/1.55 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:' + (dark ? '#e6e6e6' : '#242424') + ';background:transparent;word-wrap:break-word}img{max-width:100%;height:auto}img[data-mo-blocked]{background:rgba(128,128,128,.14);outline:1px dashed rgba(128,128,128,.45);outline-offset:-1px}' + (dark ? 'a{color:#60a9e8}' : '');
